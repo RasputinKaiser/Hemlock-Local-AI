@@ -350,6 +350,11 @@ class AgentKernel {
     return plan;
   }
 
+  getPlanSnapshot(planId) {
+    const plan = this.state.plans.find((item) => item.id === planId);
+    return plan ? JSON.parse(JSON.stringify(plan)) : null;
+  }
+
   updatePlan(planId, patch = {}) {
     const plan = this.state.plans.find((item) => item.id === planId);
     if (!plan) throw new Error(`Hemlock plan was not found: ${planId}`);

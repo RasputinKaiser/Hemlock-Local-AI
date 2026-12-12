@@ -71,6 +71,34 @@ const DECIDE_MIN_MARGIN = 0.1;
 // history tail. The byte-static system block is never touched.
 const TOKEN_ESTIMATE_CHARS = 4;
 const CONTEXT_BUDGET_ERROR_CODE = "CONTEXT_BUDGET_EXHAUSTED";
+// Inference is advisory and may return after the owner parks the work,
+// switches projects, or supplies a new decision. Compare the scope and
+// steering that were actually sent, not a separately mutable active task.
+function proposalScope(task) {
+  if (!task) return null;
+  return JSON.stringify([
+    task.id, task.threadId, task.projectId, task.sessionId,
+    task.activePlanId, task.activeActionId, task.pausedAt,
+    task.objective, task.intent, task.interactionMode, task.workspaceRoot,
+    task.provider, task.model, task.reasoning, task.autonomy,
+    (task.steering || []).map((item) => [item?.id, item?.content]),
+  ]);
+}
+function proposalPlanScope(plan) {
+  // A host-selected adaptive read can add a step during the same proposal.
+  // Only an explicit revision or lifecycle change invalidates its snapshot.
+  return plan ? stableDigest([plan.id, plan.taskId, plan.status, plan.lastRevision, plan.revisions?.length]) : null;
+}
+function proposalStatus(scope, live) {
+  if (scope !== proposalScope(live)) {
+    return live?.status === "paused" ? "paused" : "superseded";
+  }
+  if (live?.status === "paused" || TERMINAL_TASK_STATUSES.has(live?.status)) {
+    return live.status;
+  }
+  return null;
+}
+
 // Compaction keeps this many replayed turns and whole-detail history rows.
 const CONTEXT_COMPACTION_MIN_TURNS = 4;
 const CONTEXT_COMPACTION_DETAILED_ACTIONS = 2;
@@ -939,6 +967,13 @@ class AgentOrchestrator {
   }
 
   async infer(task, plan, history) {
+    const scope = proposalScope(task);
+    const planScope = proposalPlanScope(this.kernel.getPlanSnapshot(plan.id));
+    const assertCurrentProposal = () => {
+      if (proposalStatus(scope, this.task()) || planScope !== proposalPlanScope(this.kernel.getPlanSnapshot(plan.id))) {
+        throw Object.assign(new Error("The task changed while the action proposal was pending."), { code: "PROPOSAL_SUPERSEDED" });
+      }
+    };
     if (!this.inferAction) return null;
     this._scoredDecision = null;
     const asModelResult = (value) => {
@@ -1052,6 +1087,8 @@ class AgentOrchestrator {
     // into the request body.
     let actionPrompt = {
       system: buildActionSystemPrompt(this.commandRegistry),
+      // Host-only closure. The transports check again after waiting for a provider slot.
+      assertCurrentProposal,
       task,
       plan,
       nextPlannedStep,
@@ -1179,6 +1216,7 @@ class AgentOrchestrator {
         } else if (typeof this.scoreActions.decide === "function") {
           try {
             const decided = await this.scoreActions.decide(actionPrompt, candidates);
+            assertCurrentProposal();
             if (decided) {
               noteCacheMiss(decided);
               recordContextUsage(decided, "decide");
@@ -1186,11 +1224,13 @@ class AgentOrchestrator {
               if (picked) { decision = picked; decisionMode = "decide"; scored = decided; }
             }
           } catch (decideError) {
+            assertCurrentProposal();
             this.emit("action.scored", "degraded", { taskId: task.id, mode: "decide", error: decideError.message }, { reversible: true });
           }
         }
         if (!decision && candidates.length > 1 && typeof this.scoreActions.score === "function") {
           const scoreResult = await this.scoreActions.score(actionPrompt, candidates.map((candidate) => candidate.text));
+          assertCurrentProposal();
           noteCacheMiss(scoreResult);
           recordContextUsage(scoreResult, "score");
           const picked = pickScoredCandidate(candidates, scoreResult);
@@ -1321,6 +1361,7 @@ class AgentOrchestrator {
           }
         }
       } catch (scoreError) {
+        assertCurrentProposal();
         this.emit("action.scored", "degraded", {
           taskId: task.id,
           error: scoreError.message,
@@ -1330,11 +1371,13 @@ class AgentOrchestrator {
     try {
       if (!response) {
         response = await this.inferProposal(actionPrompt);
+        assertCurrentProposal();
         noteCacheMiss(response);
         recordContextUsage(response, "generative");
         recordGenerativeTurn(response);
       }
     } catch (firstInferenceError) {
+      assertCurrentProposal();
       // Lane fallback (bounded, receipted): a transport-class Maple death may
       // retry the step ONCE on the task's configured fallback lane before the
       // in-lane repair loop burns its attempts on a dead transport. The CLI
@@ -1358,6 +1401,7 @@ class AgentOrchestrator {
         }, { reversible: true });
         try {
           response = await this.inferProposal({ ...actionPrompt, fallbackProvider: lane });
+          assertCurrentProposal();
           recordContextUsage(response, "fallback-generative");
           // The external lane's output was never committed to Maple's KV
           // session — replaying it as a Maple turn would diverge the
@@ -1366,6 +1410,7 @@ class AgentOrchestrator {
           sessionBroken = true;
           persistSession();
         } catch (fallbackError) {
+          assertCurrentProposal();
           const error = new Error(`Maple structured-action inference failed (${laneErrorKind}: ${firstInferenceError.message}) and the configured fallback lane ${lane} also failed: ${fallbackError.message}`);
           error.code = "LANE_FALLBACK_EXHAUSTED";
           error.rawModelOutputRef = fallbackError.rawModelOutputRef || firstInferenceError.rawModelOutputRef || null;
@@ -1388,10 +1433,12 @@ class AgentOrchestrator {
         }, { reversible: true });
         try {
           response = await this.inferProposal({ ...actionPrompt, sessionUserContent: null, repair: `Maple did not return a usable action. Return exactly one compact JSON choice {"kind","commandId","input","shortRationale"} for an allowedNextCommands entry. Any model-emitted channels remain recorded separately. The prior error was: ${lastInferenceError.message}` });
+          assertCurrentProposal();
           noteCacheMiss(response);
           recordContextUsage(response, "generative-repair");
           recordGenerativeTurn(response);
         } catch (repairInferenceError) {
+          assertCurrentProposal();
           lastInferenceError = repairInferenceError;
         }
       }
@@ -1407,6 +1454,7 @@ class AgentOrchestrator {
     // items only). A secured response means the model saw it — mark those
     // items delivered exactly once so stale steering does not ride every
     // later step's prompt forever.
+    assertCurrentProposal();
     const pendingSteering = (this.task()?.steering || []).filter((item) => item && item.status !== "delivered");
     if (pendingSteering.length) {
       const deliveredAt = new Date().toISOString();
@@ -1616,10 +1664,12 @@ class AgentOrchestrator {
         }, { reversible: true });
         try {
           response = await this.inferProposal({ ...actionPrompt, sessionUserContent: null, repair: `The prior output was invalid: ${lastError.message}. Return only one compact JSON choice object; preserve any model-emitted channels in the model output record.` });
+          assertCurrentProposal();
           noteCacheMiss(response);
           recordContextUsage(response, "generative-repair");
           recordGenerativeTurn(response);
         } catch (repairInferenceError) {
+          assertCurrentProposal();
           const error = new Error(`Maple failed during structured-action repair: ${repairInferenceError.message}`);
           error.code = "INVALID_ACTION_OUTPUT";
           error.rawModelOutputRef = repairInferenceError.rawModelOutputRef || firstError.rawModelOutputRef || null;
@@ -1665,7 +1715,21 @@ class AgentOrchestrator {
 
   async proposeNextAction(taskId, plan) {
     const task = this.task();
-    if (TERMINAL_TASK_STATUSES.has(task?.status)) return { schema: "hemlock.agent.task.result.v1", status: task.status, task };
+    if (!task || task.id !== taskId || (task.activePlanId && task.activePlanId !== plan.id)) {
+      return { schema: "hemlock.agent.task.result.v1", status: "superseded", task };
+    }
+    const scope = proposalScope(task);
+    const planScope = proposalPlanScope(plan);
+    const interrupted = () => {
+      const live = this.task();
+      const status = proposalStatus(scope, live)
+        || (planScope !== proposalPlanScope(this.kernel.getPlanSnapshot(plan.id)) ? "superseded" : null);
+      if (!status) return null;
+      if (this._scoredDecision?.taskId === taskId) this._scoredDecision = null;
+      return { schema: "hemlock.agent.task.result.v1", status, task: live };
+    };
+    const changed = interrupted();
+    if (changed && changed.status !== "paused") return changed;
     // Park at the next step boundary while paused. An in-flight action is
     // allowed to finish and record its observation; the loop resumes when
     // task.resume flips the status back to running.
@@ -1699,7 +1763,8 @@ class AgentOrchestrator {
       action = hasPlannedStep && !hostOwnsNextStep
         ? (await this.infer(task, plan, history) || this.deterministicAction(task, plan, history))
         : this.deterministicAction(task, plan, history);
-      if (TERMINAL_TASK_STATUSES.has(this.task()?.status)) return { schema: "hemlock.agent.task.result.v1", status: this.task().status, task: this.task() };
+      const stop = interrupted();
+      if (stop) return stop;
       action = { ...action, taskId, step: history.actions.length + 1 };
       // T12 anti-repeat guard: Maple re-proposing a command whose receipt is
       // already durable cannot create progress — and in Build mode it starves
@@ -1727,6 +1792,8 @@ class AgentOrchestrator {
       }
       validateAction(action, this.commandRegistry);
     } catch (error) {
+      const stop = interrupted();
+      if (stop) return stop;
       // Lane-fallback exhaustion is terminal for the step: the original lane
       // AND the configured fallback both failed, and the reason already names
       // each. Deterministic plan-step recovery must not silently paper over a

@@ -4141,6 +4141,7 @@ async function runAgentCommand(action, payload = {}) {
 }
 
 async function inferStructuredAction(prompt) {
+  prompt.assertCurrentProposal?.();
   // Lane fallback (agent_orchestrator): a retried step may pin one configured
   // external lane for exactly this call — it then runs the same
   // selection.provider !== "maple" → runCliInference path any non-maple task
@@ -4152,6 +4153,7 @@ async function inferStructuredAction(prompt) {
   const selection = normalizeSelection({ provider: laneOverride || agentTask.provider, model: laneOverride ? undefined : agentTask.model, reasoning: agentTask.reasoning });
   if (!prompt.__providerLease) {
     return threadManager.withProvider(selection.provider, agentTask.threadId || agentTask.id, (lease) => inferStructuredAction({ ...prompt, __providerLease: true }).then((result) => {
+      prompt.assertCurrentProposal?.();
       if (lease.queuedMs) bumpAgentMetrics({ providerWaitMs: lease.queuedMs });
       return result;
     }));
@@ -4383,11 +4385,13 @@ async function inferStructuredAction(prompt) {
 // marks the path unsupported for the session instead of failing every step.
 let scoreEndpointUnsupported = false;
 async function scoreStructuredAction(prompt, candidates) {
+  prompt.assertCurrentProposal?.();
   if (scoreEndpointUnsupported) return null;
   const selection = normalizeSelection({ provider: agentTask.provider, model: agentTask.model, reasoning: agentTask.reasoning });
   if (selection.provider !== "maple") return null;
   if (!prompt.__providerLease) {
     return threadManager.withProvider(selection.provider, agentTask.threadId || agentTask.id, (lease) => scoreStructuredAction({ ...prompt, __providerLease: true }, candidates).then((result) => {
+      prompt.assertCurrentProposal?.();
       if (lease.queuedMs) bumpAgentMetrics({ providerWaitMs: lease.queuedMs });
       return result;
     }));
@@ -4544,11 +4548,13 @@ async function postDecideRequest({ mode, messages, questions, promptSuffix = "",
 }
 
 async function decideStructuredAction(prompt, candidates) {
+  prompt.assertCurrentProposal?.();
   if (!decideAvailable()) return null;
   const selection = normalizeSelection({ provider: agentTask.provider, model: agentTask.model, reasoning: agentTask.reasoning });
   if (selection.provider !== "maple") return null;
   if (!prompt.__providerLease) {
     return threadManager.withProvider(selection.provider, agentTask.threadId || agentTask.id, (lease) => decideStructuredAction({ ...prompt, __providerLease: true }, candidates).then((result) => {
+      prompt.assertCurrentProposal?.();
       if (lease.queuedMs) bumpAgentMetrics({ providerWaitMs: lease.queuedMs });
       return result;
     }));

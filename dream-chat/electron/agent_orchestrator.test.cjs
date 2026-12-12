@@ -2031,3 +2031,95 @@ test("a genuine reasoning channel never contaminates the parsed action", async (
     fs.rmSync(harness.root, { recursive: true, force: true });
   }
 });
+
+for (const during of ["switch", "switch_then_transport_failure", "pause", "steer", "replace_plan"]) {
+  test(`stale inference cannot publish an action after ${during}`, async () => {
+    let calls = 0;
+    let before;
+    let harness;
+    const inferAction = async () => {
+      calls += 1;
+      if (calls !== 1) return JSON.stringify({ kind: "tool", commandId: "repo-map", input: {} });
+      switch (during) {
+        case "switch":
+        case "switch_then_transport_failure":
+          harness.orchestrator.updateTask({ id: "task-other", threadId: "other-thread", status: "running", activePlanId: "other-plan", activeActionId: null, steering: [] });
+          break;
+        case "pause":
+          harness.orchestrator.pauseTask(harness.task.id);
+          break;
+        case "steer":
+          harness.orchestrator.updateTask({ steering: [{ id: "steer-new", content: "Wait rather than continue.", status: "accepted" }] });
+          break;
+        case "replace_plan":
+          harness.orchestrator.updateTask({ activePlanId: "different-plan" });
+          break;
+      }
+      before = structuredClone(harness.task);
+      if (during === "switch_then_transport_failure") throw new Error("simulated transport disconnect");
+      return { content: JSON.stringify({ kind: "tool", commandId: "repo-map", input: {} }), usage: { prompt_tokens: 250, completion_tokens: 12 } };
+    };
+    let commandCalls = 0;
+    harness = makeHarness({ inferAction, executeCommand: async () => { commandCalls += 1; return { status: "passed", summary: "review passed" }; } });
+    try {
+      const proposed = harness.orchestrator.proposePlan(harness.task, { steps: [{ commandId: "repo-map", label: "Review" }] });
+      const value = await harness.orchestrator.approvePlan(harness.task.id, proposed.plan.id);
+      assert.equal(value.status, during === "pause" ? "paused" : "superseded");
+      assert.equal(commandCalls, 0);
+      assert.equal(harness.kernel.getProjection().actions.length, 0);
+      assert.deepEqual(harness.task, before);
+    } finally {
+      fs.rmSync(harness.root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("a revision within the same plan ID invalidates a late proposal", async () => {
+  let harness;
+  let snapshot;
+  let calls = 0;
+  harness = makeHarness({
+    inferAction: async () => {
+      const changed = harness.orchestrator.revisePlan(harness.task.id, { steps: [{ commandId: "repo.inspect", label: "Review the new item" }] });
+      assert.equal(changed.status, "revised");
+      snapshot = structuredClone(harness.task);
+      return { content: JSON.stringify({ kind: "tool", commandId: "repo-map", input: {} }), usage: { prompt_tokens: 250, completion_tokens: 12 } };
+    },
+    executeCommand: async () => { calls += 1; return { status: "passed" }; },
+  });
+  try {
+    const { plan } = harness.orchestrator.proposePlan(harness.task, { steps: [{ commandId: "repo-map", label: "Review the old item" }, { commandId: "repo.inspect", label: "Review the new item" }] });
+    const result = await harness.orchestrator.approvePlan(harness.task.id, plan.id);
+    assert.equal(result.status, "superseded");
+    assert.equal(calls, 0);
+    assert.deepEqual(harness.task, snapshot);
+    assert.equal(harness.kernel.getProjection().actions.length, 0);
+  } finally {
+    fs.rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
+test("provider queue can recheck proposal scope before sending a delayed request", async () => {
+  let harness;
+  let dispatched = 0;
+  harness = makeHarness({
+    inferAction: async (prompt) => {
+      harness.orchestrator.updateTask({ threadId: "switched-thread", id: "new-task", activePlanId: "new-plan", status: "running" });
+      prompt.assertCurrentProposal?.();
+      dispatched += 1;
+      return JSON.stringify({ kind: "tool", commandId: "repo-map", input: {} });
+    },
+  });
+  try {
+    const { plan } = harness.orchestrator.proposePlan(harness.task, { steps: [{ commandId: "repo-map", label: "Map current project" }] });
+    const value = await harness.orchestrator.approvePlan(harness.task.id, plan.id);
+    assert.equal(value.status, "superseded");
+    assert.equal(dispatched, 0);
+    const source = fs.readFileSync(path.join(__dirname,"main.cjs"),"utf8");
+    for (const fn of ["inferStructuredAction", "scoreStructuredAction", "decideStructuredAction"]) {
+      assert.match(source, new RegExp(`async function ${fn}\\([^)]*\\) \\{\\s*prompt\\.assertCurrentProposal\\?\\.\\(\\);`));
+    }
+  } finally {
+    fs.rmSync(harness.root, { recursive: true, force: true });
+  }
+});
