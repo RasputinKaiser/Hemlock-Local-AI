@@ -543,8 +543,22 @@ class ThreadManager {
     } catch { return []; }
   }
 
-  latestCheckpoint(threadId) {
-    return this.checkpoints(threadId).at(-1) || null;
+  latestCheckpoint(threadId, scope) {
+    if (scope === undefined) return this.checkpoints(threadId).at(-1) || null;
+    const thread = this.thread(threadId);
+    if (!thread || !scope?.taskId || !scope?.projectId || scope.projectId !== thread.projectId) return null;
+    const belongs = (entry) => entry
+      && entry.schema === CHECKPOINT_SCHEMA
+      && entry.threadId === threadId && entry.projectId === scope.projectId
+      && entry.taskId === scope.taskId;
+    // Prefer the registry's committed pointer. Filename order alone can
+    // scramble checkpoints that share the same timestamp.
+    if (/^checkpoint-[A-Za-z0-9-]+$/.test(thread.checkpointId || "")) {
+      const file = path.join(this.checkpointRoot, threadId, `${thread.checkpointId}.json`);
+      const pinned = readJsonDurable(file, null, { label: "thread-checkpoint", onIntegrity: (recovery) => this._reportIntegrity(recovery) });
+      if (pinned?.id === thread.checkpointId && belongs(pinned)) return pinned;
+    }
+    return this.checkpoints(threadId).findLast(belongs) || null;
   }
 
   // Bounded search over thread titles plus conversation bodies. Only the most

@@ -1926,7 +1926,9 @@ function compileThreadContext(threadId = agentTask.threadId, options = {}) {
   const thread = threadManager.thread(threadId);
   if (!thread) throw new Error(`Hemlock thread was not found: ${threadId}`);
   const project = threadManager.project(thread.projectId);
-  const checkpoint = threadManager.latestCheckpoint(thread.id);
+  const checkpoint = options.compact
+    ? threadManager.latestCheckpoint(thread.id, { taskId: options.taskId, projectId: options.projectId })
+    : threadManager.latestCheckpoint(thread.id);
   const compact = options.compact === true;
   const checkpointSummary = checkpoint && compact ? {
     schema: checkpoint.schema,
@@ -4173,7 +4175,7 @@ async function inferStructuredAction(prompt) {
     // ride every later action-step prompt forever.
     steering: (task.steering || []).filter((item) => item && item.status !== "delivered").slice(-8).map((item) => String(item?.content || "").slice(0, 500)).filter(Boolean),
   };
-  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true });
+  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true, taskId: task.id, projectId: task.projectId });
   const actionRequest = {
     task: compactTask,
     context: compactContext,
@@ -4409,7 +4411,7 @@ async function scoreStructuredAction(prompt, candidates) {
     // ride every later action-step prompt forever.
     steering: (task.steering || []).filter((item) => item && item.status !== "delivered").slice(-8).map((item) => String(item?.content || "").slice(0, 500)).filter(Boolean),
   };
-  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true });
+  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true, taskId: task.id, projectId: task.projectId });
   const actionRequest = {
     task: compactTask,
     context: compactContext,
@@ -4567,7 +4569,7 @@ async function decideStructuredAction(prompt, candidates) {
     // ride every later action-step prompt forever.
     steering: (task.steering || []).filter((item) => item && item.status !== "delivered").slice(-8).map((item) => String(item?.content || "").slice(0, 500)).filter(Boolean),
   };
-  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true });
+  const compactContext = compileThreadContext(task.threadId || agentTask.threadId, { compact: true, taskId: task.id, projectId: task.projectId });
   const actionRequest = {
     task: compactTask,
     context: compactContext,
