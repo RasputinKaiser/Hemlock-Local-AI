@@ -2,10 +2,17 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("mapleDesktop", {
   isDesktop: true,
+  isWindows: process.platform === "win32",
+  cedarTraining: { snapshot: () => ipcRenderer.invoke("hemlock-home:training") },
+  localModels: {
+    list: () => ipcRenderer.invoke("hemlock-home:models"),
+    open: id => ipcRenderer.invoke("hemlock-home:open-model", id),
+  },
   pickDirectory: () => ipcRenderer.invoke("dialog:pick-directory"),
   confirmDialog: (options = {}) => ipcRenderer.invoke("dialog:confirm", options),
   notify: ({ title, body } = {}) => ipcRenderer.invoke("notification:show", { title, body }),
   windowsList: () => ipcRenderer.invoke("windows:list"),
+  observability: {events: input => ipcRenderer.invoke("hemlock-observability:events",input)},
   reportRendererError: (payload = {}) => ipcRenderer.invoke("hemlock:renderer-error", payload),
   providers: {
     status: () => ipcRenderer.invoke("providers:status"),

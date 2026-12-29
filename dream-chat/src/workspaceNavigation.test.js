@@ -23,7 +23,7 @@ test("idle dock prioritizes frequent work without losing open or minimized apps"
   assert.ok(!shown.includes("sips"));
 });
 
-test("window cycling runs front-to-back and skips closed and minimized windows", () => {
+test("window cycling follows stable app order and skips closed and minimized windows", () => {
   const windows = {
     center: { state: "normal", zOrder: 3 },
     chat: { state: "normal", zOrder: 1 },
@@ -32,8 +32,8 @@ test("window cycling runs front-to-back and skips closed and minimized windows",
     map: { state: "closed", zOrder: 8 },
   };
   assert.deepEqual(windowCycleOrder(windows), ["center", "artifact", "chat"]);
-  assert.equal(nextWindowInCycle(windows, "center"), "artifact", "⌘` moves to the next window behind the frontmost");
-  assert.equal(nextWindowInCycle(windows, "chat"), "center", "the cycle wraps from the back to the front");
+  assert.equal(nextWindowInCycle(windows, "center"), "chat", "⌘` moves to the next window behind the frontmost");
+  assert.equal(nextWindowInCycle(windows, "artifact"), "center", "the cycle wraps from the back to the front");
   assert.equal(nextWindowInCycle(windows, "dream"), "center", "a minimized active id falls to the frontmost window");
   assert.equal(nextWindowInCycle(windows, null), "center");
   assert.equal(nextWindowInCycle({ chat: windows.chat }, "chat"), null, "a single open window does not cycle");

@@ -5,6 +5,12 @@ weights in `~/Models/Hemlock/maple-2bit-mlx`) driven by a host-owned agent loop 
 the Electron main process. The host owns safety: allowlisted commands, scoped
 paths, budgets, receipts. The model supplies intent and action selection.
 
+## Windows desktop
+
+- The Windows entry is `dream-chat/electron/station_start.cjs`. Use the Node scripts in `dream-chat/package.json` for `verify:os`, `smoke:os` and `replay:os`.
+- The renderer lives in `src/station`. Keep its narrow preload separate from the older macOS app described below. Keep private profiles, generated row data, raw archives, checkpoint files and the workstation operator outside Git.
+- Review `docs/hemlockos.md` before changing any pinned material. Keep recorded, scripted, projected and live results distinct. Thread-specific grants apply even when multiple agents share a workspace.
+
 ## Layout
 
 - `dream-chat/electron/` — main process + agent harness (the brain)
@@ -131,7 +137,7 @@ paths, budgets, receipts. The model supplies intent and action selection.
 ## Commands
 
 - `cd dream-chat && npm run verify:agent` — full gate (host tests + UI + build)
-- `npm run test:agent` — `node --test electron/*.test.cjs`
+- `npm run test:agent` — macOS host tests collected by `node scripts/test-os.cjs --host`
 - `npm run test:ui` — `node --test src/*.test.js src/components/*.test.js`
 - `node scripts/gui-electron-smoke.mjs` — real-Electron smoke (slow if server down)
 

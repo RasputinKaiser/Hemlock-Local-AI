@@ -66,16 +66,16 @@ const DEFAULT_CONTEXT_MAX_TOKENS = explicitContextMaxTokens() ?? CONTEXT_MAX_TOK
 // seconds, so budgets are sized for real multi-step plans plus adaptive detours
 // rather than the minimal happy path.
 const DEFAULT_BUDGET = Object.freeze({
-  maxAgentSteps: 24,
+  maxAgentSteps: 32,
   agentStepsUsed: 0,
   // null = "no pin": resolveContextMaxTokens falls back to the live
   // env/kv-aware default per call, so a settings.set contextMaxTokens write
   // reaches even a running task on its next request.
   contextMaxTokens: null,
-  maxCommands: 40,
+  maxCommands: 60,
   commandsUsed: 0,
   maxRetriesPerOperation: 3,
-  maxMutationSets: 3,
+  maxMutationSets: 5,
   mutationSetsUsed: 0,
   maxTrainingCycles: 1,
   trainingCyclesUsed: 0,
@@ -305,15 +305,32 @@ function boundedActionInput(commandId, payload) {
       return pick(["artifactId", "revision"]);
     case "artifact.preview.inspect":
       return pick(["artifactId", "revision", "sessionId", "inspection"]);
+    case "artifact.inspect":
+      return pick(["artifactId"]);
+    case "artifact.compare":
+      return pick(["artifactId", "from", "to"]);
+    case "artifact.restore":
+      return pick(["artifactId", "revision"]);
     case "code.apply":
       if (directSourceMap) return { source: directSourceMap };
       return pick(["source", "patches", "baseDigests", "reason", "verificationProfile"]);
+    case "code.rollback":
+      return pick(["changeSetId", "threadId"]);
     case "experiment.run":
       return pick(["experiment", "input", "seed", "hypothesis"]);
     case "experiment.note":
       return pick(["experimentId", "claim", "finding", "hypothesis", "tags"]);
     case "experiment.dataset":
+    case "experiment.suggest":
       return pick(["limit"]);
+    case "receipt.inspect":
+      return pick(["path"]);
+    case "world.place":
+      return pick(["kind", "label", "note", "position"]);
+    case "memory.consolidate":
+      return pick(["threshold", "dryRun", "note"]);
+    case "plan.revise":
+      return pick(["planId", "steps", "rationale"]);
     default:
       return plainObject(payload?.input) ? payload.input : {};
   }
@@ -530,6 +547,7 @@ const SCORE_GENERATIVE_COMMANDS = new Set([
   "artifact.compare",
   "artifact.preview.interact",
   "code.apply",
+  "code.rollback",
   "change.apply",
   "file.search",
   "file.read",
@@ -770,33 +788,75 @@ function normalizePlanStep(step, index) {
 // Top-level keys only; a `?` suffix marks the field optional, and alternation
 // heads ("text|objective") are kept verbatim. Advisory text echoed into
 // repair prompts — never a validation gate.
+function extractFirstBalancedObject(text) {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') quoted = false;
+      continue;
+    }
+    if (character === '"') { quoted = true; continue; }
+    if (character === "{") depth += 1;
+    if (character === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start + 1, index);
+    }
+  }
+  return null;
+}
+
+function splitTopLevel(text, delimiter) {
+  const parts = [];
+  let depth = 0;
+  let quoted = false;
+  let escaped = false;
+  let current = "";
+  for (const character of text) {
+    if (quoted) {
+      current += character;
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') quoted = false;
+      continue;
+    }
+    if (character === '"') { quoted = true; current += character; continue; }
+    if (character === "{" || character === "[") depth += 1;
+    if (character === "}" || character === "]") depth -= 1;
+    if (character === delimiter && depth <= 0) {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += character;
+  }
+  parts.push(current);
+  return parts;
+}
+
 function requiredInputFields(inputHint = "") {
   const text = String(inputHint || "").trim();
   if (!text) return [];
-  const closing = text.lastIndexOf("}");
-  const inner = text.startsWith("{") && closing > 0 ? text.slice(1, closing) : text;
-  const segments = [];
-  let depth = 0;
-  let quoted = false;
-  let segment = "";
-  for (const character of inner) {
-    if (quoted) {
-      segment += character;
-      if (character === '"') quoted = false;
-      continue;
-    }
-    if (character === '"') { quoted = true; segment += character; continue; }
-    if (character === "{" || character === "[") depth += 1;
-    if (character === "}" || character === "]") depth -= 1;
-    if (character === "," && depth <= 0) { segments.push(segment); segment = ""; continue; }
-    segment += character;
-  }
-  segments.push(segment);
+  const inner = text.startsWith("{") ? (extractFirstBalancedObject(text) ?? text) : text;
   const fields = [];
-  for (const part of segments) {
-    const head = part.split(":")[0].trim();
-    if (!head || head.endsWith("?")) continue;
-    if (/^[A-Za-z_][A-Za-z0-9_|]*$/.test(head)) fields.push(head);
+  for (const part of splitTopLevel(inner, ",")) {
+    const branches = splitTopLevel(part, "|").map((branch) => branch.trim()).filter(Boolean);
+    if (!branches.length) continue;
+    const keyHeads = [];
+    for (const [index, branch] of branches.entries()) {
+      // A value-type alternative (e.g. source:"HTML"|{file:"contents"}) is not
+      // a second required key name.
+      if (index > 0 && /^[{["']/.test(branch)) continue;
+      keyHeads.push(branch.split(":")[0].trim());
+    }
+    if (!keyHeads.length || keyHeads.some((head) => !head || head.endsWith("?"))) continue;
+    if (keyHeads.every((head) => /^[A-Za-z_][A-Za-z0-9_|]*$/.test(head))) fields.push(keyHeads.join("|"));
   }
   return fields;
 }

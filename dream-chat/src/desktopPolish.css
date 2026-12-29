@@ -1,0 +1,102 @@
+.understory .understory-dock { overflow-y: hidden; }
+.understory-dock .dock-item {
+  isolation: isolate;
+  min-width: 58px;
+  border: 1px solid transparent;
+  padding: 4px 7px 8px;
+  gap: 4px;
+  min-height: 58px;
+}
+.understory-dock .dock-item[data-dock-group="pinned"] + .dock-item[data-dock-group="running"],
+.understory-dock .dock-item.dock-command {
+  margin-left: 9px;
+}
+.understory-dock .dock-item[data-dock-group="pinned"] + .dock-item[data-dock-group="running"]::before,
+.understory-dock .dock-item.dock-command::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  height: 29px;
+  top: 11px;
+  border-left: 1px solid rgba(181,207,185,.26);
+}
+.understory-dock .dock-item.dock-command { border-left: 1px solid transparent; border-radius: 10px; }
+.understory-dock .dock-short-label { font-size: 10px; line-height: 1; }
+.understory-dock .dock-app-glyph {
+  --dock-ink: #c5e8d0;
+  --dock-high: #23473b;
+  --dock-low: #10271f;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--dock-ink);
+  border: 1px solid color-mix(in srgb, var(--dock-ink) 28%, transparent);
+  background: linear-gradient(151deg, var(--dock-high), var(--dock-low));
+  box-shadow: inset 0 1px rgba(253,255,240,.1), 0 3px 8px rgba(0,0,0,.23);
+}
+.understory-dock .dock-app-glyph[data-dock-app="center"],
+.understory-dock .dock-app-glyph[data-dock-app="receipts"] {
+  --dock-ink: #f3d693; --dock-high: #594628; --dock-low: #2d2419;
+}
+.understory-dock .dock-app-glyph[data-dock-app="artifact"],
+.understory-dock .dock-app-glyph[data-dock-app="dream"] {
+  --dock-ink: #e4d4ff; --dock-high: #49395b; --dock-low: #2b223d;
+}
+.understory-dock .dock-app-glyph[data-dock-app="threads"],
+.understory-dock .dock-app-glyph[data-dock-app="map"] {
+  --dock-ink: #cce6ff; --dock-high: #314b63; --dock-low: #203348;
+}
+.understory-dock .dock-app-glyph[data-dock-app="sips"],
+.understory-dock .dock-app-glyph[data-dock-app="activity"] {
+  --dock-ink: #ffd0bb; --dock-high: #584039; --dock-low: #341e1c;
+}
+.understory-dock .dock-app-glyph[data-dock-app="settings"],
+.understory-dock .dock-app-glyph[data-dock-app="apps"] {
+  --dock-ink: #eee4cb; --dock-high: #454840; --dock-low: #262c26;
+}
+.understory-dock .dock-glyph-orbit {
+  position: absolute; inset: 5px; border-radius: 42%; pointer-events: none;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--dock-ink) 17%, transparent), transparent 68%);
+}
+.understory-dock .dock-app-glyph > .hemlock-icon { position: relative; }
+.understory-dock .dock-item:hover,
+.understory-dock .dock-item:focus-visible,
+.understory-dock .dock-item.active {
+  border-color: rgba(228,238,203,.24);
+  background: rgba(207,234,193,.11);
+  transform: none;
+}
+.understory-dock .dock-item:focus-visible {
+  outline: 2px solid #f3d693;
+  outline-offset: -2px;
+}
+.understory-dock .dock-item.active .dock-app-glyph {
+  color: var(--dock-ink);
+  border-color: color-mix(in srgb, var(--dock-ink) 66%, transparent);
+}
+.understory-dock .dock-item.open::after { bottom: 1px; background: #9bbda0; }
+.understory-dock .dock-item.active::after {
+  width: 17px; height: 3px; border-radius: 3px; background: #f1d58f;
+}
+.understory-dock .dock-item.is-minimized::after {
+  width: 10px; height: 3px; border-radius: 2px; background: transparent; border: 1px dashed #b7c8b4;
+}
+.understory-dock .dock-item.is-minimized .dock-app-glyph { opacity: .78; }
+.os-window[data-placement="left"] .window-bar,
+.os-window[data-placement="right"] .window-bar {
+  border-top: 2px solid rgba(99,159,134,.62);
+}
+.os-window.is-active[data-placement="left"] .window-bar,
+.os-window.is-active[data-placement="right"] .window-bar { border-top-color: #cdb174; }
+@media (max-width: 760px) {
+  .understory-dock .dock-item { min-width: 51px; padding-inline: 4px; }
+  .understory-dock .dock-app-glyph { width: 32px; height: 31px; }
+  .understory-dock .dock-app-glyph > .hemlock-icon { width: 18px; height: 18px; }
+}
+@media (forced-colors: active) {
+  .understory-dock .dock-item.active { outline: 2px solid Highlight; outline-offset: -2px; }
+  .understory-dock .dock-item.is-minimized::after { border-color: ButtonText; }
+}

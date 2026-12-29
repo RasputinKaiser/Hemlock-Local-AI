@@ -72,7 +72,7 @@ export function arriveIn(el, { duration = 240, dy = 7 } = {}) {
   if (!el || reducedMotion()) return null;
   return el.animate([
     { transform: `translateY(${dy}px)`, opacity: 0 },
-    { transform: "translateY(0, 0)", opacity: 1 },
+    { transform: "translateY(0)", opacity: 1 },
   ], { duration, easing: FADE_EASE });
 }
 

@@ -205,6 +205,31 @@ function evaluateDecisionFixture(task) {
 // input fields come from task.requiredInput or, falling back, the registry
 // inputHint for each chosen command, so a {} envelope on a required-input
 // command is an explicit miss rather than silent progress.
+function isRequiredValuePresent(input, field) {
+  const alternatives = String(field || "").split("|").map((item) => item.trim()).filter(Boolean);
+  return alternatives.some((alt) => {
+    const value = input?.[alt];
+    if (value == null) return false;
+    if (typeof value === "string") return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    return true;
+  });
+}
+
+function computeCoverage(benchmark = {}) {
+  const plannable = Array.isArray(benchmark.plannable) ? benchmark.plannable : [];
+  const coveredSet = new Set((benchmark.tasks || []).flatMap((task) => Array.isArray(task.expectedActionSequence) ? task.expectedActionSequence : []));
+  const coveredCommands = plannable.filter((commandId) => coveredSet.has(commandId));
+  const uncoveredCommands = plannable.filter((commandId) => !coveredSet.has(commandId));
+  return {
+    plannableTotal: plannable.length,
+    coveredCount: coveredCommands.length,
+    coverageRate: plannable.length ? coveredCommands.length / plannable.length : 1,
+    coveredCommands,
+    uncoveredCommands,
+  };
+}
+
 function evaluateEnvelopeFixture(task, registry = {}) {
   const fixture = task.envelopeFixture || {};
   const replay = replayActionParse({ content: fixture.content, reasoning: fixture.reasoning }, registry);
@@ -225,8 +250,7 @@ function evaluateEnvelopeFixture(task, registry = {}) {
         : requiredInputFields(registry[commandId]?.inputHint || "");
     const input = inputFor(commandId);
     for (const field of required) {
-      const value = input?.[field];
-      if (value == null || value === "") missingFields.push(`${commandId}.${field}`);
+      if (!isRequiredValuePresent(input, field)) missingFields.push(`${commandId}.${field}`);
     }
   }
   const inputComplete = missingFields.length === 0;
@@ -452,9 +476,10 @@ if (require.main === module) {
   const registry = benchmark.registry || {};
   const results = benchmark.tasks.map((task) => evaluateTask(task, [], { registry }));
   const summary = summarizeResults(results);
+  const coverage = computeCoverage(benchmark);
   const report = buildCalibrationReport(summary, { benchmark });
   const artifactPath = noWrite ? null : writeCalibrationReport(report, { dir: outDir });
-  process.stdout.write(`${JSON.stringify({ ...report, artifactPath, summary }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({ ...report, coverage, artifactPath, summary }, null, 2)}\n`);
 }
 
 module.exports = {
@@ -471,6 +496,7 @@ module.exports = {
   optionMargin,
   summarizeResults,
   compareRuns,
+  computeCoverage,
   buildCalibrationReport,
   writeCalibrationReport,
   CONFIDENCE_BUCKETS,

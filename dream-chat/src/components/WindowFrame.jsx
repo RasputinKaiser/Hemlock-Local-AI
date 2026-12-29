@@ -7,6 +7,7 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
   if (!windowState || ["closed", "minimized"].includes(windowState.state)) return null;
   const id = windowState.windowId;
   const maximized = windowState.state === "maximized";
+  const tiled = ["left", "right"].includes(windowState.snapTarget);
 
   // Keep zOrder applied even when maximized: a maximized window must still stack above
   // other open windows, and dropping zIndex lets DOM order decide the paint order.
@@ -36,6 +37,7 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
   }
   return (
     <section
+      data-placement={maximized ? "maximized" : tiled ? windowState.snapTarget : "floating"}
       className={`os-window window-${id} ${active ? "is-active" : ""} ${maximized ? "is-maximized" : ""} ${dragging ? "is-dragging" : ""} ${resizing ? "is-resizing" : ""}`}
       data-window-id={id}
       style={style}
@@ -44,7 +46,7 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
       onPointerDownCapture={(event) => { if (primaryPointer(event)) raiseWindow(); }}
       onFocusCapture={raiseWindow}
     >
-      <header className="window-bar" title={`${meta.label} — drag to move, double-click to ${maximized ? "restore" : "fill"} the workspace`} onPointerDown={(event) => { if (primaryPointer(event)) onDragStart(event, id); }} onDoubleClick={() => onMaximize(id)} onContextMenu={(event) => { if (!onActions) return; event.preventDefault(); onActions(id, event.currentTarget.querySelector('.window-actions-trigger')); }}>
+      <header className="window-bar" tabIndex={-1} title={`${meta.label} — drag to move, double-click to ${maximized ? "restore" : "fill"} the workspace`} onPointerDown={(event) => { if (primaryPointer(event)) onDragStart(event, id); }} onDoubleClick={() => onMaximize(id)} onContextMenu={(event) => { if (!onActions) return; event.preventDefault(); onActions(id, event.currentTarget.querySelector('.window-actions-trigger')); }}>
         <div className="window-title">
           <span className={`window-glyph glyph-${meta.tone || "green"}`}><Icon name={meta.icon} size={14} /></span>
           <strong>{meta.label}</strong>

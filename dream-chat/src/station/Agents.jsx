@@ -1,0 +1,253 @@
+import React,{useState,useRef,useEffect} from "react";
+import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
+import {Icon} from "../components/Icons.jsx";
+import {Availability} from "./Availability.jsx";
+export const live=t=>!["failed","cancelled","complete"].includes(t.phase);
+const reviewSets={readExperimentBrief:"Limited summary",readMendedTrials:"Mended · revised pilots",readMendedEarlier:"Mended · earlier pilots",readLetterTrials:"Letter · three pilots"};
+const writerGrants={readWritingMilestones:"Requirement check",readWritingIncident:"Private assessment",keepMended0:"Mended · Now",keepMended1:"Mended · But",keepMended2:"Mended · Then"};
+const reviewGrants={...reviewSets,...writerGrants,readLetterPlan:"Plan only",readLetterPilots:"Three pilots",readLetterPick:"Qwen’s selection",readLetterReplay:"Verified replay",readLetterRows:"Investigator rows",readCellarDraft:"Cellar draft"};
+const scopes={prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read files",writeFiles:"Save file versions",readThreads:"Read threads",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
+function ModelChoice({s,agent,setAgent}){
+ return <div className="model-picks">{s.catalog.map(m=><button key={m.id} disabled={!m.staged} aria-pressed={m.id===agent} title={m.flavor} onClick={()=>setAgent(m.id)}>
+   <ModelIcon id={m.id}/>{m.name}{!m.staged&&" · Missing"}</button>)}</div>;
+}
+// Keep all proposal text literal, including normally invisible directional controls.
+const visible=value=>String(value).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+function ChangeDetail({command,input,s}){
+ const labels={"story.keep":"Keep one story · new text file","model.branch":"Activate trial branch","model.rollback":"Undo trial branch","notebook.add":"Add a note","files.write":"Save a file version","memory.pin":"Pin a note",
+   "review.submit":"Queue a note for review","desktop.open":"Open an app","desktop.tile":"Tile an app","desktop.minimize":"Minimize an app","physics.run":"Run a simulation"};
+ let fields=[];
+ if(command==="notebook.add")fields=[["Title",input?.title],["Body",input?.body]];
+ else if(["files.write","story.keep"].includes(command))fields=[["Document",input?.name],["Version",input?.base===0?"New file":"Based on v"+input?.base],["Contents",input?.text]];
+ else if(command.startsWith("desktop.")){
+   fields=[["App",s.apps[input?.app]],["Current state",s.windows[input?.app]?.state]];
+   if(input?.side)fields.push(["Side",input.side]);
+ }else if(command==="physics.run")fields=[["Experiment",input?.experiment],["Settings",JSON.stringify(input?.input)]];
+ else if(command.startsWith("model."))fields=[["Scratch trial",input?.trial],["Branch",input?.id||"Previous"]];
+ else fields=[["Note",input?.id]];
+ return <section className="change-detail">
+    <div className="change-name"><b>{labels[command]}</b><span>{command}</span></div>
+    {fields.map(([name,value])=><div className="proposed-value" key={name}>
+     <small>{name}</small><pre dir="ltr">{value===undefined?"[missing]":visible(value)}</pre>
+    </div>)}
+    <details><summary>Exact arguments</summary><pre dir="ltr">{visible(JSON.stringify(input,null,2))}</pre></details>
+ </section>;
+}
+function Proposal({t,s,req}){
+ const {ticket,action}=t.review;
+ const [repeat,confirmRepeat]=useState(false);
+ const {command,input}=action;
+ const [busy,set]=useState(false);
+ const members=[t,...t.children.map(id=>s.agentPool.find(c=>c.id===id)).filter(Boolean)];
+ const reads=members.flatMap(job=>(job.sources||[]).map(r=>({...r,job})));
+ const prev=command==="files.write"&&s.documents.find(d=>d.name.toLowerCase()===String(input?.name).toLowerCase());
+ const note=["review.submit","memory.pin"].includes(command)&&s.notes.find(n=>n.id===input?.id);
+ const accept=async allow=>{
+   if(busy||t.paused)return;
+   if(allow&&t.repeat&&!repeat)return;
+   set(true);await req("decide",{ticket,allow,...(allow&&t.repeat?{repeat:true}:{})});set(false);
+ };
+ return <section className="proposal" aria-label={"Review "+command}>
+   <div className="section-line"><strong><ModelIcon id={t.agent}/>{models[t.agent]} asks to make a change</strong><small>{t.id.slice(0,7)}{t.parent?" · Child":""}</small></div>
+   <p>{visible(t.task)}</p>
+   {t.repeat&&<div className="repeat-warning" role="alert">
+     <strong>This task already saved this exact note {t.repeat.copies===1?"once":t.repeat.copies+" times"}.</strong>
+     <label><input type="checkbox" checked={repeat} disabled={busy||t.paused} onChange={e=>confirmRepeat(e.target.checked)}/>
+       Save another copy in addition to note #{t.repeat.last}</label>
+   </div>}
+   <div className="review-columns"><section>
+   <ChangeDetail {...{s,command,input}}/>
+   {prev&&<details><summary>Compare to saved version {prev.versions.length}</summary><pre>{visible(prev.versions.at(-1).text)}</pre></details>}
+   {note&&<div><b>{visible(note.title)}</b><pre>{visible(note.body)}</pre></div>}
+   </section><section>
+   {command==="story.keep"?<p>Only this supplied story will be copied to Files. No model edits or exports. A matching filename blocks the save.</p>:!reads.some(r=>r.ok)&&<p className="caution">No successful read or calculation was recorded for this task. Check these values carefully.</p>}
+   {!!reads.length&&<details open className="proposal-evidence"><summary>Observed tool results · {reads.length}</summary>
+    {reads.map((r,i)=><div key={i}>
+      <small>{models[r.job.agent]} · {r.action.command} · {r.ok?"returned":r.code}</small>
+      <code>{visible(JSON.stringify(r.action.input))}</code>
+      {r.ok&&<pre>{visible(r.preview)}</pre>}
+      {r.ok&&r.action.command.startsWith("calculator.")&&<small className="source-caution">Check both inputs. The calculator verifies arithmetic only.</small>}
+    </div>)}
+   </details>}
+   </section></div>
+   <div className="section-line"><small>{t.paused?"Resume this task to decide.":"Declining ends this task."}</small>
+    <div className="actions">{t.paused&&<button onClick={()=>req("control",{id:t.inheritedPause?t.parent:t.id,action:"resume"})}>Resume{t.inheritedPause?" parent":""}</button>}<button disabled={busy||t.paused} onClick={()=>accept(false)}>Decline</button>
+     <button disabled={busy||t.paused||!!t.repeat&&!repeat} className="primary approve-change" onClick={()=>accept(true)}>{t.repeat?"Save another copy":"Approve once"}</button></div>
+   </div>
+ </section>;
+}
+function ReviewInbox({s,req}){
+ const items=s.agentPool.filter(t=>live(t)&&t.review);
+ const ref=useRef(null),first=items[0]?.review.ticket;
+ useEffect(()=>{if(first&&s.focus==="crew")ref.current?.scrollIntoView({block:"start"});},[first,s.focus]);
+ return !items.length?null:<section ref={ref} className="review-inbox"><div className="section-line">
+   <h2>Review changes</h2><span className="phase" role="status">{items.length} waiting</span></div>
+   {items.map(t=><Proposal key={t.review.ticket} {...{t,s,req}}/>)}</section>;
+}
+function Branch({t,jobs,req,child=false}){
+ const active=live(t);
+ const info=[...t.log].reverse().find(l=>l.detail)?.detail;
+ return <article className={"branch"+(child?" child":"")}>
+  <div className="row"><ModelIcon id={t.agent}/><div><strong>{models[t.agent]}</strong> <span className={"phase "+t.phase}>{t.phase==="complete"&&t.mode!=="chat"?"reported":t.phase==="review"?"needs approval":t.phase}</span>
+    <small>{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} calls</small></div>
+    {active&&<div className="actions"><button disabled={t.inheritedPause} onClick={()=>req("control",{id:t.id,action:t.paused?"resume":"pause"})}>{t.inheritedPause?"Parent paused":t.paused?"Resume":"Pause"}</button>
+     <button onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel{t.children.length?" branch":""}</button></div>}
+  </div>
+  <p className="goal">{t.task}</p>
+  {t.cooperation&&t.permissions.includes("delegate")&&<small>{t.cooperation.sameModel?"Same model":"Mixed models allowed"} · {t.cooperation.readOnly?"Read-only children":"Inherited grants"} · {t.cooperation.shareRequest?"Original request shared":"Assignment only"}</small>}
+  {t.studyProfile&&<small>JSON study settings · 128 tokens per call · includes children</small>}
+  {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
+  {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
+  {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
+  {!!t.effects.length&&<section className="effects"><strong>Host-confirmed actions</strong>
+   {t.effects.map((e,i)=><small key={i}>{e.command} · {e.target}</small>)}</section>}
+  {(active||t.error)&&<small className={t.error?"fail":""}>{t.error||info}</small>}
+  {t.children.map(id=>jobs.find(x=>x.id===id)).filter(Boolean).map(c=><Branch key={c.id} t={c} jobs={jobs} req={req} child/>)}
+  <details><summary>{child?"Subagent log":"Task log"} · {t.budget.tokens} generated tokens across tree</summary>
+   {t.sessions?.map(s=><small key={s.id}>Session {s.id.slice(0,8)} · {s.status==="released"?"health checked at release":s.status==="pending"?"release pending":"unconfirmed release"}</small>)}
+   {t.log.map((e,i)=><small key={i}>{clock(e.at)} · {e.detail}</small>)}
+   {t.turns.map((turn,i)=><div key={i}>
+     <small>Turn {i+1} · {turn.finish} · {duration(turn.queueMs)} queued · {duration(turn.loadMs)} load · {duration(turn.verifyMs)} checks · {duration(turn.elapsedMs)} model</small>
+     <pre>{turn.text||"[empty content]"}</pre>
+   </div>)}
+  </details>
+ </article>;
+}
+export function Agents({s,req,open}){
+ const [agent,choose]=useState("qwen4"),[task,setTask]=useState(""),[permissions,setPermissions]=useState(["apps","plugins","delegate"]);
+ const [sending,setSending]=useState(false);
+ const [studyProfile,setStudyProfile]=useState(false);
+ const [review,setReview]=useState("");
+ const book=permissions.find(p=>Object.hasOwn(reviewGrants,p));
+ const checklist=book==="readWritingMilestones";
+ const incident=book==="readWritingIncident"||checklist;
+ const writer=book&&Object.hasOwn(writerGrants,book);
+ const draftSet=writer||book&&Object.hasOwn(reviewSets,book);
+ const shareable=permissions.includes("readWeights")&&!permissions.includes("editWeights")&&s.modelLab?.trial;
+ useEffect(()=>{setReview("");},[shareable]);
+ const reviewTrial=shareable&&review===shareable?review:undefined;
+ const [exercise,setExercise]=useState("");
+ const shareExercise=permissions.includes("readVectors")&&!permissions.includes("proposeVectors")&&s.vectorLab?.episode;
+ useEffect(()=>{setExercise("");},[shareExercise]);
+ const reviewExercise=shareExercise&&exercise===shareExercise?exercise:undefined;
+ const [childMode,setChildMode]=useState({sameModel:false,shareRequest:false,readOnly:false,quoted:false});
+ const children=permissions.includes("delegate");
+ const running=s.agentPool.filter(t=>!t.parent&&live(t));
+ async function start(e){
+   e.preventDefault();setSending(true);
+   const id=await req("start",{mode:"agent",agent,task,permissions,studyProfile,reviewTrial,reviewExercise,cooperation:children?childMode:undefined});
+   setSending(false);if(id){setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
+ }
+ return <div className="page">
+   <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>Delegate work</h1></div>
+     <button onClick={()=>open("plugins")}>Plugins <Icon name="apps" size={14}/></button></div>
+   <ReviewInbox s={s} req={req}/>
+   {s.suggestion&&<div className="sheet">
+     <strong>Suggested by {s.suggestion.source}</strong><p>{s.suggestion.task}</p><div className="actions">
+     <button className="primary" onClick={()=>{setTask(s.suggestion.task);setReview("");setExercise("");setPermissions(s.suggestion.permissions);if(s.suggestion.permissions.some(p=>Object.hasOwn(reviewSets,p)||Object.hasOwn(writerGrants,p)))setStudyProfile(false);if(s.suggestion.permissions.some(p=>Object.hasOwn(reviewGrants,p)))setChildMode({sameModel:false,readOnly:true,shareRequest:false,quoted:false});req("dismiss-suggestion");}}>{task?"Replace draft":"Use this task"}</button>
+     <button onClick={()=>req("dismiss-suggestion")}>Dismiss</button></div></div>}
+   <ModelChoice {...{s,agent,setAgent:choose}}/>
+   <Availability s={s} req={req}/>
+   <form onSubmit={start} className="composer">
+    <textarea readOnly={!!writer} maxLength={1200} rows={3} aria-label="Task for agent" placeholder="Give a goal, or ask the parent to delegate two independent questions…" value={task} onChange={e=>setTask(e.target.value)}/>
+    <div className="actions flex"><button type="button" className="as-link" onClick={()=>{
+      setTask("Use calculator.subtract with 37 and 16. File the result as digits in a note titled Free space. Confirm the saved value.");
+      setPermissions(["apps","plugins","writeNotes"]);
+    }}>Try a plugin task</button>
+    <button type="button" className="as-link" onClick={()=>{
+      setChildMode(c=>({...c,sameModel:false,readOnly:true,shareRequest:false}));
+      setTask("Delegate to two children. Ask liquid3 to use calculator.subtract on 37 and 16. Ask maple to read library record T8 and extract its approved code. Report the two results and any failure.");
+      setPermissions(["plugins","delegate"]);
+    }}>Try two subagents</button></div>
+    {book&&<div className="response-option lw-agent"><b>{book==="readExperimentBrief"?"Experiments":incident?"Check a draft":writer?"Story desk":draftSet?"Draft review":"Workshop review"} · {reviewGrants[book]}</b>
+     {book==="readExperimentBrief"?<small>One limited result, shown before approval. This agent sees no draft, filenames or quotes. One recommendation in Experiments only. No edits, training or delegation.</small>:checklist?<small>One selected draft, request, requirements and local measurements. Review one reply in Model Lab → Check a draft. No edits, other files, delegation or automatic follow-up.</small>:incident?<small>One request and draft. No access to other files, editing or delegation. Return to Model Lab → Check a draft to read the assessment.</small>:writer?<small>One fixed draft. This agent can request a copy in Files or skip it. Review the exact contents before approval. No other files, delegation or edits.</small>:draftSet?<small>One reviewer gets three drafts and their measurements. It may choose, abstain or fail. One format correction is allowed. No access to outcomes, other apps or editing. Return to Model Lab → Draft review to compare decisions.</small>:<small>This task can read only the selected archive stage. Subagents inherit the same boundary. No edits, trials or access to other apps.</small>}
+     <button className="as-link" type="button" onClick={()=>setPermissions([])}>Remove {book==="readExperimentBrief"?"summary":incident?"private":writer?"story":draftSet?"draft":"workshop"} access</button></div>}
+    <div className="permissions">{Object.entries(scopes).filter(([k])=>!book||(!draftSet&&k==="delegate")).map(([key,label])=>
+      <label key={key}><input type="checkbox" data-scope={key} checked={permissions.includes(key)} onChange={()=>setPermissions(xs=>xs.includes(key)?xs.filter(a=>a!==key&&!(key==="readVectors"&&a==="proposeVectors")&&!(key==="readWeights"&&a==="editWeights")&&!(["readWeights","editWeights"].includes(key)&&a==="selectWeights")):Array.from(new Set([...xs,...(key==="proposeVectors"?["readVectors"]:key==="selectWeights"?["readWeights","editWeights"]:key==="editWeights"?["readWeights"]:[]),key])))}/>{label}</label>)}</div>
+    {permissions.includes("prepareExperiment")&&<div className="response-option">
+      <strong>One proposal for Experiments</strong><small>Choose Read files or Read notes. The root can propose a plan for a saved version or selected note. Only you can accept it and start a separate private review.</small>
+      {(!permissions.includes("readFiles")&&!permissions.includes("readNotes"))&&<small role="alert">Choose a source permission before starting.</small>}
+    </div>}
+    {permissions.includes("readVectors")&&<div className="response-option">
+      {permissions.includes("proposeVectors")?<small>One synthetic exercise and four proposals shared by this tree. The parent submits once. This permission cannot change a model.</small>:
+       shareExercise?<label><input type="checkbox" className="share-read-exercise" checked={!!reviewExercise}
+        onChange={e=>setExercise(e.target.checked?shareExercise:"")}/>Share latest exercise {shareExercise.slice(0,8)} read-only</label>:
+        <button type="button" className="as-link" onClick={()=>open("weights")}>Open vector practice in Model Lab</button>}
+    </div>}
+    {permissions.includes("readWeights")&&!permissions.includes("editWeights")&&<div className="response-option">
+      {shareable?<label><input type="checkbox" className="share-read-trial" checked={!!reviewTrial}
+        onChange={e=>setReview(e.target.checked?shareable:"")}/>Share latest trial {shareable.slice(0,8)} read-only</label>:
+       <button type="button" className="as-link" onClick={()=>open("weights")}>Open Model Lab</button>}
+      <small>{reviewTrial?"This task and permitted children can inspect edits, sample writing and token evidence.":"General model information and archived writing are available. Your trial stays private."}</small>
+    </div>}
+    {!draftSet&&<div className="response-option">
+      <label><input type="checkbox" checked={studyProfile} onChange={e=>setStudyProfile(e.target.checked)}/>Try JSON study settings for this task</label>
+      {studyProfile&&<small>Applies to this parent and its children for one task. Calls request JSON and allow 128 generated tokens. Maple uses the final-only template with reasoning off. Changing settings or models can require a fresh check and reload. Replies still need review.</small>}
+    </div>}
+    {children&&<details className="child-controls"><summary>Subagent settings · {childMode.sameModel?"same model":"mixed models"} · {childMode.readOnly?"read only":"inherited access"}</summary>
+      <div className="permissions">{Object.entries({sameModel:"Use only the parent’s model",readOnly:"Read-only subtasks",quoted:"Ask for quoted final values",shareRequest:"Share my original request"}).map(([key,label])=>
+        <label key={key}><input type="checkbox" checked={childMode[key]} onChange={e=>{const val=e.target.checked;setChildMode(c=>({...c,[key]:val}));}}/>{label}</label>)}</div>
+      <small>{childMode.shareRequest?"The full task text will accompany each assignment for this request. This option resets after sending.":"Children receive the parent’s assignment. They don’t automatically inherit the original request."} Read-only children may look up information but cannot change apps. Mixed models share a single inference queue.</small>
+    </details>}
+    <div className="section-line"><small>One local model at a time · approve each change</small>
+      <button className="primary" disabled={!task.trim()||sending||running.length>=3||s.mode==="panel"}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
+   </form>
+   <div className="section-line"><h3>Task trees</h3><button className="as-link" onClick={()=>open("threads")}>View history</button></div>
+   {s.agentPool.length>0&&<small>Reported is the agent’s own conclusion. Check the actions confirmed by the host.</small>}
+   {!s.agentPool.length&&<p className="quiet">Start up to three tasks. Each parent can delegate once to two agents with the same or fewer permissions. Pausing holds the next action. An active model request may finish first.</p>}
+   {s.agentPool.filter(t=>!t.parent).reverse().map(t=><Branch key={t.id} t={t} jobs={s.agentPool} req={req}/>)}
+ </div>;
+}
+
+export function Chat({s,req,open}){
+ const {agent,thread}=s.chat;
+ const choose=id=>req("chat",{agent:id});
+ const [body,setBody]=useState(""),[busy,setBusy]=useState(false);
+ const end=useRef(null);
+ const saved=s.archive.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread);
+ const liveRows=s.agentPool.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread&&live(t));
+ const prev=saved.at(-1);
+ useEffect(()=>{end.current?.scrollIntoView({block:"nearest"});},[prev?.id,liveRows.length]);
+ async function send(e){
+   e.preventDefault();if(!body.trim())return;
+   setBusy(true);const id=await req("start",{mode:"chat",agent,task:body,permissions:[],continueId:prev?.id});setBusy(false);
+   if(id)setBody("");
+ }
+ return <div className="page chat-page">
+  <ModelChoice {...{s,agent,setAgent:choose}}/>
+  <div className="section-line"><small>{prev?.output?"One previous exchange included":"Fresh context"} · no tools</small>
+   <div className="actions"><button className="as-link" onClick={()=>open("threads")}>History</button>
+     <button onClick={()=>choose(agent)} disabled={!thread}>New chat</button></div>
+  </div>
+  <div className="conversation">
+   {!saved.length&&!liveRows.length&&<div className="empty"><h2>Chat with {models[agent]}</h2><p>Your next request starts an approved local GPU session. Messages stay in this profile.</p></div>}
+   {[...saved,...liveRows].map(t=><article key={t.id}><div className="bubble">{t.task}</div>
+    <strong>{models[agent]}</strong> · {t.phase}<pre>{t.output||t.error||"Waiting for reply…"}</pre>
+    {t.output&&<button className="as-link" onClick={()=>req("tool",{command:"notebook.add",input:{title:t.task.slice(0,80),body:t.output}})}>Save to Notebook</button>}
+    {live(t)&&<button onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel</button>}
+   </article>)}
+   <div ref={end}/>
+  </div>
+  <form className="composer" onSubmit={send}><textarea maxLength={1200} rows={3} value={body} aria-label="Message" placeholder="Ask a local model…" onChange={e=>setBody(e.target.value)} onKeyDown={e=>{if(e.ctrlKey&&e.key==="Enter"&&!busy&&!liveRows.length)send(e);}}/>
+   <div className="section-line"><small>Ctrl + Enter to send</small><button className="primary" disabled={busy||!body.trim()||!!liveRows.length||s.mode==="panel"}>Send <Icon name="send" size={16}/></button></div></form>
+ </div>;
+}
+export function Threads({s,open,req}){
+ const [query,setQuery]=useState("");
+ const items=s.archive.filter(t=>(t.task+" "+(t.output||"")+" "+models[t.agent]).toLowerCase().includes(query.toLowerCase())).reverse();
+ return <div className="page"><div className="page-head"><h1>Threads</h1><button onClick={()=>open("crew")}>New task</button></div>
+   <input aria-label="Search threads" value={query} placeholder="Find an agent, task or reply…" onChange={e=>setQuery(e.target.value)}/>
+   <p className="quiet">Last 40 local chat and agent results. Active tasks stay in Agents.</p>
+   {items.map(t=><details key={t.id}><summary>{models[t.agent]} · {t.task.slice(0,72)}</summary>
+     <small>{shortDate(t.ended)} · {clock(t.ended)} · {t.phase} · {t.id.slice(0,7)} {t.parent&&" / child of "+t.parent.slice(0,7)}</small>
+     {t.studyProfile&&<small>JSON study settings applied</small>}
+     {t.sessions?.map((v,index)=><p key={index} className={v.status==="unconfirmed"?"caution":"quiet"}>
+       {v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"} · {v.id}
+       {v.hash&&<code style={{display:"block",overflowWrap:"anywhere"}}>SHA-256 {v.hash}</code>}
+     </p>)}
+     <p>{t.task}</p><pre>{t.output||t.error||"No response"}</pre>
+     {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
+     {t.turns.map((turn,i)=><div key={i}><small>Reply {i+1} · {turn.finish}</small><pre>{turn.text||"[empty content]"}</pre></div>)}</details>)}
+   {!items.length&&<p>No matching results.</p>}
+ </div>;
+}

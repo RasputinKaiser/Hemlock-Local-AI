@@ -44,3 +44,53 @@ test("recognizes performance and agenticness requests as improve intent", () => 
   assert.equal(resolveInteraction({ text: "Be more proactive about opportunities" }).intent, "improve");
   assert.equal(resolveInteraction({ text: "Tell me about hemlock trees" }).intent, "conversation");
 });
+
+test("recognizes recover intent for rollback, undo, restore, recover, revert, and cancel", () => {
+  assert.equal(resolveInteraction({ text: "Rollback the last coding change set" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Roll back the applied change" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Undo the previous edit" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Restore the earlier checkpoint" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Recover the cancelled task state" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Revert that patch" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Cancel the in-flight operation" }).intent, "recover");
+  assert.equal(resolveInteraction({ text: "Tell me about hemlock trees" }).intent, "conversation");
+});
+
+test("recognizes review intent for diff, review, audit, receipt, and comparing changes", () => {
+  assert.equal(resolveInteraction({ text: "Show the git diff" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Check the diff before finishing" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Review the pending changes" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Audit the latest run" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Inspect the latest receipt" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Compare changes against the base" }).intent, "review");
+  assert.equal(resolveInteraction({ text: "Inspect the repo structure" }).intent, "inspect");
+});
+
+test("recognizes world intent for markers/monuments/signs and world/grove state without physics keywords", () => {
+  assert.equal(resolveInteraction({ text: "Place a marker near the ridge" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Place a monument in the grove" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Put up a wooden sign at x=2 z=3" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Read the world state" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Check the grove state" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Show grove markers" }).intent, "world");
+  assert.equal(resolveInteraction({ text: "Run a pendulum experiment in the world" }).intent, "experiment");
+  assert.equal(resolveInteraction({ text: "Tell me about an old grove of trees" }).intent, "conversation");
+});
+
+test("recognizes artifact intent outside build mode and keeps build mode as coding", () => {
+  assert.equal(resolveInteraction({ text: "Inspect the artifact" }).intent, "artifact");
+  assert.equal(resolveInteraction({ text: "Compare artifact revisions 1 and 2" }).intent, "artifact");
+  assert.equal(resolveInteraction({ text: "Preview the latest artifact" }).intent, "artifact");
+  assert.equal(resolveInteraction({ text: "Restore the artifact to revision 1" }).intent, "artifact");
+  assert.equal(resolveInteraction({ text: "Repair the broken artifact" }).intent, "artifact");
+  assert.equal(resolveInteraction({ text: "Check the artifact preview" }).intent, "artifact");
+  assert.equal(classifyIntent("Inspect the artifact", "build"), "coding");
+  assert.equal(resolveInteraction({ text: "Build a new artifact called Dawn." }).intent, "coding");
+});
+
+test("exports SUPPORTED_INTENTS taxonomy covering all classified intents", () => {
+  const { SUPPORTED_INTENTS } = require("./interaction_modes.cjs");
+  for (const intent of ["coding", "verify", "artifact", "recover", "review", "experiment", "world", "improve", "inspect", "memory", "conversation"]) {
+    assert.equal(SUPPORTED_INTENTS.includes(intent), true, `missing intent ${intent}`);
+  }
+});

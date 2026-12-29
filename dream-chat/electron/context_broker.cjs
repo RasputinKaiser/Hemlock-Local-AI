@@ -114,6 +114,9 @@ const HISTORY_SCAN_SCRIPT = `
 
 function startComputerHistoryScan(historyRoot) {
   const child = spawn(process.execPath, ["-e", HISTORY_SCAN_SCRIPT, historyRoot], {
+    // An Electron executable needs Node mode for the fixed scan script.
+    ...(process.versions.electron ? { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } } : {}),
+    windowsHide: true,
     stdio: ["ignore", "pipe", "ignore"],
   });
   let out = "";

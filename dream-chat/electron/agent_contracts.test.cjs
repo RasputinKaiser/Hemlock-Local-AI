@@ -290,8 +290,8 @@ test("buildScoreCandidates keeps required-input commands as generative prefixes"
   // A "complete" {} winner for these commands fails deterministic-input
   // validation immediately — scoring may pick them, but the input must be
   // generated, never committed as an empty envelope.
-  const candidates = buildScoreCandidates(["improve.propose", "memory.note", "shell.exec", "task.ask", "world.place", "agent.capabilities", "world.state", "dream.dataset.preview", "memory.list", "experiment.suggest", "thread.list"]);
-  for (const commandId of ["improve.propose", "memory.note", "shell.exec", "task.ask", "world.place"]) {
+  const candidates = buildScoreCandidates(["improve.propose", "memory.note", "shell.exec", "task.ask", "world.place", "code.rollback", "agent.capabilities", "world.state", "dream.dataset.preview", "memory.list", "experiment.suggest", "thread.list"]);
+  for (const commandId of ["improve.propose", "memory.note", "shell.exec", "task.ask", "world.place", "code.rollback"]) {
     const candidate = candidates.find((item) => item.commandId === commandId);
     assert.ok(candidate, `${commandId} is a candidate`);
     assert.equal(candidate.complete, false, `${commandId} is a prefix candidate`);
@@ -301,4 +301,25 @@ test("buildScoreCandidates keeps required-input commands as generative prefixes"
     const candidate = candidates.find((item) => item.commandId === commandId);
     assert.equal(candidate.complete, true, `${commandId} stays a complete zero-token candidate`);
   }
+});
+
+test("requiredInputFields parses nested object alternations and balanced multi-shape hints", () => {
+  assert.deepEqual(requiredInputFields('{source:{file:"complete contents"}|patches:[{path,content:"complete file"}], baseDigests?, reason?}'), ["source|patches"]);
+  assert.deepEqual(requiredInputFields('{source:"complete self-contained HTML"|{file:"contents"}, artifactId?, filename?, kind?}'), ["source"]);
+  assert.deepEqual(requiredInputFields('{query:"short question"} or {sourceId,...}'), ["query"]);
+  assert.deepEqual(requiredInputFields("{sessionId?} or {inspection, digest?}"), []);
+  assert.deepEqual(requiredInputFields('{text|objective:"task", intent?, autonomy?, threadId?|workspaceRoot?}'), ["text|objective"]);
+});
+
+test("boundedActionInput bounds code.rollback, artifact.inspect, receipt.inspect, world.place, memory.consolidate, and plan.revise", () => {
+  const { boundedActionInput } = require("./agent_contracts.cjs");
+  assert.deepEqual(boundedActionInput("code.rollback", { input: { changeSetId: "cs-1", threadId: "t-1", extra: "drop" } }), { changeSetId: "cs-1", threadId: "t-1" });
+  assert.deepEqual(boundedActionInput("artifact.inspect", { input: { artifactId: "art-1", source: "drop" } }), { artifactId: "art-1" });
+  assert.deepEqual(boundedActionInput("artifact.compare", { input: { artifactId: "art-1", from: 1, to: 2, junk: true } }), { artifactId: "art-1", from: 1, to: 2 });
+  assert.deepEqual(boundedActionInput("artifact.restore", { input: { artifactId: "art-1", revision: 2, junk: true } }), { artifactId: "art-1", revision: 2 });
+  assert.deepEqual(boundedActionInput("receipt.inspect", { input: { path: "receipts/r.json", extra: 1 } }), { path: "receipts/r.json" });
+  assert.deepEqual(boundedActionInput("world.place", { input: { kind: "marker", label: "Ridge", note: "ok", position: { x: 1, z: 2 }, evil: true } }), { kind: "marker", label: "Ridge", note: "ok", position: { x: 1, z: 2 } });
+  assert.deepEqual(boundedActionInput("memory.consolidate", { input: { threshold: 0.7, dryRun: true, note: "n", extra: 1 } }), { threshold: 0.7, dryRun: true, note: "n" });
+  assert.deepEqual(boundedActionInput("plan.revise", { input: { planId: "p-1", steps: [{ commandId: "git.diff", label: "diff" }], rationale: "r", extra: 1 } }), { planId: "p-1", steps: [{ commandId: "git.diff", label: "diff" }], rationale: "r" });
+  assert.deepEqual(boundedActionInput("experiment.suggest", { input: { limit: 5, extra: 1 } }), { limit: 5 });
 });

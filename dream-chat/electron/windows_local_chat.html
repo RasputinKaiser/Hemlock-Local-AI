@@ -1,0 +1,12 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Hemlock | Windows Local Chat</title>
+<link rel="stylesheet" href="windows_local_chat.css">
+<body>
+<header><div class="badge">HEMLOCK / LOCAL</div><h1>Windows Chat</h1><p>On-device conversation. No tools, training, files, or cloud fallback.</p></header>
+<main id="messages" aria-live="polite"><div class="empty">Start with a question or something you want to write.</div></main>
+<form><label for="prompt">Message</label><textarea id="prompt" maxlength="8000" rows="3" required placeholder="Write a message"></textarea><div class="actions"><output id="status" aria-live="polite">Ready</output><button id="clear" type="button">Clear chat</button><button id="send" type="submit">Send</button></div></form>
+<script src="windows_local_renderer.js" defer></script>
+</body></html>

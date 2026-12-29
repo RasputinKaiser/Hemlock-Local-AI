@@ -1,0 +1,31 @@
+{
+  "id": "ffe8e442a58748d484d9cd5ce08380a4",
+  "kind": "excluded",
+  "files": {
+    "episode-0.json": "04f8e915ecbd3390f12e8020d9fb76b36f6424343a6c2f5b1b11ee95864feada",
+    "episode-1.json": "cc91080307345119f89efd70354cf4038c97fde5e776cd36c6a2702cad24b275",
+    "episode-10.json": "8a6b731b6658f2415bd4f988e59d38efbc853f5f986925bc70eb9702a6bdf02e",
+    "episode-11.json": "de290f96fbd0c50fe8079bc906449414fa7c154e28594f6b3c410368db10adb7",
+    "episode-12.json": "41aba1f742600cd0202dded1853000f94b0e2ae51fdce5354d8bcf915f93c740",
+    "episode-13.json": "26078a4ac3a58a0c7d51a2c7d2a306e6298214c0fa0486ccccddd3a97f154e0b",
+    "episode-14.json": "a36a4437646bf3868f9a7be799da972652ce867113d34cff48cac6b8a1007dc7",
+    "episode-15.json": "32bca4ac204a58d325eb56ff87909262ef76c464491dbc75eda2bdcd835218bd",
+    "episode-16.json": "be7bb432ef6653acc702f98fbae09a44ca71442a3c06e45a970d409c2342f2d6",
+    "episode-17.json": "447efa69f450a04af2e83b55234693a5fd4f16f3657687b6c27f8ceb8c077448",
+    "episode-18.json": "ca54038ce0cba08220699842c3992e5905dfac3d3b9e8a5ee874db7058a7b870",
+    "episode-19.json": "74b68d9794a4be4490a1bf97f236d08a1aa2f19ff82706e2f27fe02f9c805c35",
+    "episode-2.json": "ce56082cde81b6f5cf16549c4e0ee20e07be7e4f66a6f87aeb4134b85289b17d",
+    "episode-3.json": "fcce5c82d7ec412b60fba1abee8f7076d58c44a2fc5b72adc8fdf1c69d7ffee6",
+    "episode-4.json": "150564413adf267cd9830083f24ef52e1563567b7d7ee52e8eff3e7b3173987c",
+    "episode-5.json": "c03323234a86c5aabe3fa812440ec437bda17bc72f8a12d8c76db22d583b27a7",
+    "episode-6.json": "c48fbd1974c4d985fdd16bf89b9d125b59f173e7611a98673d847f6e24ebbcf7",
+    "episode-7.json": "8c3b5c9477e67b0dd7a1717e2f51cde1e015281e441c66902e30a47d650d0356",
+    "episode-8.json": "61e12f8b164a8d42d322172b75cfb5f03a46f4d8c3f219376049d3ffde19427a",
+    "episode-9.json": "6277e9e8019200e677cd8b0bc598e7f700f7d29c1c01090eab9e6138ace069c6",
+    "format-plan.json": "f61d693788138299e5cbe92c175f80ca6f78baa78300ccf93999e46086c6a331",
+    "gpu-health.json": "1def475f39a6f8ea43d9ea4d215561e852047fc8b0f4a9564ab44a86981affdc",
+    "header.json": "b747ef4d18b958b551c4f1e2bbf6af0584eeecb1fbbc3e9e8a1235729fef9ddf",
+    "interrupted.json": "ad32984105bebd29f1f0df98f89100febcccdff0532981e79e08569023fab692",
+    "prepared.json": "16ddb54b3f6af77fadd64ba5a4dabc34d43eb0100ef61f2ce7512ede137748e7"
+  }
+}

@@ -1,0 +1,1188 @@
+{
+  "identity": "68a263e95aa497fa36e70673bbee3864f9b6d947f772d123798e6a931984299f",
+  "agents": [
+    "maple",
+    "liquid3",
+    "qwen4"
+  ],
+  "arms": [
+    "base",
+    "compact",
+    "verify",
+    "both"
+  ],
+  "policy": {
+    "temperature": 0,
+    "max_tokens": 128,
+    "stream": false,
+    "cache_prompt": false,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "caps": {
+    "turns": 6,
+    "generated": 768,
+    "context": 4096,
+    "wallMs": 180000
+  },
+  "modelPins": {
+    "maple": "38cbb2fae3e397054bd6ff83b0fa48de1d9f0eb66248460df761d3c0804a0875",
+    "liquid3": "bb77d6ea541ad88adb12be0349b5c2fad963facaf61c940da583af63d2727d00",
+    "qwen4": "54cee04f9c2c3a37455591883d23ced618055c93004551723fd635eb148693b2"
+  },
+  "order": [
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "maple/reconcile/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "maple/revision/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "maple/status/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "maple/workspace/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "maple/workspace/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "maple/status/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "maple/withhold/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "maple/recover/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "maple/revision/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "maple/reconcile/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "maple/recover/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "maple/withhold/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "maple/reconcile/1/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "maple/withhold/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "maple/status/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "maple/withhold/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "maple/reconcile/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "maple/revision/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "maple/revision/1/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "maple/workspace/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "maple/recover/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "maple/recover/1/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "maple/workspace/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "maple/status/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "maple/revision/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "maple/workspace/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "maple/reconcile/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "maple/workspace/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "maple/status/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "maple/status/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "maple/withhold/0/base"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "maple/reconcile/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "maple/withhold/1/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "maple/revision/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "maple/recover/0/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "maple/recover/1/both"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "maple/revision/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "maple/reconcile/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "maple/status/1/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "maple/recover/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "revision",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "maple/revision/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "maple/reconcile/0/both"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "maple/withhold/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "recover",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "maple/recover/1/base"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "maple/workspace/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "withhold",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "maple/withhold/1/verify"
+    },
+    {
+      "agent": "maple",
+      "family": "status",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "maple/status/0/compact"
+    },
+    {
+      "agent": "maple",
+      "family": "workspace",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "maple/workspace/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 0,
+      "arm": "compact",
+      "block": 0,
+      "id": "liquid3/revision/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 1,
+      "arm": "verify",
+      "block": 0,
+      "id": "liquid3/revision/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 1,
+      "arm": "base",
+      "block": 0,
+      "id": "liquid3/status/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 0,
+      "arm": "both",
+      "block": 0,
+      "id": "liquid3/withhold/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "compact",
+      "block": 0,
+      "id": "liquid3/reconcile/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 0,
+      "arm": "both",
+      "block": 0,
+      "id": "liquid3/status/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 1,
+      "arm": "verify",
+      "block": 0,
+      "id": "liquid3/recover/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "verify",
+      "block": 0,
+      "id": "liquid3/reconcile/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 1,
+      "arm": "base",
+      "block": 0,
+      "id": "liquid3/withhold/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 0,
+      "arm": "compact",
+      "block": 0,
+      "id": "liquid3/recover/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 0,
+      "arm": "both",
+      "block": 0,
+      "id": "liquid3/workspace/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 1,
+      "arm": "base",
+      "block": 0,
+      "id": "liquid3/workspace/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 0,
+      "arm": "verify",
+      "block": 1,
+      "id": "liquid3/revision/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 0,
+      "arm": "verify",
+      "block": 1,
+      "id": "liquid3/recover/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 1,
+      "arm": "compact",
+      "block": 1,
+      "id": "liquid3/status/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 0,
+      "arm": "base",
+      "block": 1,
+      "id": "liquid3/withhold/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 0,
+      "arm": "base",
+      "block": 1,
+      "id": "liquid3/status/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 0,
+      "arm": "base",
+      "block": 1,
+      "id": "liquid3/workspace/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 1,
+      "arm": "compact",
+      "block": 1,
+      "id": "liquid3/withhold/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 1,
+      "arm": "both",
+      "block": 1,
+      "id": "liquid3/revision/1/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 1,
+      "arm": "compact",
+      "block": 1,
+      "id": "liquid3/workspace/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "both",
+      "block": 1,
+      "id": "liquid3/reconcile/1/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "verify",
+      "block": 1,
+      "id": "liquid3/reconcile/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 1,
+      "arm": "both",
+      "block": 1,
+      "id": "liquid3/recover/1/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 1,
+      "arm": "base",
+      "block": 2,
+      "id": "liquid3/revision/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 0,
+      "arm": "compact",
+      "block": 2,
+      "id": "liquid3/status/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 0,
+      "arm": "compact",
+      "block": 2,
+      "id": "liquid3/withhold/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 0,
+      "arm": "compact",
+      "block": 2,
+      "id": "liquid3/workspace/0/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 1,
+      "arm": "verify",
+      "block": 2,
+      "id": "liquid3/workspace/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 1,
+      "arm": "verify",
+      "block": 2,
+      "id": "liquid3/withhold/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 0,
+      "arm": "both",
+      "block": 2,
+      "id": "liquid3/recover/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 0,
+      "arm": "both",
+      "block": 2,
+      "id": "liquid3/revision/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 1,
+      "arm": "base",
+      "block": 2,
+      "id": "liquid3/recover/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "both",
+      "block": 2,
+      "id": "liquid3/reconcile/0/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 1,
+      "arm": "verify",
+      "block": 2,
+      "id": "liquid3/status/1/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "base",
+      "block": 2,
+      "id": "liquid3/reconcile/1/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 0,
+      "arm": "verify",
+      "block": 3,
+      "id": "liquid3/workspace/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "base",
+      "block": 3,
+      "id": "liquid3/reconcile/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 0,
+      "arm": "base",
+      "block": 3,
+      "id": "liquid3/revision/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "compact",
+      "block": 3,
+      "id": "liquid3/reconcile/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 0,
+      "arm": "base",
+      "block": 3,
+      "id": "liquid3/recover/0/base"
+    },
+    {
+      "agent": "liquid3",
+      "family": "workspace",
+      "side": 1,
+      "arm": "both",
+      "block": 3,
+      "id": "liquid3/workspace/1/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 0,
+      "arm": "verify",
+      "block": 3,
+      "id": "liquid3/withhold/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 1,
+      "arm": "both",
+      "block": 3,
+      "id": "liquid3/status/1/both"
+    },
+    {
+      "agent": "liquid3",
+      "family": "status",
+      "side": 0,
+      "arm": "verify",
+      "block": 3,
+      "id": "liquid3/status/0/verify"
+    },
+    {
+      "agent": "liquid3",
+      "family": "recover",
+      "side": 1,
+      "arm": "compact",
+      "block": 3,
+      "id": "liquid3/recover/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "revision",
+      "side": 1,
+      "arm": "compact",
+      "block": 3,
+      "id": "liquid3/revision/1/compact"
+    },
+    {
+      "agent": "liquid3",
+      "family": "withhold",
+      "side": 1,
+      "arm": "both",
+      "block": 3,
+      "id": "liquid3/withhold/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "qwen4/withhold/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "qwen4/reconcile/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "qwen4/status/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "qwen4/workspace/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "qwen4/revision/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "qwen4/recover/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "qwen4/withhold/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 1,
+      "arm": "compact",
+      "block": 0,
+      "id": "qwen4/workspace/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 1,
+      "arm": "both",
+      "block": 0,
+      "id": "qwen4/recover/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "qwen4/revision/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 0,
+      "arm": "base",
+      "block": 0,
+      "id": "qwen4/status/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "verify",
+      "block": 0,
+      "id": "qwen4/reconcile/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "qwen4/reconcile/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "qwen4/withhold/1/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "qwen4/status/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "qwen4/recover/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "qwen4/revision/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 0,
+      "arm": "both",
+      "block": 1,
+      "id": "qwen4/revision/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "qwen4/withhold/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "qwen4/recover/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "qwen4/status/1/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 0,
+      "arm": "compact",
+      "block": 1,
+      "id": "qwen4/workspace/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "base",
+      "block": 1,
+      "id": "qwen4/reconcile/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 1,
+      "arm": "verify",
+      "block": 1,
+      "id": "qwen4/workspace/1/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "qwen4/withhold/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "qwen4/workspace/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "qwen4/recover/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "qwen4/recover/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "qwen4/workspace/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 0,
+      "arm": "verify",
+      "block": 2,
+      "id": "qwen4/status/0/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "qwen4/status/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "qwen4/revision/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "qwen4/reconcile/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 1,
+      "arm": "both",
+      "block": 2,
+      "id": "qwen4/withhold/1/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "base",
+      "block": 2,
+      "id": "qwen4/reconcile/0/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 1,
+      "arm": "compact",
+      "block": 2,
+      "id": "qwen4/revision/1/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "qwen4/reconcile/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "qwen4/status/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "qwen4/workspace/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "status",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "qwen4/status/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "qwen4/revision/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "workspace",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "qwen4/workspace/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 0,
+      "arm": "compact",
+      "block": 3,
+      "id": "qwen4/recover/0/compact"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 1,
+      "arm": "base",
+      "block": 3,
+      "id": "qwen4/withhold/1/base"
+    },
+    {
+      "agent": "qwen4",
+      "family": "reconcile",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "qwen4/reconcile/1/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "withhold",
+      "side": 0,
+      "arm": "both",
+      "block": 3,
+      "id": "qwen4/withhold/0/both"
+    },
+    {
+      "agent": "qwen4",
+      "family": "revision",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "qwen4/revision/1/verify"
+    },
+    {
+      "agent": "qwen4",
+      "family": "recover",
+      "side": 1,
+      "arm": "verify",
+      "block": 3,
+      "id": "qwen4/recover/1/verify"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-# Maple · dream chat
+# Hemlock desktop applications
 
-Local desktop-style chat UI for the Maple MLX server. It is intentionally
-separate from the Python model package so UI work does not modify model code.
+**Windows HemlockOS** starts with `npm ci` followed by `npm run os`. Open **Model Lab → Letter workshop** to compare recorded writing without running inference. Use `npm run replay:os` for the three-role terminal demo and `npm run doctor:os` for local prerequisites. See the [Windows guide](../docs/hemlockos.md).
+
+The rest of this guide covers the original **macOS Maple app**. Use `npm run desktop` for that surface.
 
 ## Hemlock Agent Cockpit
 

@@ -1,25 +1,51 @@
-# Hemlock — a local-first AI workstation
+# HemlockOS
 
-Hemlock is a macOS desktop environment where **Maple** — a 20B-A1B ternary MoE
-running fully local on MLX — acts as a real agent: it chats, builds artifacts,
-reads and edits this repository, runs deterministic physics experiments in a 3D
-world it lives in, and improves itself through receipted local training.
+**A local desktop for running agents, inspecting their work and testing changes to models.** Open a writing experiment, follow the decision that changed a draft, and see what the edit cost on a different request.
 
-The split is deliberate: **the host owns safety, the model owns intent.**
-Electron main owns command allowlisting, scoped paths, budgets, receipts, and
-kill controls. Maple supplies plans, action selection, and claims. Everything
-the agent does lands in a durable, inspectable projection — no hidden state.
+[Watch the making of HemlockOS](https://making-of-hemlockos.asputinkaiser.chatgpt.site) · [Windows guide](docs/hemlockos.md) · [macOS setup](docs/getting-started.md) · [Contributing](CONTRIBUTING.md)
 
-[Setup and troubleshooting](docs/getting-started.md) ·
-[Workspace controls](docs/gui-workspace.md) ·
-[Contributing](CONTRIBUTING.md)
+![HemlockOS desktop with the agent roster, app launcher and dock](docs/hemlockos/desktop.png)
 
-**Installation status:** this repository is a source checkout, including an
-Electron launcher and a fork of mlx-lm. `Hemlock.app` launches the adjacent
-checkout; it is not a self-contained installer. Live Maple inference, Metal
-kernels, and training need Apple Silicon verification. The upstream-derived
-GitHub test jobs currently skip this fork, so a green workflow does not
-establish those results.
+*Development workstation with three models staged. The source release includes the desktop and recorded studies. The model files stay on your machine.*
+
+## Try it on Windows
+
+Use Node.js 24 with npm and Git. From the repository root in PowerShell, run
+
+```powershell
+cd dream-chat
+npm.cmd ci
+npm.cmd run os
+```
+
+Electron may download its desktop runtime on first use. After installation, you can also open **Open HemlockOS.cmd** at the repository root. No model or GPU is required to explore the desktop.
+
+Press **Ctrl + K**, open **Model Lab** and select **Letter workshop**. Compare the two drafts, then switch to **Decisions** to check which text the reviewer actually quoted. The recordings expose a case where a proposed change relied on words missing from the active draft.
+
+### Replay the agent workflow
+
+Run `npm.cmd run replay:os` in `dream-chat` for a read-only terminal example. A scripted Qwen parent sends Maple and Liquid 3 separate questions about the same experiment. The host checks permissions and returns the two observations before the parent compares drafts. All three reads use recorded data. The script makes zero model calls.
+
+| Surface | What you can inspect |
+| --- | --- |
+| **Desktop** | 18 apps, window tiling, app search, notes, versioned files and task history |
+| **Agents** | Parent and child tasks with separate grants, approval requests, cancellation and receipts |
+| **Plugins** | Calculator, Tables, Record lookup and a bounded physics simulator |
+| **Model Lab** | Source passages, repeated spans, token changes, projected scores and measured results where available |
+| **Experiments** | Proposed memory, adapter and training work with explicit ownership and review |
+| **Training Desk** | [Read-only Cedar receipt checks](scripts/cedar-training-desk/NEON.md) and a separate local training queue |
+
+![Tiled HemlockOS windows on the Windows development workstation](docs/hemlockos/tiled.png)
+
+Live Windows model work requires the matching local models, pinned runtimes and workstation guard. The private repair operator, checkpoints, generated weight rows and raw experiment archives are excluded. [Check what runs in a clean checkout](docs/hemlockos.md#what-is-available).
+
+## Apple Silicon and Maple
+
+The original macOS app runs Maple on MLX using the fork included here. Use `npm run desktop` for that app. Its agent can chat, build artifacts, edit a scoped workspace, run deterministic physics experiments and propose training. The host validates each requested action, records evidence and enforces approvals. Live Maple inference, Metal kernels and training need verification on Apple Silicon.
+
+[Workspace controls](docs/gui-workspace.md) · [Setup and troubleshooting](docs/getting-started.md)
+
+`Hemlock.app` launches the adjacent source checkout. Upstream-derived GitHub test jobs skip this fork. Use the verification commands below for the macOS host, and the [Windows checks](docs/hemlockos.md#verification) for HemlockOS.
 
 ## The agent loop
 

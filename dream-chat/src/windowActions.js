@@ -28,14 +28,15 @@ export function restoreWorkspace(windows, snapshot, canvas) {
   return { windows: normalizeZOrder(next, activeId), activeId };
 }
 
-export function windowMenuItems(state) {
+export function windowMenuItems(state, { tiled = false, canTileLeft = true, canTileRight = true } = {}) {
   const maximized = state === "maximized";
   const minimized = state === "minimized";
   return [
     { id: "focus", label: minimized ? "Restore window" : "Bring to front", icon: "windows" },
-    { id: "half-left", label: "Tile left", icon: "tileLeft", shortcut: "⌘⌥←" },
-    { id: "half-right", label: "Tile right", icon: "tileRight", shortcut: "⌘⌥→" },
+    { id: "half-left", label: "Tile left", icon: "tileLeft", disabled: !canTileLeft, shortcut: "⌘⌥←" },
+    { id: "half-right", label: "Tile right", icon: "tileRight", disabled: !canTileRight, shortcut: "⌘⌥→" },
     { id: maximized ? "restore" : "maximize", label: maximized ? "Restore size" : "Fill workspace", icon: maximized ? "restore" : "maximize", shortcut: maximized ? "⌘⌥↓" : "⌘⌥↑" },
+    ...(tiled && !minimized ? [{ id: "restore", label: "Restore floating size", icon: "restore" }] : []),
     { id: "center", label: "Center window", icon: "centerWindow" },
     { id: "default-size", label: "Reset size & position", icon: "resetSize" },
     { id: "minimize", label: "Minimize", icon: "minimize", shortcut: "⌘⌥M", disabled: minimized },

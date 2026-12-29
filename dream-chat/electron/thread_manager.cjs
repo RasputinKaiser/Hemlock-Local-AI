@@ -479,7 +479,7 @@ class ThreadManager {
     for (const [root, entry] of [...this.activeWriters.entries()]) {
       if (entry.threadId !== threadId) continue;
       this.activeWriters.delete(root);
-      try { fs.rmSync(path.join(this.leaseRoot, `${digest(root)}.json`), { force: true }); } catch { /* best effort cleanup */ }
+      try { fs.rmSync(this.writerLeasePath(root), { force: true }); } catch { /* best effort cleanup */ }
     }
     for (const [lane, queue] of [...this.waiters.entries()]) {
       const remaining = [];
@@ -771,6 +771,10 @@ class ThreadManager {
     try { return await operation(lease); } finally { lease.release(); }
   }
 
+  writerLeasePath(root) {
+    // The digest tag is used as data elsewhere. A colon is not portable in filenames.
+    return path.join(this.leaseRoot, digest(root).replace("sha256:", "sha256-") + ".json");
+  }
   acquireWriter(threadId, workspaceRoot) {
     const root = resolveExistingDirectory(workspaceRoot, "thread workspace directory");
     const existing = this.activeWriters.get(root);
@@ -782,8 +786,8 @@ class ThreadManager {
       throw error;
     }
     const entry = { threadId, workspaceRoot: root, acquiredAt: nowIso(), pid: process.pid };
+    writeJson(this.writerLeasePath(root), entry);
     this.activeWriters.set(root, entry);
-    writeJson(path.join(this.leaseRoot, `${digest(root)}.json`), entry);
     return { ...entry, release: () => this.releaseWriter(threadId, root) };
   }
 
@@ -792,7 +796,7 @@ class ThreadManager {
     const entry = this.activeWriters.get(root);
     if (!entry || entry.threadId !== threadId) return false;
     this.activeWriters.delete(root);
-    try { fs.rmSync(path.join(this.leaseRoot, `${digest(root)}.json`), { force: true }); } catch { /* best effort cleanup */ }
+    try { fs.rmSync(this.writerLeasePath(root), { force: true }); } catch { /* best effort cleanup */ }
     return true;
   }
 

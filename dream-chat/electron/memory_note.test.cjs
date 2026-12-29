@@ -46,7 +46,7 @@ function guardedSpawn(command, args, options) {
   if (isBareName && EXEC_ALLOWLIST[command]) return realChildProcess.spawn(command, args, options);
   // The SIPS memory ledger is under test — its python runtime spawns for real.
   if ((args || []).some((arg) => String(arg).includes("sips_runtime.py"))) {
-    return realChildProcess.spawn(command, args, options);
+    return realChildProcess.spawn(process.env.HEMLOCK_TEST_PYTHON || (process.platform === "win32" ? "python" : "python3"), args, options);
   }
   return fakeChild(command);
 }

@@ -184,6 +184,8 @@ const COMMAND_EVIDENCE = Object.freeze({
   "context.refresh": ["context://current"],
   "context.search": ["context://search"],
   "context.query": ["context://query"],
+  "sources.get": ["context://sources"],
+  "sources.policy": ["context://source-policy"],
   "repo-map": ["repo://current-worktree"],
   "repo.inspect": ["repo://inspection"],
   "file.read": ["repo://file"],
@@ -198,9 +200,11 @@ const COMMAND_EVIDENCE = Object.freeze({
   "code.inspect": ["workspace://inspection"],
   verify: ["receipt://verification"],
   "code.apply": ["changeset://applied"],
+  "code.rollback": ["changeset://rolled-back"],
   "artifact.create": ["artifact://manifest"],
   "artifact.author": ["artifact://revision"],
   "artifact.update": ["artifact://revision"],
+  "artifact.restore": ["artifact://revision"],
   "artifact.inspect": ["artifact://inspection"],
   "artifact.compare": ["artifact://comparison"],
   "artifact.preview.open": ["preview://session"],
@@ -211,8 +215,11 @@ const COMMAND_EVIDENCE = Object.freeze({
   "experiment.dataset": ["experiment://dataset"],
   "experiment.suggest": ["experiment://coverage"],
   "world.state": ["world://state"],
+  "world.place": ["world://marker"],
   "memory.list": ["memory://records"],
   "memory.note": ["memory://note"],
+  "memory.consolidate": ["memory://consolidation"],
+  "plan.revise": ["plan://revised"],
   "dream.dataset.preview": ["experiment://dataset-preview"],
   "agent.capabilities": ["agent://capabilities"],
   "agent.self": ["agent://self"],
@@ -230,16 +237,23 @@ const ACTIONABLE_HINTS = Object.freeze({
   "artifact.create": "input carries only artifactId, title, kind, entrypoint, mime — never source or HTML",
   "artifact.author": "supply input.source as a complete self-contained HTML document",
   "artifact.update": "supply input.source as a complete relative-file map or input.patches as complete-file replacements",
+  "artifact.inspect": "supply input.artifactId from an artifact.create receipt or omit to inspect the latest task artifact",
+  "artifact.restore": "supply input.artifactId and input.revision",
   "artifact.preview.open": "provide input.artifactId from an artifact.create receipt",
   "artifact.preview.inspect": "open a preview first or provide input.sessionId",
   "artifact.preview.interact": "open a preview first or provide input.sessionId",
   "code.apply": "supply input.source as a complete relative-file map or input.patches as complete-file replacements",
+  "code.rollback": "supply input.changeSetId from a code.apply or code.inspect receipt",
   "context.query": "supply input.query as a short question",
   "context.search": "supply input.query as a short search string",
   "experiment.run": "input.experiment must be one of pendulum|projectile|orbit|spring|collision|terminal",
   "experiment.note": "supply input.claim; experimentId defaults to the latest run receipt",
   "file.read": "supply input.path as a repo-relative file path",
   "file.search": "supply input.query as a short search string",
+  "improve.propose": "supply input.summary and input.rationale for the bounded change",
+  "memory.note": "supply input.title and input.body for the lesson worth keeping",
+  "receipt.inspect": "supply input.path pointing to a receipt file under app data",
+  "world.place": "supply input.kind (marker|monument|sign) and input.label",
   verify: "input.profile must be one of app-build|diff-check|python-tests",
 });
 
@@ -248,6 +262,28 @@ const ACTIONABLE_HINTS = Object.freeze({
 // can run without a per-action click. Autonomous additionally permits every
 // capability except train, which always requires an explicit user action.
 const GUIDED_AUTO_CAPABILITIES = new Set(["artifact", "preview"]);
+
+// Commands that stay strictly explicit-approval even under autonomous mode:
+// consent/personal-data policy, irreversible deletes, runtime/config mutation,
+// repo-level explicit apply/rollback, and append-only memory governance.
+const AUTONOMOUS_HARD_EXPLICIT_COMMANDS = new Set([
+  "sources.policy",
+  "thread.delete",
+  "conversation.reset",
+  "conversation.trim",
+  "settings.set",
+  "settings.clearPromptCache",
+  "maple.launch",
+  "provider.capacity",
+  "project.register",
+  "project.select",
+  "code.rollback",
+  "changeset.apply",
+  "change.approve",
+  "memory.promote",
+  "memory.demote",
+  "memory.rollback",
+]);
 
 function autonomyLevel(task = {}) {
   const value = String(task?.autonomy || "bounded-local").toLowerCase();
@@ -259,6 +295,7 @@ function autonomyLevel(task = {}) {
 function autonomyPermitsCommand(task, commandId, commandRegistry = {}) {
   const level = autonomyLevel(task);
   if (level === "supervised") return false;
+  if (AUTONOMOUS_HARD_EXPLICIT_COMMANDS.has(commandId)) return false;
   const capability = String(commandRegistry?.[commandId]?.capability || "").toLowerCase();
   if (level === "guided") return GUIDED_AUTO_CAPABILITIES.has(capability);
   return capability !== "train";
@@ -270,7 +307,7 @@ function modelMaySelectCommand(commandId, descriptor = {}, plan = { steps: [] },
   if (!commandId || !capability || FORBIDDEN_ADAPTIVE_CAPABILITIES.has(capability)) return false;
   const autonomyOpens = autonomy === "guided"
     ? GUIDED_AUTO_CAPABILITIES.has(capability)
-    : autonomy === "autonomous" && capability !== "train";
+    : autonomy === "autonomous" && capability !== "train" && !AUTONOMOUS_HARD_EXPLICIT_COMMANDS.has(commandId);
   if (!autonomyOpens && !SAFE_ADAPTIVE_CAPABILITIES.has(capability)) return false;
   // A command already present in the user-approved plan is available even if
   // its descriptor is normally explicit (artifact authoring is the important
@@ -304,7 +341,7 @@ function allowedNextCommands(commandRegistry = {}, plan = { steps: [] }, history
     if (seen.has(item.commandId)) return false;
     seen.add(item.commandId);
     return true;
-  }).slice(0, 64);
+  }).slice(0, 96);
 }
 
 // T12 anti-repeat guard: a completed command's receipt is already durable.
@@ -429,6 +466,14 @@ function actionInputContract(commandId) {
       return "input should be {} unless the host-provided preview/session identifier is required.";
     case "code.apply":
       return "input must contain either a complete source map under source or a bounded list of complete-file replacements under patches.";
+    case "code.rollback":
+      return "input must contain changeSetId from a prior code.apply or code.inspect receipt; threadId is optional.";
+    case "artifact.inspect":
+      return "input may contain artifactId; omit it to inspect the task's latest artifact.";
+    case "artifact.restore":
+      return "input must contain artifactId and revision.";
+    case "receipt.inspect":
+      return "input must contain path pointing to a receipt file under app data.";
     case "experiment.run":
       return "input must contain experiment (one of projectile, pendulum, spring, orbit, collision, terminal) and may contain input (bounded numeric parameters), seed, and hypothesis. The host clamps parameters and runs the deterministic simulation; you do not compute results.";
     case "experiment.note":
@@ -467,6 +512,28 @@ function defaultPlanSteps(intent, objective = "") {
     { kind: "answer", label: "Interpret what the world showed" },
   ];
   if (intent === "inspect") return [{ commandId: "repo-map", label: "Map the current repository", expectedEvidence: ["repo://current-worktree"] }, { commandId: "repo.inspect", label: "Inspect the bounded project surface", expectedEvidence: ["repo://inspection"] }];
+  if (intent === "review") return [
+    { commandId: "git.status", label: "Check worktree status before reviewing changes", expectedEvidence: ["git://status"] },
+    { commandId: "git.diff", label: "Inspect the scoped git diff", expectedEvidence: ["git://diff"] },
+    { commandId: "receipts.query", label: "List recent local receipts for context", expectedEvidence: ["receipt://recent"] },
+    { kind: "answer", label: "Summarize the diff and receipt review" },
+  ];
+  if (intent === "recover") return [
+    { commandId: "git.status", label: "Inspect current worktree status before recovery", expectedEvidence: ["git://status"] },
+    { commandId: "code.inspect", label: "Inspect applied coding change sets", expectedEvidence: ["workspace://inspection"] },
+    { commandId: "receipts.query", label: "Inspect recent receipts for recovery targets", expectedEvidence: ["receipt://recent"] },
+    { kind: "ask_user", label: "Confirm the recovery target before any rollback or restore" },
+  ];
+  if (intent === "world") return [
+    { commandId: "world.state", label: "Read the current grove world state", expectedEvidence: ["world://state"] },
+    { commandId: "world.place", label: "Place the requested grove marker, monument, or sign", expectedEvidence: ["world://marker"] },
+    { kind: "answer", label: "Report the updated grove state" },
+  ];
+  if (intent === "artifact") return [
+    { commandId: "artifact.inspect", label: "Inspect the current task artifact and revisions", expectedEvidence: ["artifact://inspection"] },
+    { commandId: "artifact.preview.open", label: "Open the isolated artifact preview", expectedEvidence: ["preview://session"] },
+    { commandId: "artifact.preview.inspect", label: "Inspect the rendered artifact preview", expectedEvidence: ["preview://inspection"] },
+  ];
   if (intent === "coding") {
     const artifactRequest = /\b(artifact|animation|animated|html|css|javascript|typescript|canvas|svg)\b/i.test(String(objective));
     if (artifactRequest) return [
@@ -2463,7 +2530,7 @@ class AgentOrchestrator {
         input: itemInput,
         shortRationale: item.shortRationale,
         expectedEvidence: item.expectedEvidence?.length ? item.expectedEvidence : expectedEvidenceForCommand(item.commandId),
-        approval: plannedStep?.approval || (descriptor.approval === "plan" ? "plan" : "none"),
+        approval: plannedStep?.approval || (["none", "plan", "explicit"].includes(descriptor.approval) ? descriptor.approval : "none"),
         status: "proposed",
         batchId: batch.id,
         batchIndex: index,
@@ -2545,4 +2612,4 @@ class AgentOrchestrator {
   }
 }
 
-module.exports = { AgentOrchestrator, ACTIONABLE_HINTS, defaultPlanSteps, completedTaskCommands, resolveProgressCommand, mutationIntervened, fallbackLaneForTask, LANE_FALLBACK_ERROR_KINDS, buildActionSystemPrompt, contextMaxTokensFor, resolveContextMaxTokens, estimateActionPromptTokens, CONTEXT_BUDGET_ERROR_CODE };
+module.exports = { AgentOrchestrator, ACTIONABLE_HINTS, AUTONOMOUS_HARD_EXPLICIT_COMMANDS, defaultPlanSteps, completedTaskCommands, resolveProgressCommand, mutationIntervened, fallbackLaneForTask, LANE_FALLBACK_ERROR_KINDS, buildActionSystemPrompt, contextMaxTokensFor, resolveContextMaxTokens, estimateActionPromptTokens, CONTEXT_BUDGET_ERROR_CODE };
