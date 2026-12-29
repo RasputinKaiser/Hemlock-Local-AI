@@ -48,3 +48,14 @@
 .wi-page .wi-tape [dir],.wi-page .wi-brief p,.wi-page .wi-transfer{min-width:0;overflow-wrap:anywhere;unicode-bidi:isolate}
 .wi-page .wi-brief p{text-align:start}
 .wi-page .wi-tape:focus-visible{outline-offset:-3px}
+.wi-tape mark{color:inherit;box-decoration-break:clone}
+.wi-tape .wi-first{background:transparent;text-decoration:underline 2px #20705e;text-underline-offset:3px}
+.wi-tape .wi-copies{background:#ffde97;color:#493113}
+.wi-notes .wi-phrase[aria-pressed=true]{box-shadow:inset 3px 0 #1c644f;background:#dceee4;color:#173e33}
+.wi-notes .wi-phrase span{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
+.wi-notes .wi-phrase small{color:inherit}
+.wi-notes .wi-group:focus-visible{outline-offset:-3px}
+@media(forced-colors:active){.wi-tape .wi-copies{text-decoration:underline dotted}.wi-notes .wi-phrase[aria-pressed=true]{border:2px solid Highlight}}
+.wi-cards[data-phrases=true]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.wi-cards[data-phrases=true]>div:last-child{background:#f8efde;color:#633b1d;border-color:#e5cda3}
+@container app (max-width:710px){.wi-cards[data-phrases=true]{grid-template-columns:repeat(2,minmax(0,1fr))}}

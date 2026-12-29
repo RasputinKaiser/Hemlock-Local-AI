@@ -6,6 +6,7 @@ const {allowedName}=require('../workspace_actions.cjs');
 const scope='readWritingIncident',command='writing.assess';
 const checks=require('./checks.cjs');
 const {parseTrial}=require('./trial.cjs');
+const {inspectRuns}=require('./phrase_review.cjs');
 const task='Judge one private writing incident against the supplied request. Report your decision in Model Lab only.';
 const mine=p=>Array.isArray(p)&&(p.includes(scope)||p.includes(checks.scope));
 const one=p=>mine(p)&&p.length===1;
@@ -107,13 +108,17 @@ function status(h,x){
  if(t.sessions?.some(s=>s.status==='pending'))return 'verifying';
  return t.sessions?.length===1&&t.sessions[0].status==='released'&&/^[a-f0-9]{64}$/.test(t.sessions[0].hash)?'opinion':'unconfirmed';
 }
+function phraseView(text){
+ // A missing supplement must not grant a capability or invalidate the original incident.
+ try{return inspectRuns(text)}catch{return null}
+}
 function describe(h,x,full){
  const state=status(h,x),active=state==='opinion'||state==='recorded';
  const source=x.imported?'external-reply':x.job?(h.provider?'scripted-fixture':'desktop-session'):null;
  return {id:x.id,state,source,agent:x.job?.agent||null,job:x.job?.id||null,doc:x.doc,rev:x.rev,
     incidentSha256:x.record.incidentSha256,fault:x.fault||null,milestone:checks.describe(h,x.milestones,state==='stale'),
     result:active?x.result:null,reply:active?x.reply:null,handoff:x.saved||null,
-    ...(full?{request:x.request,text:x.text,evidence:x.record.evidence,
+    ...(full?{request:x.request,text:x.text,evidence:x.record.evidence,phraseRuns:phraseView(x.text),
       ...(x.trial?{trial:structuredClone(x.trial)}:{})}:{})};
 }
 const choices=['investigate','leave','hold'];

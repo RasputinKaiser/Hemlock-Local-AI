@@ -34,29 +34,53 @@ export function IncidentEntry({onClick,disabled}){
 }
 function Evidence({v}){
  const [focus,mark]=useState([]),pane=useRef(null);
+ const [run,selectRun]=useState(null);
+ const phraseRuns=v.phraseRuns||[];
+ useEffect(()=>{
+   const tape=pane.current,first=tape?.querySelector(".wi-first");
+   if(!run||!first)return;
+   first.scrollIntoView({block:"nearest"});
+   const top=first.getBoundingClientRect().top-tape.getBoundingClientRect().top;
+   tape.scrollTop+=top-Math.round(tape.clientHeight/3);
+ },[run]);
  const {text,evidence:e}=v,cited=v.result?.sentences||[];
  const ids=focus.length?focus:cited,repeated=new Set(e.groups.flatMap(g=>g.ids));
  function go(a){
-   mark(a);pane.current?.querySelector('[data-n="'+a[0]+'"]')?.scrollIntoView({block:"nearest"});
+   selectRun(null);mark(a);pane.current?.querySelector('[data-n="'+a[0]+'"]')?.scrollIntoView({block:"nearest"});
  }
  return <div className="wi-evidence">
-   <div className="wi-cards">
+   <div className="wi-cards" data-phrases={phraseRuns.length>0}>
     <div><small>English words</small><b>{e.words}</b></div>
     <div><small>Complete sentences</small><b>{e.completeSentences}</b></div>
-    <div><small>Repeated occurrences</small><b>{e.normalizedRepeats}</b></div>
+    <div><small>Sentence repeats</small><b>{e.normalizedRepeats}</b></div>
+    {phraseRuns.length>0&&<div><small>Longest phrase run</small><b>{Math.max(...phraseRuns.map(p=>p.copies))} copies</b></div>}
    </div>
    <div className="wi-columns">
     <div><div className="wi-line"><b>Numbered draft</b><small>From 1</small></div>
      <div className="wi-tape" ref={pane} tabIndex={0} aria-label="Numbered draft">
       {e.rows.map(r=><p key={r.id} data-n={r.id} data-repeat={repeated.has(r.id)} data-focus={ids.includes(r.id)} title={"UTF-16 ["+r.start+", "+r.end+")"}>
-       <span>{r.id}</span><span dir="auto">{text.slice(r.start,r.end)}</span></p>)}
+       <span>{r.id}</span><span dir="auto">{run?.sentence===r.id?<>
+        {text.slice(r.start,run.start)}<mark className="wi-first">{text.slice(run.start,run.repeatStart)}</mark><mark className="wi-copies">{text.slice(run.repeatStart,run.end)}</mark>{text.slice(run.end,r.end)}
+       </>:text.slice(r.start,r.end)}</span></p>)}
      </div>
      <details><summary>Literal source and offsets</summary><pre>{text}</pre>
       <code>{e.rows.map(r=>r.id+" ["+r.start+", "+r.end+")"+(r.complete?"":" fragment")).join("\n")}</code></details>
     </div>
     <div className="wi-notes">
-     <div className="wi-line"><b>What repeats</b>{focus.length>0&&<button className="as-link" onClick={()=>mark([])}>Reset</button>}</div>
-     {e.groups.length===0&&!e.frame&&<p>No matching complete sentences or sustained frames. Other problems may still need review.</p>}
+     <div className="wi-line"><b>What repeats</b>{focus.length>0&&<button className="as-link" onClick={()=>{mark([]);selectRun(null)}}>Reset</button>}</div>
+     {v.phraseRuns==null&&<p role="status">Phrase checking is unavailable for this passage.</p>}
+     {e.groups.length===0&&!e.frame&&phraseRuns.length===0&&<p>No matching complete sentences or sustained frames. Other problems may still need review.</p>}
+     {phraseRuns.map(p=>{
+       const first=text.slice(p.start,p.repeatStart).trim().replace(/[^\p{L}\p{N}]+$/u,"");
+       const preview=Array.from(first);
+       return <button key={"phrase-"+p.start} className="wi-group wi-phrase" aria-pressed={run?.start===p.start}
+           onClick={()=>{mark([p.sentence]);selectRun({...p})}}>
+         <b>Phrase × {p.copies} · {e.rows[p.sentence-1].complete?"Sentence":"Fragment"} {p.sentence}</b>
+         <span dir="auto">“{preview.length>64?preview.slice(0,63).join("")+"…":first}”</span>
+         <small>{run?.start===p.start?"First copy underlined. Later copies shaded.":"Show these words in the draft"}</small>
+       </button>
+     })}
+     {phraseRuns.length>0&&<small>Shows the strongest run in each segment, including the first copy.</small>}
      {e.groups.map(g=><button key={g.ids[0]} className="wi-group" onClick={()=>go(g.ids)}>
       <b>Sentences {g.ids.slice(0,7).join(", ")}{g.ids.length>7?"…":""}</b>
       <span>{g.adjacent} adjacent · {g.later} later · longest run {g.longestRun}</span>
@@ -65,8 +89,8 @@ function Evidence({v}){
      {e.frame&&<button className="wi-group" onClick={()=>go(e.rows.filter(r=>r.id>=e.frame.from&&r.id<=e.frame.to).map(r=>r.id))}>
        <b>Varying frame · {e.frame.from}–{e.frame.to}</b><span>{e.frame.cycles} cycles of {e.frame.width} sentences</span>
        <small>{e.frame.templates.join(" / ")}</small></button>}
-     {e.lastFragment&&<p>Last segment lacks terminal punctuation.</p>}
-     <small>Matching ignores case and punctuation. A repeated line may be deliberate. A reviewer makes that judgment.</small>
+     {e.lastFragment&&<p>The final segment ends without punctuation.</p>}
+     <small>Matches ignore case and punctuation. Check the brief for an intentional refrain.</small>
      {e.tooWideForFrames>0&&<small>{e.tooWideForFrames} long sentences excluded from frame matching.</small>}
      {cited.length>0&&<button className="as-link" onClick={()=>go(cited)}>Show cited sentences · {cited.join(", ")}</button>}
     </div>

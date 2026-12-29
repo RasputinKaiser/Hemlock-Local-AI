@@ -15,6 +15,7 @@ if (proc.status !== 0) throw Error('Desktop check failed. ' + String(proc.stderr
 const results = proc.stdout.split(/\r?\n/).filter(line => line.startsWith('{"ok":')).map(s => JSON.parse(s));
 const [report] = results;
 if (results.length !== 1 || !report.ok || report.inference !== false || report.profile !== 'disposable' ||
-    report.apps !== 18 || report.status?.api !== 'function' || report.status?.fail !== false || report.status?.checks?.length !== 4)
+    report.apps !== 18 || report.status?.api !== 'function' || report.status?.fail !== false || report.status?.checks?.length !== 5 ||
+    !report.status.checks.includes('phrase count and private clear'))
   throw Error('No verified disposable desktop result');
 console.log(JSON.stringify({ ok: true, title: report.status.title, apps: report.apps, checks: report.status.checks, profile: report.profile, inference: false }));

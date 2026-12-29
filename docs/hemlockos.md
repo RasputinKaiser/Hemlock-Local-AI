@@ -27,6 +27,28 @@ Open **Model Lab → Letter workshop** and compare two drafts. Check **Decisions
 
 The desktop also supports **Ctrl + K** to find apps, side-by-side windows, versioned files, a notebook, experiments, plugin controls and a history of actions. Open **App Map** to see what agents can ask the host to do. A grant to read a file does not grant write permission.
 
+## Inspect a repeating phrase
+
+Choose **Model Lab → Check a draft**, paste a request and a draft, then choose **Inspect locally**. In **Repetition**, choose a phrase under **What repeats** to jump to its first copy. The underline marks the original span and the shading covers the later copies. The count includes the first copy. **Reset** clears the highlight. **Clear & start over** removes the active draft from this review.
+
+![The lab shows zero sentence repeats and highlights a run of 120 copies in an unfinished segment](hemlockos/repeats.png)
+
+*In this archived Maple example the words “my attic” appear 122 times. Two mentions come earlier in a list. The last 120 form one uninterrupted run. The offline desk is displaying an existing passage, so its model indicators read Absent.*
+
+An agent can check the same evidence from `dream-chat` without a model or a desktop session. Supply one UTF-8 JSON object on standard input. Use `node scripts/inspect-repeats.cjs` or `npm.cmd run --silent inspect:repeats`.
+
+```powershell
+'{"text":"A rope, a brass key, a brass key, a brass key, a brass key, a brass key, a note."}' | node scripts/inspect-repeats.cjs
+'{"text":"Leave the lamp on. She waited. Leave the lamp on.","expected":{"line":"Leave the lamp on.","copies":2}}' | node scripts/inspect-repeats.cjs
+```
+
+- `runs` describes the strongest sustained pattern within each sentence. The pinned inspector looks for one to eight words in a row, repeated at least four times and covering ten or more words. It ignores case and punctuation. It can miss short loops, changing words or a second pattern in the same sentence. The English segmenter may join a lowercase continuation to the preceding sentence.
+- Each run has a 1-based sentence number, the word count per copy, the number of copies, and zero-based UTF-16 offsets. In JavaScript, `text.slice(start, repeatStart)` includes separating punctuation and spaces. `text.slice(repeatStart, end)` gives the later copies through the last repeated word. `sentences` separately groups matching complete sentences by number.
+- Optional `expected` checks an exact, case-sensitive substring without overlap. Supply a literal line of up to 1,200 characters and 1–320 requested copies. This check includes quotations or dialogue where the literal appears. It cannot judge why a line returns.
+- Use plain English text up to 12,000 UTF-16 units and 320 sentence segments. Exit 0 returns observations, even if the requested count differs. Invalid input returns `INVALID_INPUT` and exit 2. The tool returns offsets and hashes. Keep those local too, as a known passage can be recognized by its hash.
+
+A reviewer still decides whether the passage stalls. The extra observations are kept out of the original model prompt and decision record. This command never starts inference, saves a draft, or grants permission to change a model.
+
 ## What is available
 
 | Feature | Inputs | What it establishes |
@@ -96,7 +118,7 @@ Run these checks in `dream-chat`.
 | --- | --- |
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
-| `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, opens a blind request and confirms the host rejects an unregistered action. |
+| `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, checks phrase highlighting and clearing, opens a blind request and confirms the host rejects an unregistered action. |
 | `npm.cmd run test:os:lab` | Requires the pinned interpreter and both local inputs. Runs row experiments on disposable copies. |
 | `npm.cmd run test:os:archive` | Requires original local archives and matching producer versions. Missing or changed evidence fails the replay. |
 | `npm.cmd run verify:agent` | The original desktop’s host, UI and frontend build. Live Apple Silicon validation remains separate. |

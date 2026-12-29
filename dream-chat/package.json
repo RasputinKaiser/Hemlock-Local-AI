@@ -9,6 +9,7 @@
     "start:os": "electron electron/station_start.cjs",
     "build:os": "vite build --config vite.station.js",
     "check:os": "node scripts/check-os.cjs",
+    "inspect:repeats": "node scripts/inspect-repeats.cjs",
     "replay:os": "node scripts/replay-desk.cjs",
     "doctor:os": "node scripts/check-os.cjs --doctor",
     "smoke:os": "node scripts/smoke-os.cjs",
