@@ -53,7 +53,7 @@ function Evidence({v}){
     <div><small>English words</small><b>{e.words}</b></div>
     <div><small>Complete sentences</small><b>{e.completeSentences}</b></div>
     <div><small>Sentence repeats</small><b>{e.normalizedRepeats}</b></div>
-    {phraseRuns.length>0&&<div><small>Longest phrase run</small><b>{Math.max(...phraseRuns.map(p=>p.copies))} copies</b></div>}
+    {phraseRuns.length>0&&<div><small>Most copies shown</small><b>{Math.max(...phraseRuns.map(p=>p.copies))} copies</b></div>}
    </div>
    <div className="wi-columns">
     <div><div className="wi-line"><b>Numbered draft</b><small>From 1</small></div>
@@ -77,10 +77,10 @@ function Evidence({v}){
            onClick={()=>{mark([p.sentence]);selectRun({...p})}}>
          <b>Phrase × {p.copies} · {e.rows[p.sentence-1].complete?"Sentence":"Fragment"} {p.sentence}</b>
          <span dir="auto">“{preview.length>64?preview.slice(0,63).join("")+"…":first}”</span>
-         <small>{run?.start===p.start?"First copy underlined. Later copies shaded.":"Show these words in the draft"}</small>
+         <small>{p.width} {p.width===1?"word":"words"} per copy. {run?.start===p.start?"First copy underlined. Later copies shaded.":"Show these words in the draft"}</small>
        </button>
      })}
-     {phraseRuns.length>0&&<small>Shows the strongest run in each segment, including the first copy.</small>}
+     {phraseRuns.length>0&&<small>Each segment shows the run covering the most words. Counts include the first copy.</small>}
      {e.groups.map(g=><button key={g.ids[0]} className="wi-group" onClick={()=>go(g.ids)}>
       <b>Sentences {g.ids.slice(0,7).join(", ")}{g.ids.length>7?"…":""}</b>
       <span>{g.adjacent} adjacent · {g.later} later · longest run {g.longestRun}</span>

@@ -2,29 +2,40 @@
 // Supplemental local view. Keep revisions to the model-facing incident protocol separate.
 const { createHash } = require('node:crypto');
 const { clean, shape, prepare } = require('./contract.cjs');
-const { inspect, sentences } = require('../studio/writing-doctor-v1/analysis.js');
+const { sentences } = require('../studio/writing-doctor-v1/analysis.js');
 const sha = text => createHash('sha256').update(text, 'utf8').digest('hex');
 const requireValid = ok => { if (!ok) throw Error('INVALID_INPUT'); };
+
+// Review only. Leave the writer's original detector and incident hash unchanged.
+// A matched suffix of 3 * width words gives four copies including the original.
+// Check the shortest period first, then the earliest start for ties in coverage.
+function strongestRun(row, sentence) {
+  const words = [...row.text.matchAll(/[\p{L}\p{N}]+/gu)];
+  const keys = words.map(w => w[0].toLowerCase());
+  const limit = Math.min(64, Math.floor(words.length / 4));
+  let best = null, covered = 0;
+  for (let width = 1; width <= limit; width++) {
+    let matched = 0;
+    for (let i = width; i < words.length; i++) {
+      matched = keys[i] === keys[i - width] ? matched + 1 : 0;
+      if (matched < 3 * width || matched % width !== 0) continue;
+      const count = matched + width;
+      if (count < 10 || count <= covered) continue;
+      const first = i + 1 - count;
+      covered = count;
+      best = { sentence, start: row.start + words[first].index,
+        repeatStart: row.start + words[first + width].index,
+        end: row.start + words[i].index + words[i][0].length, width, copies: count / width };
+    }
+  }
+  return best;
+}
 
 function inspectRuns(text) {
   requireValid(clean(text, 12000));
   const rows = sentences(text);
   requireValid(rows.length && rows.length <= 320);
-  // Run the pinned sentence inspector on each segment separately. A second
-  // identical sentence can still contain its own phrase cycle.
-  const runs = [];
-  for (const [i, row] of rows.entries()) {
-    const event = inspect({ text: row.text }).events.find(e => e.kind === 'phrase');
-    if (!event) continue;
-    const copies = event.hits + 1, width = event.coverage / copies;
-    const words = [...row.text.matchAll(/[\p{L}\p{N}]+/gu)];
-    const at = words.findIndex(w => w.index === event.start) - width;
-    const end = words[at + event.coverage - 1];
-    requireValid(Number.isInteger(width) && at >= 0 && end && end.index + end[0].length === event.end);
-    runs.push({ sentence: i + 1, start: row.start + words[at].index,
-      repeatStart: row.start + event.start, end: row.start + event.end, width, copies });
-  }
-  return runs;
+  return rows.map((row, i) => strongestRun(row, i + 1)).filter(Boolean);
 }
 function report(input) {
   requireValid(shape(input, 'text') || shape(input, 'text', 'expected'));
