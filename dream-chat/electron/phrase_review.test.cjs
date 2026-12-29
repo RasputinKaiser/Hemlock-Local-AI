@@ -108,3 +108,50 @@ test('line counts match non-overlapping case-sensitive literal substrings',()=>{
   assert.equal(typeof r.expected.lineSha256,'string');
   assert.equal(r.expected.lineSha256.length,64);
 });
+
+test('an unfinished long clause can cycle without a matching complete sentence',()=>{
+  const clause='at dawn she opened the cabinet and counted the red and blue plates by hand';
+  const prefix='Still here. 🕰 Then ';
+  const copies=Array(11).fill(clause);
+  copies[3]=clause.toUpperCase();
+  const block=copies.join(', '), text=prefix+block+', at dawn she opened the';
+  const child=cli(JSON.stringify({text}));
+  assert.equal(child.status,0);
+  const r=JSON.parse(child.stdout);
+  assert.deepEqual(r.sentences,[]);
+  assert.deepEqual(r.runs,[{sentence:2,start:prefix.length,repeatStart:prefix.length+clause.length+2,
+    end:prefix.length+block.length,width:15,copies:11}]);
+  assert.equal(child.stdout.includes('cabinet'),false);
+  assert.deepEqual(r.runs,inspectRuns(text));
+});
+
+test('only adjacent whole copies count at the extended width boundary',()=>{
+  for(const n of [9,13,16,32,63,64,65]){
+    const clause=Array.from({length:n},(_,i)=>'w'+i).join(' ');
+    const full=Array(4).fill(clause).join(' — ');
+    const spans=inspectRuns(full);
+    if(n>64) assert.deepEqual(spans,[]);
+    else assert.deepEqual(spans,[{sentence:1,start:0,repeatStart:clause.length+3,end:full.length,width:n,copies:4}]);
+    assert.deepEqual(inspectRuns(full.slice(0,full.lastIndexOf(' '))),[]);
+    assert.deepEqual(inspectRuns([clause,clause,'break',clause,clause].join(', ')),[]);
+  }
+});
+
+test('prefer the shortest period for equal coverage, otherwise the most repeated words',()=>{
+  const short=Array(12).fill('over the bridge').join(', ');
+  assert.equal(inspectRuns(short)[0].width,3);
+  const longer=Array(4).fill('a red light came on above the door at midnight').join(', ');
+  const [r]=inspectRuns(short+', then '+longer);
+  assert.equal(r.width,10);
+  assert.equal(r.copies,4);
+  assert.equal(r.start,short.length+7);
+  const upper='A'+longer.slice(1);
+  assert.deepEqual(inspectRuns(upper+'. '+upper+'.').map(x=>x.copies),[4,4]);
+  // English segmentation can join a lowercase continuation. Never count across
+  // the actual boundaries used in the original evidence.
+  const lower=upper+'. '+longer+'.';
+  const rows=prepare('Check the passage.',lower).evidence.rows;
+  const found=inspectRuns(lower);
+  assert.equal(found.reduce((n,x)=>n+x.copies,0),8);
+  assert.ok(found.every(x=>x.start>=rows[x.sentence-1].start && x.end<=rows[x.sentence-1].end));
+});
