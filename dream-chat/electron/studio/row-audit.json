@@ -1,0 +1,119 @@
+{
+  "v1": {
+    "arms": {
+      "first": {
+        "alpha": 4,
+        "coefficients": [
+          2048,
+          0
+        ],
+        "matrix": "da892a5b61e728ab912caff4e7787d71b411fb73613363aa761ace2ea66577e0",
+        "nonzeroRows": [
+          3216
+        ],
+        "norm": 0.1976020958234603,
+        "rank": 4,
+        "receipt": "847bde2d634351454002b12f3d3fdaf7241a16498beae1b71205cbd4ac79f751",
+        "rows": [
+          3216,
+          7794
+        ],
+        "sha256": "4631f2e9c30492c0471b82777f30c2b1279c145f0915a0e06425e15c39597389",
+        "targetSha256": "ddfbedbd68d0723610a7e4f98f74b9be28a3e4beb11526c763ce6f75c6501c3f"
+      },
+      "full": {
+        "alpha": 4,
+        "coefficients": [
+          2048,
+          2048
+        ],
+        "matrix": "e53144acbf47005eecde37502a9e4f003dfdb6552c24fcbdba13d32a9fb6fba5",
+        "nonzeroRows": [
+          3216,
+          7794
+        ],
+        "norm": 0.3684148573161776,
+        "rank": 4,
+        "receipt": "8d81c73e232d31b78677a68fdc7b7948b42958b42618e0cabc3cc83be69025e0",
+        "rows": [
+          3216,
+          7794
+        ],
+        "sha256": "d2df34e55bf72c221e90e740e7fe922c38899a9f0071d8fbf8808313a859b5d5",
+        "targetSha256": "db6c0c714d801fe53c5a80680a77afcd296345a950e1e7b61c8c9784c71a09d1"
+      },
+      "null": {
+        "alpha": 4,
+        "coefficients": [
+          0,
+          0
+        ],
+        "matrix": "4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe",
+        "nonzeroRows": [],
+        "norm": 0.0,
+        "rank": 4,
+        "receipt": "be5650a8720bd9e1e332584f5619f2e138155c09704d947dffcb1f26e49c4dbf",
+        "rows": [
+          3216,
+          7794
+        ],
+        "sha256": "5adc07b5bc39cb6c0a1c00970aadf48d66482e8653a62947f366c5feeaecb91f",
+        "targetSha256": "87937d78e502ef6b9f20675fbac9576df5c2c7a27749e20f3848a474f5489669"
+      }
+    },
+    "chain": "13314ce0c805234f108e4e93dcb7279ed208b0517b55cc1c020cedf745cbdd7a",
+    "experiment": "30d783489767f6b7162ac02382171196963fec2faba9a3b059bee74f7fc5ea70",
+    "model": "Frozen local Qwen4 35B A3B EXL3 3.25 bpw, greedy. Maple Preview CPU greedy unless a sampler arm is labeled.",
+    "probe": "8deab55c6170262467989a63c548d3e3dfc25ce65c9269ed751cb93779139e16",
+    "request": "Continue in the same voice for 130 to 200 words. I checked the post on Tuesday and found a blue envelope. On Wednesday it was green.",
+    "source": "a1524784f237947e929a6ffb0cd927ce3ad307e7e53c29ad4d36f493640f47cf"
+  },
+  "v2": {
+    "arms": {
+      "full": {
+        "alpha": 4,
+        "coefficients": [
+          2048,
+          0
+        ],
+        "matrix": "c102bce516146d860c44b27645ae893c2e5510aec3eb6332c5886a1d10f1450e",
+        "nonzeroRows": [
+          5499
+        ],
+        "norm": 0.19893239526011353,
+        "rank": 4,
+        "receipt": "0b19203e39cf3ff27a70f759cf90828de9c15d85b42b8f6ef5d027b1b89edcf6",
+        "rows": [
+          5499,
+          8930
+        ],
+        "sha256": "2c630f9ffdfb1e7d08a1c736a3a0870e7e5d2dc53e9fc1afc7e6f39cff008111",
+        "targetSha256": "a48bb038e8d0b19ad094c844a6135f36efe01f7492075743a163d386d3089333"
+      },
+      "null": {
+        "alpha": 4,
+        "coefficients": [
+          0,
+          0
+        ],
+        "matrix": "4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe",
+        "nonzeroRows": [],
+        "norm": 0.0,
+        "rank": 4,
+        "receipt": "e201ce395b19a727b9f135e36c69fcee36a609e7be7a08e8d7922c73c6a2a4bd",
+        "rows": [
+          5499,
+          8930
+        ],
+        "sha256": "fec57341b6faac8cdc9781ec1f2d6c64bd567247b95e566e474a7a626be757b4",
+        "targetSha256": "87c920fbfff28c06d912f7b7509977dfde810136e6d782890dcf81d9563f4118"
+      }
+    },
+    "chain": "ac866b309609803eb7f3edf8d1812d402c48452709372aebdc080fd096714a81",
+    "experiment": "026f0e02749a0987ebe314ff87e30ea7a023dd22985a5445f6616446d19e65a7",
+    "model": "Frozen local Qwen4 35B A3B EXL3 3.25 bpw, greedy. Maple Preview CPU greedy unless a sampler arm is labeled.",
+    "probe": "704067b7ec23108495a37655fd9742c24935b2bb2143e355b726809b607a0a2c",
+    "request": "Continue in the same voice for 130 to 200 words. I checked the post on Tuesday and found a blue envelope. On Wednesday it was green.",
+    "source": "3f87dac5f857de4b1e8333a095c4e5a44ec6683d0e062093a92a595cbda18b45"
+  }
+}

@@ -1,0 +1,13 @@
+﻿:root { color-scheme:dark; font-family:"Segoe UI",sans-serif; background:#101b17; color:#e5f1e9; }
+*{box-sizing:border-box} body{margin:0; height:100vh; display:grid; grid-template-rows:auto 1fr auto; padding:24px; gap:16px}
+header,main,form{max-width:960px;width:100%;margin:0 auto}
+.badge{color:#a7ccac;font-size:.73rem;letter-spacing:.16em} h1{margin:.32rem 0;font-size:2rem} p{margin:.1rem 0;color:#abc1b1}
+main{overflow:auto;padding:12px 0;display:flex;flex-direction:column;gap:12px}
+.empty{color:#abc1b1;margin:auto;text-align:center}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;padding:12px 14px;border-radius:12px;max-width:90%;background:#1e3329}
+.bubble.user{align-self:flex-end;background:#335341}
+label{display:block;margin:0 0 6px;color:#c2dbc9}
+textarea{display:block;width:100%;resize:vertical;max-height:20vh;border:1px solid #456453;border-radius:10px;padding:10px;background:#172821;color:#fff;font:inherit}
+.actions{display:flex;gap:8px;align-items:center;margin-top:8px}
+output{margin-right:auto;color:#abc1b1}button{background:#1f392c;color:#e5f1e9;border:1px solid #4a6b57;border-radius:8px;padding:8px 12px}
+#send{background:#b3d8ba;color:#102319;font-weight:600}button:disabled{opacity:.5}

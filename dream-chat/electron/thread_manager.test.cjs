@@ -76,6 +76,28 @@ test("same workspace writer lock blocks a different thread and scope rejects esc
   }
 });
 
+test("a failed writer receipt cannot strand the in-memory writer lock", () => {
+  const item = fixture();
+  try {
+    const a = item.manager.createThread({ workspaceRoot: item.projectA, title: "First writer" });
+    const b = item.manager.createThread({ workspaceRoot: item.projectA, title: "Second writer" });
+    const liveRoot = item.manager.leaseRoot;
+    const blocked = path.join(item.root, "blocked-file");
+    fs.writeFileSync(blocked, "fixture");
+    item.manager.leaseRoot = path.join(blocked, "leases");
+    assert.throws(() => item.manager.acquireWriter(a.id, item.projectA));
+    item.manager.leaseRoot = liveRoot;
+    const lease = item.manager.acquireWriter(b.id, item.projectA);
+    const names = fs.readdirSync(liveRoot);
+    assert.equal(names.length, 1);
+    assert.match(names[0], /^sha256-[0-9a-f]{64}\.json$/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(liveRoot, names[0]), "utf8")).threadId, b.id);
+    assert.equal(lease.release(), true);
+    assert.deepEqual(fs.readdirSync(liveRoot), []);
+  } finally {
+    fs.rmSync(item.root, { recursive: true, force: true });
+  }
+});
 test("workspace fingerprints change when a project file changes", () => {
   const item = fixture();
   try {

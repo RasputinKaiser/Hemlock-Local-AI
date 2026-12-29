@@ -1554,3 +1554,14 @@ mega-perf-reliability-impeccable-soak-eval-2026-09-22:
     calibration: "tool_use_eval emits machine-readable calibration report -> evals/out/calibration-*.json."
   verification: "521/521 host (1 todo; 3 contention-timeout flakes pass in isolation) · 288/291 UI (3 skip) · 63/63 test_server.py · build clean · 8081 clean."
   known_gaps: "Unkillable wedged probe orphan until reboot; registry-rebuild is silent; soak's latestSegment comment is stale (fix landed); nothing committed."
+
+hemlockos-windows-2026-12-29:
+  scope: "Windows desktop, offline Model Lab, scoped agent delegation, plugins, Training Desk and read-only Cedar receipt CLI."
+  source: "The Windows entry and build are separate from the macOS MLX app. Runtime archives and local profiles stay private."
+  evidence: "24 pinned public assets. Two optional Model Lab inputs reconstructed locally from the exact parent and checked by digest. No model weights published."
+  verification:
+    original_host: "534 passed. UI 297 passed and three browser-dependent checks skipped. Frontend built."
+    os: "220 passed with offline test fixtures. 23 archive-dependent checks skipped in an empty checkout. Separate prepared-input suite passed 15 checks."
+    electron: "Disposable software-rendered window opened desktop, recorded drafts and request form. Unregistered shell operation denied."
+    training_desk: "23 synthetic CLI tests and eight separate read-only workstation checks passed."
+  limits: "No live GPU or Apple Silicon qualification. Scripted replay does not score autonomous agents. Archive checks require matching original evidence and code."

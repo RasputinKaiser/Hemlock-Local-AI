@@ -82,7 +82,7 @@ function assertScriptInsideCwd(arg, ctx, executable) {
   return target;
 }
 
-const GIT_READ_ONLY = new Set(["status", "diff", "log", "show", "branch", "ls-files", "rev-parse", "blame"]);
+const GIT_READ_ONLY = new Set(["status", "diff", "log", "show", "branch", "ls-files", "rev-parse", "blame", "describe", "shortlog", "grep", "merge-base"]);
 // Flags that turn a "read-only" subcommand into a mutation or file write.
 const GIT_BRANCH_MUTATION_FLAGS = new Set(["-d", "-D", "-m", "-M", "-c", "-C", "-u", "-f", "--delete", "--move", "--copy", "--force", "--set-upstream-to", "--unset-upstream", "--edit-description"]);
 const GIT_WRITE_FLAGS = new Set(["--output", "--exec", "--exec-path", "--upload-pack", "--receive-pack"]);
@@ -137,7 +137,7 @@ const EXEC_ALLOWLIST = Object.freeze({
     },
   },
   node: {
-    summary: "node --version | node --check <script> | node <script> where the script resolves inside the scoped cwd; -e/-p/--eval/-r are denied",
+    summary: "node --version | node --check <script> | node --test <script...> | node <script> where scripts resolve inside the scoped cwd; -e/-p/--eval/-r are denied",
     validate(args, ctx) {
       if (args[0] === "--version") {
         if (args.length !== 1) throw execError("EXEC_ARG_DENIED", "node --version takes no further arguments.");
@@ -146,6 +146,20 @@ const EXEC_ALLOWLIST = Object.freeze({
       if (args[0] === "--check") {
         if (args.length !== 2) throw execError("EXEC_ARG_DENIED", "node --check needs exactly one script path inside the scoped cwd.");
         assertScriptInsideCwd(args[1], ctx, "node");
+        return;
+      }
+      if (args[0] === "--test") {
+        const targets = args.slice(1).filter((arg) => !arg.startsWith("-"));
+        if (!targets.length) throw execError("EXEC_ARG_DENIED", "node --test needs at least one script path inside the scoped cwd.");
+        for (const arg of args.slice(1)) {
+          if (arg.startsWith("-")) {
+            if (!["--test-reporter=spec", "--test-reporter=tap", "--test-only"].includes(arg)) {
+              throw execError("EXEC_ARG_DENIED", `node --test flag is not allowlisted: ${arg}`);
+            }
+            continue;
+          }
+          assertScriptInsideCwd(arg, ctx, "node");
+        }
         return;
       }
       if (!args[0] || args[0].startsWith("-")) {
@@ -174,6 +188,10 @@ const EXEC_ALLOWLIST = Object.freeze({
   yarn: {
     summary: "yarn test | yarn run <script> | yarn lint; same bounds as npm",
     validate(args) { EXEC_ALLOWLIST.npm.validate(args); },
+  },
+  python: {
+    summary: "python [-u|-O|-B|-E|-s|-S|-I|-q] <script> where the script resolves inside the scoped cwd; -c/-m/stdin heredoc are denied (Windows alias parity)",
+    validate(args, ctx) { EXEC_ALLOWLIST.python3.validate(args, ctx); },
   },
   python3: {
     summary: "python3 [-u|-O|-B|-E|-s|-S|-I|-q] <script> where the script resolves inside the scoped cwd; -c/-m/stdin heredoc are denied",

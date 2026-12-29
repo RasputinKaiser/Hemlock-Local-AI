@@ -695,19 +695,27 @@ if (process.env[CHILD_FLAG] === "1") {
     }
   });
 
-  // REPORTED, not fixable inside the allowed file surface:
-  // ContextBroker.inspectComputerHistory → latestSegment() calls
-  // fs.readdirSync on the Skysight group-container root
-  // (context_broker.cjs:185, path built at :7-17). On this host open() on
-  // that directory never returns, so a synchronous boot-time
-  // contextBroker.refresh() freezes the entire main process — require()
-  // never completes, timers never fire, and no amount of try/catch can
-  // contain a blocked syscall. This hangs EVERY lane that boots main.cjs
-  // (e2e_autonomy_surface, session_restore children, production launch).
-  // The soak lane works around it with HEMLOCK_COMPUTER_HISTORY_ROOT.
-  // Proper fix belongs in context_broker.cjs: async dir listing or a
-  // worker-thread/timeout probe for foreign paths.
-  test.todo("context_broker: synchronous readdirSync on the computer-history root can freeze the main process at boot (context_broker.cjs:185)");
+  test("context broker bounds a stuck history scan and backs off without reading user files", async (t) => {
+    const { ContextBroker } = require("./context_broker.cjs");
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "hemlock-history-test-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const broker = new ContextBroker({ repoRoot: root, sipsDir: root, getTask: () => null, emit: () => {} });
+    let started = 0, stopped = 0;
+    broker._scanComputerHistory = () => {
+      started++;
+      broker._historyScanStop = () => { stopped++; };
+      return new Promise(() => {});
+    };
+    const pending = broker.inspectComputerHistory();
+    assert.equal(started, 1);
+    const turn = await new Promise((resolve) => setImmediate(() => resolve("responsive")));
+    assert.equal(turn, "responsive");
+    const result = await pending;
+    assert.equal(result.status, "unavailable");
+    assert.equal(stopped, 1);
+    assert.equal((await broker.inspectComputerHistory()).status, "unavailable");
+    assert.equal(started, 1);
+  });
 
   // Regression: a task terminal via plan.reject used to strand queued
   // intents — rejectPlan marks the task blocked but emits only

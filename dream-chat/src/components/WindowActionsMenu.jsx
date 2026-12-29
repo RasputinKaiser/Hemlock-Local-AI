@@ -3,10 +3,10 @@ import { Icon } from "./Icons.jsx";
 import { windowMenuItems } from "../windowActions.js";
 import "./workspace-controls.css";
 
-export function WindowActionsMenu({ label, state, anchor, opener, onAction, onDismiss }) {
+export function WindowActionsMenu({ label, state, anchor, opener, onAction, onDismiss, placementOptions }) {
   const root = useRef(null);
   const [position, setPosition] = useState(null);
-  const items = windowMenuItems(state);
+  const items = windowMenuItems(state, placementOptions);
   useLayoutEffect(() => {
     const place = () => {
       const bounds = root.current.getBoundingClientRect();

@@ -22,6 +22,13 @@ class FakeNotification {
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hemlock-maple-warm-test-"));
 process.env.HEMLOCK_DATA_DIR = dataDir;
+// Only the file roster is inspected. The mocked server below never reads weights.
+const fixture = path.join(dataDir, "warm-test-checkpoint");
+fs.mkdirSync(fixture);
+for (const name of ["config.json", "fixture.safetensors", "tokenizer.json"]) {
+  fs.writeFileSync(path.join(fixture, name), "{}");
+}
+process.env.HEMLOCK_MODEL_PATH = fixture;
 
 const electronMock = {
   app: {

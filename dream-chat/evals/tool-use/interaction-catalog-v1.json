@@ -1,0 +1,3861 @@
+{
+  "schema": "hemlock.interaction.catalog.v1",
+  "version": "2026-12-25",
+  "generatedAt": "2026-12-25T09:41:12.647Z",
+  "purpose": "Canonical HemlockOS interaction surface and tool catalog for Cedar 518M Stage-4 continual learning.",
+  "sources": {
+    "registry": "dream-chat/electron/main.cjs#agentCommands",
+    "intents": "dream-chat/electron/interaction_modes.cjs",
+    "contracts": "dream-chat/electron/agent_contracts.cjs",
+    "benchmark": "dream-chat/evals/tool-use/benchmark.json"
+  },
+  "stats": {
+    "totalTools": 126,
+    "plannableTools": 41,
+    "plannableCoveredInBenchmark": 41,
+    "plannableCoverageRate": 1,
+    "totalIntents": 11,
+    "approvalCounts": {
+      "none": 62,
+      "plan": 17,
+      "explicit": 47
+    },
+    "autoCounts": {
+      "auto": 63,
+      "gated": 63
+    },
+    "capabilityCounts": {
+      "read": 25,
+      "context": 14,
+      "write": 7,
+      "task": 36,
+      "inference": 1,
+      "training-preparation": 1,
+      "train": 11,
+      "runtime": 3,
+      "verify": 3,
+      "write-preparation": 2,
+      "memory": 9,
+      "artifact": 10,
+      "preview": 4
+    },
+    "totalExamples": 154
+  },
+  "intentTaxonomy": [
+    {
+      "intent": "coding",
+      "description": "Explicit build handoff to implement, build, refactor, or fix code/artifacts.",
+      "defaultInteractionMode": "build",
+      "triggers": [
+        "build this",
+        "implement this",
+        "fix this bug",
+        "refactor",
+        "write the code",
+        "ship the app"
+      ],
+      "defaultPlanCommands": [
+        "context.refresh",
+        "repo-map",
+        "repo.inspect",
+        "git.status",
+        "code.apply",
+        "verify",
+        "git.diff"
+      ],
+      "examples": [
+        {
+          "prompt": "Build a new interactive animation artifact.",
+          "interactionMode": "build",
+          "intent": "coding"
+        },
+        {
+          "prompt": "Implement this plan.",
+          "interactionMode": "build",
+          "intent": "coding"
+        },
+        {
+          "prompt": "Fix this bug in the parser.",
+          "interactionMode": "build",
+          "intent": "coding"
+        }
+      ]
+    },
+    {
+      "intent": "verify",
+      "description": "Run tests, linting, proofs, or build verification checks.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "verify",
+        "test",
+        "tests",
+        "lint",
+        "prove",
+        "run the build",
+        "check"
+      ],
+      "defaultPlanCommands": [
+        "verification.list",
+        "verify"
+      ],
+      "examples": [
+        {
+          "prompt": "Verify the build.",
+          "interactionMode": "explore",
+          "intent": "verify"
+        },
+        {
+          "prompt": "Run the unit tests.",
+          "interactionMode": "explore",
+          "intent": "verify"
+        },
+        {
+          "prompt": "Lint the modified files.",
+          "interactionMode": "explore",
+          "intent": "verify"
+        }
+      ]
+    },
+    {
+      "intent": "artifact",
+      "description": "Inspect, compare, preview, restore, repair, freeze, or export a task artifact outside build mode.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "inspect artifact",
+        "compare artifact",
+        "preview artifact",
+        "restore artifact",
+        "repair artifact"
+      ],
+      "defaultPlanCommands": [
+        "artifact.inspect",
+        "artifact.preview.open",
+        "artifact.preview.inspect"
+      ],
+      "examples": [
+        {
+          "prompt": "Inspect the artifact.",
+          "interactionMode": "explore",
+          "intent": "artifact"
+        },
+        {
+          "prompt": "Compare artifact revisions 1 and 2.",
+          "interactionMode": "explore",
+          "intent": "artifact"
+        },
+        {
+          "prompt": "Preview the latest artifact.",
+          "interactionMode": "explore",
+          "intent": "artifact"
+        }
+      ]
+    },
+    {
+      "intent": "recover",
+      "description": "Roll back, undo, revert, recover, restore (non-artifact), or cancel work.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "rollback",
+        "roll back",
+        "undo",
+        "revert",
+        "recover",
+        "restore",
+        "cancel"
+      ],
+      "defaultPlanCommands": [
+        "git.status",
+        "code.inspect",
+        "receipts.query",
+        "ask_user"
+      ],
+      "examples": [
+        {
+          "prompt": "Rollback the last coding change set.",
+          "interactionMode": "explore",
+          "intent": "recover"
+        },
+        {
+          "prompt": "Undo the previous edit.",
+          "interactionMode": "explore",
+          "intent": "recover"
+        },
+        {
+          "prompt": "Cancel the in-flight operation.",
+          "interactionMode": "explore",
+          "intent": "recover"
+        }
+      ]
+    },
+    {
+      "intent": "review",
+      "description": "Inspect diffs, review or audit changes, inspect receipts, or compare changes.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "git diff",
+        "diff",
+        "review",
+        "audit",
+        "receipt",
+        "receipts",
+        "compare changes"
+      ],
+      "defaultPlanCommands": [
+        "git.status",
+        "git.diff",
+        "receipts.query",
+        "answer"
+      ],
+      "examples": [
+        {
+          "prompt": "Show the git diff.",
+          "interactionMode": "explore",
+          "intent": "review"
+        },
+        {
+          "prompt": "Review the pending changes.",
+          "interactionMode": "explore",
+          "intent": "review"
+        },
+        {
+          "prompt": "Audit the latest receipt.",
+          "interactionMode": "explore",
+          "intent": "review"
+        }
+      ]
+    },
+    {
+      "intent": "experiment",
+      "description": "Run deterministic physics simulations or understory world experiments.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "experiment",
+        "physics",
+        "simulate",
+        "projectile",
+        "pendulum",
+        "orbit",
+        "gravity",
+        "spring",
+        "collision",
+        "terminal velocity",
+        "understory world"
+      ],
+      "defaultPlanCommands": [
+        "world.state",
+        "experiment.suggest",
+        "experiment.run",
+        "experiment.note",
+        "answer"
+      ],
+      "examples": [
+        {
+          "prompt": "Run a pendulum experiment.",
+          "interactionMode": "explore",
+          "intent": "experiment"
+        },
+        {
+          "prompt": "Simulate a projectile launch at 45 degrees.",
+          "interactionMode": "explore",
+          "intent": "experiment"
+        }
+      ]
+    },
+    {
+      "intent": "world",
+      "description": "Place a marker, monument, or sign in the grove or read world/grove state without physics simulation keywords.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "place marker",
+        "place monument",
+        "put sign",
+        "world state",
+        "grove state",
+        "grove markers"
+      ],
+      "defaultPlanCommands": [
+        "world.state",
+        "world.place",
+        "answer"
+      ],
+      "examples": [
+        {
+          "prompt": "Place a marker near the ridge.",
+          "interactionMode": "explore",
+          "intent": "world"
+        },
+        {
+          "prompt": "Read the world state.",
+          "interactionMode": "explore",
+          "intent": "world"
+        },
+        {
+          "prompt": "Show grove markers.",
+          "interactionMode": "explore",
+          "intent": "world"
+        }
+      ]
+    },
+    {
+      "intent": "improve",
+      "description": "Self-improvement, SIPS/Dream training preparation, optimization, performance, or autonomy requests.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "improve",
+        "self-improve",
+        "sips",
+        "train",
+        "dream",
+        "learn",
+        "optimize",
+        "faster",
+        "speed up",
+        "performance",
+        "agentic",
+        "autonomous",
+        "proactive"
+      ],
+      "defaultPlanCommands": [
+        "repo-map",
+        "receipts.query",
+        "dream.dataset.preview",
+        "improve.propose",
+        "answer"
+      ],
+      "examples": [
+        {
+          "prompt": "Optimize the inference speed.",
+          "interactionMode": "explore",
+          "intent": "improve"
+        },
+        {
+          "prompt": "Propose a bounded improvement from receipts.",
+          "interactionMode": "explore",
+          "intent": "improve"
+        }
+      ]
+    },
+    {
+      "intent": "inspect",
+      "description": "Map or inspect repository files, codebase layout, or general status.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "inspect",
+        "map",
+        "repo",
+        "files",
+        "codebase",
+        "status"
+      ],
+      "defaultPlanCommands": [
+        "repo-map",
+        "repo.inspect"
+      ],
+      "examples": [
+        {
+          "prompt": "Map the current repository.",
+          "interactionMode": "explore",
+          "intent": "inspect"
+        },
+        {
+          "prompt": "Inspect the repo surface.",
+          "interactionMode": "explore",
+          "intent": "inspect"
+        }
+      ]
+    },
+    {
+      "intent": "memory",
+      "description": "Recall, list, or record reusable project memory and lessons.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "remember",
+        "memory",
+        "recall",
+        "lesson"
+      ],
+      "defaultPlanCommands": [
+        "memory.list",
+        "recall",
+        "memory.note"
+      ],
+      "examples": [
+        {
+          "prompt": "Recall verified project lessons.",
+          "interactionMode": "explore",
+          "intent": "memory"
+        },
+        {
+          "prompt": "Remember this lesson for future tasks.",
+          "interactionMode": "explore",
+          "intent": "memory"
+        }
+      ]
+    },
+    {
+      "intent": "conversation",
+      "description": "Open-ended exploration, visual ideation without a build handoff, or general Q&A.",
+      "defaultInteractionMode": "explore",
+      "triggers": [
+        "fallback when no task intent matches"
+      ],
+      "defaultPlanCommands": [
+        "answer"
+      ],
+      "examples": [
+        {
+          "prompt": "Tell me about hemlock trees.",
+          "interactionMode": "explore",
+          "intent": "conversation"
+        },
+        {
+          "prompt": "I want an animation that feels like fog over a garden.",
+          "interactionMode": "explore",
+          "intent": "conversation"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "commandId": "status",
+      "label": "System status",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Check the current HemlockOS system status.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "status",
+            "input": {},
+            "shortRationale": "System status."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "context.refresh",
+      "label": "Refresh awareness context",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{reason?}",
+      "examples": [
+        {
+          "prompt": "Refresh the scoped awareness context before starting work.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "context.refresh",
+            "input": {
+              "reason": "before reviewing changes"
+            },
+            "shortRationale": "Refresh awareness context."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "context.search",
+      "label": "Search awareness context",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "query"
+      ],
+      "inputHint": "{query:\"short search string\"}",
+      "examples": [
+        {
+          "prompt": "Search awareness context for recent verification failures.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "context.search",
+            "input": {
+              "query": "verification failure"
+            },
+            "shortRationale": "Search awareness context."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "context.query",
+      "label": "Query awareness context",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "query"
+      ],
+      "inputHint": "{query:\"short question\"} or {sourceId,...}",
+      "examples": [
+        {
+          "prompt": "Query awareness context.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "context.query",
+            "input": {
+              "query": "What failed in the last verification run?"
+            },
+            "shortRationale": "Query awareness context."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "sources.get",
+      "label": "Inspect context sources",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Inspect context sources.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "sources.get",
+            "input": {},
+            "shortRationale": "Inspect context sources."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "sources.policy",
+      "label": "Change context source policy",
+      "capability": "context",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "sourceId",
+        "policy"
+      ],
+      "inputHint": "{sourceId, policy:{enabled?, permissionState?}}",
+      "examples": [
+        {
+          "prompt": "Change context source policy.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "sources.policy",
+            "input": {
+              "sourceId": "calendar",
+              "policy": {
+                "enabled": true,
+                "permissionState": "user-enabled"
+              }
+            },
+            "shortRationale": "Change context source policy."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "routes",
+      "label": "Discover routes",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Discover routes.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "routes",
+            "input": {},
+            "shortRationale": "Discover routes."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "repo-map",
+      "label": "Project map",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{workspaceRoot?}",
+      "examples": [
+        {
+          "prompt": "Map the current repository structure.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "repo-map",
+            "input": {},
+            "shortRationale": "Project map."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "repo.inspect",
+      "label": "Inspect repository surface",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{paths?:[\"repo-relative\",...]}",
+      "examples": [
+        {
+          "prompt": "Inspect the electron directory surface before proposing a change.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "repo.inspect",
+            "input": {
+              "paths": [
+                "dream-chat/electron"
+              ]
+            },
+            "shortRationale": "Inspect repository surface."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "file.read",
+      "label": "Read a scoped file",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "path"
+      ],
+      "inputHint": "{path:\"repo-relative\", maxBytes?}",
+      "examples": [
+        {
+          "prompt": "Read a scoped file.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "file.read",
+            "input": {
+              "path": "dream-chat/electron/agent_contracts.cjs"
+            },
+            "shortRationale": "Read a scoped file."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "file.search",
+      "label": "Search scoped files",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "query"
+      ],
+      "inputHint": "{query, path?:\"repo-relative\"}",
+      "examples": [
+        {
+          "prompt": "Search scoped files.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "file.search",
+            "input": {
+              "query": "AgentOrchestrator"
+            },
+            "shortRationale": "Search scoped files."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "git.status",
+      "label": "Inspect git status",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{workspaceRoot?}",
+      "examples": [
+        {
+          "prompt": "Check the git worktree status.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "git.status",
+            "input": {},
+            "shortRationale": "Inspect git status."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "git.diff",
+      "label": "Inspect git diff",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{paths?:[\"repo-relative\"], workspaceRoot?}",
+      "examples": [
+        {
+          "prompt": "Show the git diff for agent_contracts.cjs.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "git.diff",
+            "input": {
+              "paths": [
+                "dream-chat/electron/agent_contracts.cjs"
+              ]
+            },
+            "shortRationale": "Inspect git diff."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "test.discover",
+      "label": "Discover local tests",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Discover local test files before selecting a verification command.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "test.discover",
+            "input": {},
+            "shortRationale": "Discover local tests."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "verification.list",
+      "label": "List verification profiles",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "List verification profiles.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "verification.list",
+            "input": {},
+            "shortRationale": "List verification profiles."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "receipt.inspect",
+      "label": "Inspect a local receipt",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "path"
+      ],
+      "inputHint": "{path:\"receipt path under app data\"}",
+      "examples": [
+        {
+          "prompt": "Inspect a recorded verification receipt under app data.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "receipt.inspect",
+            "input": {
+              "path": "receipts/verify-latest.json"
+            },
+            "shortRationale": "Inspect a local receipt."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "recall",
+      "label": "Recall memory",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{query?, limit?}",
+      "examples": [
+        {
+          "prompt": "Recall memory.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "recall",
+            "input": {},
+            "shortRationale": "Recall memory."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "receipts.query",
+      "label": "Query local receipts",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Query local receipts.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "receipts.query",
+            "input": {},
+            "shortRationale": "Query local receipts."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "improve.propose",
+      "label": "Propose bounded local improvement",
+      "capability": "write",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "summary",
+        "rationale"
+      ],
+      "inputHint": "{summary, rationale, files?:[\"repo-relative\"], change?:\"patch/spec <=32KB\", confidence?:0-1}",
+      "examples": [
+        {
+          "prompt": "Propose bounded local improvement.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "improve.propose",
+            "input": {
+              "summary": "Tighten inputHint parsing",
+              "rationale": "Nested alternation hints dropped |patches."
+            },
+            "shortRationale": "Propose bounded local improvement."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "intent.submit",
+      "label": "Accept a Hemlock intent",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "text|objective"
+      ],
+      "inputHint": "{text|objective:\"task\", intent?, autonomy?, threadId?|workspaceRoot?, fallbackLane?:\"codex|claude|none\"}",
+      "examples": [
+        {
+          "prompt": "Accept a Hemlock intent.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "intent.submit",
+            "input": {
+              "text": "Inspect the git diff for agent_contracts.cjs"
+            },
+            "shortRationale": "Accept a Hemlock intent."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.list",
+      "label": "List Hemlock threads",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "List Hemlock threads.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.list",
+            "input": {},
+            "shortRationale": "List Hemlock threads."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.search",
+      "label": "Search Hemlock threads",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "query"
+      ],
+      "inputHint": "{query, limit?<=40}",
+      "examples": [
+        {
+          "prompt": "Search Hemlock threads.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.search",
+            "input": {
+              "query": "artifact preview"
+            },
+            "shortRationale": "Search Hemlock threads."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "conversation.history",
+      "label": "Read thread conversation history",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Read thread conversation history.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "conversation.history",
+            "input": {},
+            "shortRationale": "Read thread conversation history."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "conversation.reset",
+      "label": "Reset thread to fresh context",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Reset thread to fresh context.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "conversation.reset",
+            "input": {},
+            "shortRationale": "Reset thread to fresh context."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "conversation.trim",
+      "label": "Trim thread conversation tail",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?, keep?<=80, maxChars?}",
+      "examples": [
+        {
+          "prompt": "Trim thread conversation tail.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "conversation.trim",
+            "input": {},
+            "shortRationale": "Trim thread conversation tail."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "provider.capacity",
+      "label": "Set provider concurrency caps",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "caps"
+      ],
+      "inputHint": "{caps:{provider:maxConcurrent}}",
+      "examples": [
+        {
+          "prompt": "Set provider concurrency caps.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "provider.capacity",
+            "input": {
+              "caps": {
+                "maple": 1
+              }
+            },
+            "shortRationale": "Set provider concurrency caps."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.create",
+      "label": "Create Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{title?, workspaceRoot?, projectId?|projectName?, autonomy?}",
+      "examples": [
+        {
+          "prompt": "Create Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.create",
+            "input": {},
+            "shortRationale": "Create Hemlock thread."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.switch",
+      "label": "Switch Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "threadId"
+      ],
+      "inputHint": "{threadId}",
+      "examples": [
+        {
+          "prompt": "Switch Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.switch",
+            "input": {
+              "threadId": "thread-example"
+            },
+            "shortRationale": "Switch Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.rename",
+      "label": "Rename Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "title"
+      ],
+      "inputHint": "{threadId?, title}",
+      "examples": [
+        {
+          "prompt": "Rename Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.rename",
+            "input": {
+              "title": "Artifact Review"
+            },
+            "shortRationale": "Rename Hemlock thread."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.pause",
+      "label": "Pause Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?, reason?}",
+      "examples": [
+        {
+          "prompt": "Pause Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.pause",
+            "input": {},
+            "shortRationale": "Pause Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.resume",
+      "label": "Resume Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Resume Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.resume",
+            "input": {},
+            "shortRationale": "Resume Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.archive",
+      "label": "Archive Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Archive Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.archive",
+            "input": {},
+            "shortRationale": "Archive Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.restore",
+      "label": "Restore archived Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "threadId"
+      ],
+      "inputHint": "{threadId}",
+      "examples": [
+        {
+          "prompt": "Restore archived Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.restore",
+            "input": {
+              "threadId": "thread-archived"
+            },
+            "shortRationale": "Restore archived Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.cancel",
+      "label": "Cancel Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Cancel Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.cancel",
+            "input": {},
+            "shortRationale": "Cancel Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.checkpoints",
+      "label": "List thread checkpoints",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "List thread checkpoints.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.checkpoints",
+            "input": {},
+            "shortRationale": "List thread checkpoints."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.conversation",
+      "label": "Read thread conversation tail",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?, limit?<=200}",
+      "examples": [
+        {
+          "prompt": "Read thread conversation tail.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.conversation",
+            "input": {},
+            "shortRationale": "Read thread conversation tail."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.fork",
+      "label": "Fork Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?, title?}",
+      "examples": [
+        {
+          "prompt": "Fork Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.fork",
+            "input": {},
+            "shortRationale": "Fork Hemlock thread."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.checkpoint.restore",
+      "label": "Roll a thread back to a checkpoint",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "checkpointId"
+      ],
+      "inputHint": "{threadId?, checkpointId}",
+      "examples": [
+        {
+          "prompt": "Roll a thread back to a checkpoint.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.checkpoint.restore",
+            "input": {
+              "checkpointId": "cp-1"
+            },
+            "shortRationale": "Roll a thread back to a checkpoint."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "thread.delete",
+      "label": "Delete Hemlock thread",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "threadId"
+      ],
+      "inputHint": "{threadId, force?}",
+      "examples": [
+        {
+          "prompt": "Delete Hemlock thread.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "thread.delete",
+            "input": {
+              "threadId": "thread-old"
+            },
+            "shortRationale": "Delete Hemlock thread."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "project.list",
+      "label": "List Hemlock projects",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "List Hemlock projects.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "project.list",
+            "input": {},
+            "shortRationale": "List Hemlock projects."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "project.register",
+      "label": "Register project directory",
+      "capability": "context",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "workspaceRoot"
+      ],
+      "inputHint": "{workspaceRoot, displayName?}",
+      "examples": [
+        {
+          "prompt": "Register project directory.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "project.register",
+            "input": {
+              "workspaceRoot": "c:/workspace/project"
+            },
+            "shortRationale": "Register project directory."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "project.select",
+      "label": "Select project directory",
+      "capability": "context",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "projectId"
+      ],
+      "inputHint": "{projectId} or {workspaceRoot, projectName?}",
+      "examples": [
+        {
+          "prompt": "Select project directory.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "project.select",
+            "input": {
+              "projectId": "project-1"
+            },
+            "shortRationale": "Select project directory."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "context.compile",
+      "label": "Compile compact thread context",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Compile compact thread context.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "context.compile",
+            "input": {},
+            "shortRationale": "Compile compact thread context."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "task.checkpoint",
+      "label": "Record task checkpoint",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?, phase?, status?, reason?}",
+      "examples": [
+        {
+          "prompt": "Record task checkpoint.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.checkpoint",
+            "input": {},
+            "shortRationale": "Record task checkpoint."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "suggestion.list",
+      "label": "List Hemlock suggestions",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{status?}",
+      "examples": [
+        {
+          "prompt": "List Hemlock suggestions.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "suggestion.list",
+            "input": {},
+            "shortRationale": "List Hemlock suggestions."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "suggestion.accept",
+      "label": "Accept Hemlock suggestion",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "suggestionId"
+      ],
+      "inputHint": "{suggestionId}",
+      "examples": [
+        {
+          "prompt": "Accept Hemlock suggestion.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "suggestion.accept",
+            "input": {
+              "suggestionId": "sug-1"
+            },
+            "shortRationale": "Accept Hemlock suggestion."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "suggestion.dismiss",
+      "label": "Dismiss Hemlock suggestion",
+      "capability": "context",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "suggestionId"
+      ],
+      "inputHint": "{suggestionId}",
+      "examples": [
+        {
+          "prompt": "Dismiss Hemlock suggestion.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "suggestion.dismiss",
+            "input": {
+              "suggestionId": "sug-1"
+            },
+            "shortRationale": "Dismiss Hemlock suggestion."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "suggestion.snooze",
+      "label": "Snooze Hemlock suggestion",
+      "capability": "context",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "suggestionId"
+      ],
+      "inputHint": "{suggestionId}",
+      "examples": [
+        {
+          "prompt": "Snooze Hemlock suggestion.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "suggestion.snooze",
+            "input": {
+              "suggestionId": "sug-1"
+            },
+            "shortRationale": "Snooze Hemlock suggestion."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "inference.respond",
+      "label": "Run selected provider inference",
+      "capability": "inference",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "query"
+      ],
+      "inputHint": "{query:\"user text\", refreshQuery?}",
+      "examples": [
+        {
+          "prompt": "Run selected provider inference.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "inference.respond",
+            "input": {
+              "query": "Summarize the current worktree status."
+            },
+            "shortRationale": "Run selected provider inference."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "comparison.run",
+      "label": "Compare last reply across lanes",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{targetProvider?}",
+      "examples": [
+        {
+          "prompt": "Compare last reply across lanes.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "comparison.run",
+            "input": {},
+            "shortRationale": "Compare last reply across lanes."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "plan.propose",
+      "label": "Propose bounded plan",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{rationale?, steps?:[{commandId, label}]}",
+      "examples": [
+        {
+          "prompt": "Propose bounded plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "plan.propose",
+            "input": {},
+            "shortRationale": "Propose bounded plan."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "plan.approve",
+      "label": "Approve bounded plan",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{taskId?, planId?, budgetOverrides?}",
+      "examples": [
+        {
+          "prompt": "Approve bounded plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "plan.approve",
+            "input": {},
+            "shortRationale": "Approve bounded plan."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "plan.reject",
+      "label": "Reject bounded plan",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{planId?, reason?}",
+      "examples": [
+        {
+          "prompt": "Reject bounded plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "plan.reject",
+            "input": {},
+            "shortRationale": "Reject bounded plan."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "plan.revise",
+      "label": "Revise remaining plan steps",
+      "capability": "task",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "steps"
+      ],
+      "inputHint": "{steps:[{commandId,label,input?}|{kind:\"answer|ask_user\",label}], rationale?}",
+      "examples": [
+        {
+          "prompt": "Revise the remaining approved plan to inspect git.diff before answering.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "plan.revise",
+            "input": {
+              "steps": [
+                {
+                  "commandId": "git.diff",
+                  "label": "Inspect scoped diff"
+                },
+                {
+                  "kind": "answer",
+                  "label": "Summarize findings"
+                }
+              ]
+            },
+            "shortRationale": "Revise remaining plan steps."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "task.pause",
+      "label": "Pause running task",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{taskId?}",
+      "examples": [
+        {
+          "prompt": "Pause running task.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.pause",
+            "input": {},
+            "shortRationale": "Pause running task."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "task.resume",
+      "label": "Resume approved task",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{taskId?}",
+      "examples": [
+        {
+          "prompt": "Resume approved task.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.resume",
+            "input": {},
+            "shortRationale": "Resume approved task."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "task.answer",
+      "label": "Answer Maple's question",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "answer"
+      ],
+      "inputHint": "{answer:\"the user reply\"}",
+      "examples": [
+        {
+          "prompt": "Answer Maple's question.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.answer",
+            "input": {
+              "answer": "Use change set cs-1."
+            },
+            "shortRationale": "Answer Maple's question."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "action.accept",
+      "label": "Accept proposed action",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{actionId?}",
+      "examples": [
+        {
+          "prompt": "Accept proposed action.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "action.accept",
+            "input": {},
+            "shortRationale": "Accept proposed action."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "action.reject",
+      "label": "Reject proposed action",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{actionId?, reason?}",
+      "examples": [
+        {
+          "prompt": "Reject proposed action.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "action.reject",
+            "input": {},
+            "shortRationale": "Reject proposed action."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "task.ask",
+      "label": "Ask the user for a decision",
+      "capability": "task",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "question"
+      ],
+      "inputHint": "{question, context?}",
+      "examples": [
+        {
+          "prompt": "Ask the user for a decision.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.ask",
+            "input": {
+              "question": "Which prepared change set should be applied?"
+            },
+            "shortRationale": "Ask the user for a decision."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "task.complete",
+      "label": "Complete task",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{reason?}",
+      "examples": [
+        {
+          "prompt": "Complete task.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.complete",
+            "input": {},
+            "shortRationale": "Complete task."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "task.block",
+      "label": "Block task",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{reason?}",
+      "examples": [
+        {
+          "prompt": "Block task.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "task.block",
+            "input": {},
+            "shortRationale": "Block task."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "training.prepare",
+      "label": "Prepare Dream dataset",
+      "capability": "training-preparation",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{examples?|conversation?|facts?, datasetId?}",
+      "examples": [
+        {
+          "prompt": "Prepare Dream dataset.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "training.prepare",
+            "input": {},
+            "shortRationale": "Prepare Dream dataset."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "training.start",
+      "label": "Start explicit Dream training",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{profile?:\"smoke|balanced|quality\", facts?|examples?|conversation?, iters?}",
+      "examples": [
+        {
+          "prompt": "Start explicit Dream training.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "training.start",
+            "input": {},
+            "shortRationale": "Start explicit Dream training."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "dream.detach",
+      "label": "Detach active Dream graft",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Detach active Dream graft.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream.detach",
+            "input": {},
+            "shortRationale": "Detach active Dream graft."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "dream.fuse",
+      "label": "Fuse a Dream graft into new served weights",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{adapterPath?: \"defaults to the active graft\"}",
+      "examples": [
+        {
+          "prompt": "Fuse a Dream graft into new served weights.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream.fuse",
+            "input": {},
+            "shortRationale": "Fuse a Dream graft into new served weights."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "dream.grafts",
+      "label": "List Dream grafts",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "List Dream grafts.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream.grafts",
+            "input": {},
+            "shortRationale": "List Dream grafts."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "dream.dataset.preview",
+      "label": "Preview Dream dataset composition",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{facts?|examples?|conversation?, samples?:8}",
+      "examples": [
+        {
+          "prompt": "Preview the Dream dataset composition before proposing an improvement.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream.dataset.preview",
+            "input": {
+              "samples": 8
+            },
+            "shortRationale": "Preview Dream dataset composition."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "dream.eval",
+      "label": "Compare served model vs adapter on tool-use tasks",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{adapterPath?: \"defaults to the active graft\"}",
+      "examples": [
+        {
+          "prompt": "Compare served model vs adapter on tool-use tasks.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream.eval",
+            "input": {},
+            "shortRationale": "Compare served model vs adapter on tool-use tasks."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "maple.launch",
+      "label": "Launch Maple/Dream runtime",
+      "capability": "runtime",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Launch Maple/Dream runtime.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "maple.launch",
+            "input": {},
+            "shortRationale": "Launch Maple/Dream runtime."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "maple.warm",
+      "label": "Warm Maple prompt cache prefix",
+      "capability": "runtime",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{reason?}",
+      "examples": [
+        {
+          "prompt": "Warm Maple prompt cache prefix.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "maple.warm",
+            "input": {},
+            "shortRationale": "Warm Maple prompt cache prefix."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "verify",
+      "label": "Run verification",
+      "capability": "verify",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "profile"
+      ],
+      "inputHint": "{profile:\"app-build|diff-check|python-tests|lint|typecheck|npm-test\", workspaceRoot?}",
+      "examples": [
+        {
+          "prompt": "Run verification.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "verify",
+            "input": {
+              "profile": "npm-test"
+            },
+            "shortRationale": "Run verification."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "shell.exec",
+      "label": "Run a bounded workspace command",
+      "capability": "verify",
+      "auto": false,
+      "approval": "plan",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "command"
+      ],
+      "inputHint": "{command:\"git|rg|node|npm|python3|...\", args?:[...], cwd?:\"repo-relative\"}",
+      "examples": [
+        {
+          "prompt": "Run the workspace test command under the approved plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "shell.exec",
+            "input": {
+              "command": "npm",
+              "args": [
+                "test"
+              ]
+            },
+            "shortRationale": "Run a bounded workspace command."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "change.prepare",
+      "label": "Prepare isolated change set",
+      "capability": "write-preparation",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{changeSetId?, patch?:\"unified diff\"}",
+      "examples": [
+        {
+          "prompt": "Prepare isolated change set.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "change.prepare",
+            "input": {},
+            "shortRationale": "Prepare isolated change set."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "code.inspect",
+      "label": "Inspect assigned coding workspace",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{threadId?}",
+      "examples": [
+        {
+          "prompt": "Inspect assigned coding workspace.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "code.inspect",
+            "input": {},
+            "shortRationale": "Inspect assigned coding workspace."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "code.apply",
+      "label": "Apply scoped coding edit",
+      "capability": "write",
+      "auto": true,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "source|patches"
+      ],
+      "inputHint": "{source:{file:\"complete contents\"}|patches:[{path,content:\"complete file\"}], baseDigests?, reason?}",
+      "examples": [
+        {
+          "prompt": "Apply a scoped complete-file patch under the approved coding plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "code.apply",
+            "input": {
+              "patches": [
+                {
+                  "path": "src/example.js",
+                  "content": "export const ok = true;\n"
+                }
+              ],
+              "reason": "Apply scoped fix"
+            },
+            "shortRationale": "Apply scoped coding edit."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "code.rollback",
+      "label": "Roll back coding change set",
+      "capability": "write",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "changeSetId"
+      ],
+      "inputHint": "{changeSetId}",
+      "examples": [
+        {
+          "prompt": "Roll back coding change set cs-1.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "code.rollback",
+            "input": {
+              "changeSetId": "cs-1"
+            },
+            "shortRationale": "Roll back coding change set."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "change.apply",
+      "label": "Apply plan-approved change set",
+      "capability": "write",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "changeSetId",
+        "confirm"
+      ],
+      "inputHint": "{changeSetId, confirm:true}",
+      "examples": [
+        {
+          "prompt": "Apply plan-approved change set.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "change.apply",
+            "input": {
+              "changeSetId": "cs-1",
+              "confirm": true
+            },
+            "shortRationale": "Apply plan-approved change set."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "change.approve",
+      "label": "Apply approved change set",
+      "capability": "write",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "changeSetId"
+      ],
+      "inputHint": "{changeSetId}",
+      "examples": [
+        {
+          "prompt": "Apply approved change set.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "change.approve",
+            "input": {
+              "changeSetId": "cs-1"
+            },
+            "shortRationale": "Apply approved change set."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "change.reject",
+      "label": "Reject prepared change set",
+      "capability": "write-preparation",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "changeSetId"
+      ],
+      "inputHint": "{changeSetId, note?}",
+      "examples": [
+        {
+          "prompt": "Reject prepared change set.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "change.reject",
+            "input": {
+              "changeSetId": "cs-1",
+              "note": "Superseded"
+            },
+            "shortRationale": "Reject prepared change set."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "candidate.create",
+      "label": "Create review candidate",
+      "capability": "context",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "kind",
+        "title",
+        "summary"
+      ],
+      "inputHint": "{kind, title, summary, sourceRefs?:[], confidence?:0-1}",
+      "examples": [
+        {
+          "prompt": "Create review candidate.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "candidate.create",
+            "input": {
+              "kind": "memory",
+              "title": "Input contract note",
+              "summary": "Always satisfy required inputHint fields."
+            },
+            "shortRationale": "Create review candidate."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "candidate.accept",
+      "label": "Accept review candidate",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "candidateId"
+      ],
+      "inputHint": "{candidateId}",
+      "examples": [
+        {
+          "prompt": "Accept review candidate.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "candidate.accept",
+            "input": {
+              "candidateId": "candidate-1"
+            },
+            "shortRationale": "Accept review candidate."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "candidate.dismiss",
+      "label": "Dismiss review candidate",
+      "capability": "context",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "candidateId"
+      ],
+      "inputHint": "{candidateId}",
+      "examples": [
+        {
+          "prompt": "Dismiss review candidate.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "candidate.dismiss",
+            "input": {
+              "candidateId": "candidate-1"
+            },
+            "shortRationale": "Dismiss review candidate."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "cycle",
+      "label": "Run one SIPS cycle",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "objective"
+      ],
+      "inputHint": "{objective, examples?:[{messages}], verifyProfile?, trainingProfile?:\"smoke|balanced|quality\"}",
+      "examples": [
+        {
+          "prompt": "Run one SIPS cycle.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "cycle",
+            "input": {
+              "objective": "Improve tool-use accuracy on empty-input misses"
+            },
+            "shortRationale": "Run one SIPS cycle."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "dream",
+      "label": "Run Dream",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{profile?:\"smoke|balanced|quality\", facts?|examples?|conversation?, iters?}",
+      "examples": [
+        {
+          "prompt": "Run Dream.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "dream",
+            "input": {},
+            "shortRationale": "Run Dream."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "selfloop",
+      "label": "Control self-loop",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{selfloopAction?:\"start|pause|resume|complete|record\", focus?, outcome?, receiptPath?}",
+      "examples": [
+        {
+          "prompt": "Control self-loop.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "selfloop",
+            "input": {},
+            "shortRationale": "Control self-loop."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "selfloop.start",
+      "label": "Start self-loop",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{focus?}",
+      "examples": [
+        {
+          "prompt": "Start self-loop.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "selfloop.start",
+            "input": {},
+            "shortRationale": "Start self-loop."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "selfloop.pause",
+      "label": "Pause self-loop",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{outcome?}",
+      "examples": [
+        {
+          "prompt": "Pause self-loop.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "selfloop.pause",
+            "input": {},
+            "shortRationale": "Pause self-loop."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "selfloop.resume",
+      "label": "Resume self-loop",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{outcome?}",
+      "examples": [
+        {
+          "prompt": "Resume self-loop.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "selfloop.resume",
+            "input": {},
+            "shortRationale": "Resume self-loop."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "selfloop.complete",
+      "label": "Complete self-loop",
+      "capability": "train",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{outcome?, receiptPath?}",
+      "examples": [
+        {
+          "prompt": "Complete self-loop.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "selfloop.complete",
+            "input": {},
+            "shortRationale": "Complete self-loop."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "remember",
+      "label": "Record project lesson",
+      "capability": "memory",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "body"
+      ],
+      "inputHint": "{body:\"reusable lesson\", title?, tags?, tier?}",
+      "examples": [
+        {
+          "prompt": "Record project lesson.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "remember",
+            "input": {
+              "body": "Always run diff-check before completing a coding task."
+            },
+            "shortRationale": "Record project lesson."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.promote",
+      "label": "Promote memory candidate",
+      "capability": "memory",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "targetId"
+      ],
+      "inputHint": "{targetId, note?}",
+      "examples": [
+        {
+          "prompt": "Promote memory candidate.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.promote",
+            "input": {
+              "targetId": "mem-1"
+            },
+            "shortRationale": "Promote memory candidate."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.demote",
+      "label": "Demote project lesson",
+      "capability": "memory",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "targetId"
+      ],
+      "inputHint": "{targetId, note?}",
+      "examples": [
+        {
+          "prompt": "Demote project lesson.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.demote",
+            "input": {
+              "targetId": "mem-1"
+            },
+            "shortRationale": "Demote project lesson."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.rollback",
+      "label": "Rollback memory promotion",
+      "capability": "memory",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "targetId"
+      ],
+      "inputHint": "{targetId, note?}",
+      "examples": [
+        {
+          "prompt": "Rollback memory promotion.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.rollback",
+            "input": {
+              "targetId": "mem-1"
+            },
+            "shortRationale": "Rollback memory promotion."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.feedback",
+      "label": "Record recall usefulness feedback",
+      "capability": "memory",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "recordId",
+        "kind"
+      ],
+      "inputHint": "{recordId, kind:\"useful|irrelevant\", query?}",
+      "examples": [
+        {
+          "prompt": "Record recall usefulness feedback.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.feedback",
+            "input": {
+              "recordId": "mem-1",
+              "kind": "useful"
+            },
+            "shortRationale": "Record recall usefulness feedback."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.select",
+      "label": "Select fit memories for training data",
+      "capability": "memory",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{limit?, minFitness?, status?}",
+      "examples": [
+        {
+          "prompt": "Select fit memories for training data.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.select",
+            "input": {},
+            "shortRationale": "Select fit memories for training data."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.list",
+      "label": "List memory records with staleness and provenance",
+      "capability": "memory",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{includeDemoted?, includeAudit?, threshold?}",
+      "examples": [
+        {
+          "prompt": "The forced action prefix arrives split across the content and reasoning channels.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.list",
+            "input": {},
+            "shortRationale": "List memory records with staleness and provenance."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.consolidate",
+      "label": "Consolidate near-duplicate memories",
+      "capability": "memory",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{threshold?:0.7, dryRun?, note?}",
+      "examples": [
+        {
+          "prompt": "Preview consolidating near-duplicate memories.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.consolidate",
+            "input": {
+              "threshold": 0.75,
+              "dryRun": true
+            },
+            "shortRationale": "Consolidate near-duplicate memories."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "memory.note",
+      "label": "Record a memory note",
+      "capability": "memory",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "title",
+        "body"
+      ],
+      "inputHint": "{title, body, tags?, evidenceRefs?}",
+      "examples": [
+        {
+          "prompt": "Under the approved memory plan, record the lesson that empty input envelopes fail required-input commands.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "memory.note",
+            "input": {
+              "title": "Scoped diff check",
+              "body": "Inspect git.diff before finalizing code changes."
+            },
+            "shortRationale": "Record a memory note."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.create",
+      "label": "Create task artifact",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "title"
+      ],
+      "inputHint": "{artifactId?, title, kind?:\"html|svg|text|markdown|json\", entrypoint?, mime?}",
+      "examples": [
+        {
+          "prompt": "Create a task-scoped HTML artifact without embedding source code.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.create",
+            "input": {
+              "title": "Mist Garden",
+              "kind": "html",
+              "entrypoint": "index.html"
+            },
+            "shortRationale": "Create task artifact."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.author",
+      "label": "Author task artifact",
+      "capability": "artifact",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "source"
+      ],
+      "inputHint": "{source:\"complete self-contained HTML\"|{file:\"contents\"}, artifactId?, filename?, kind?}",
+      "examples": [
+        {
+          "prompt": "Author self-contained HTML into the scratch artifact under the approved plan.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.author",
+            "input": {
+              "artifactId": "artifact-1",
+              "source": "<!doctype html><html><body>Mist</body></html>"
+            },
+            "shortRationale": "Author task artifact."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.update",
+      "label": "Update task artifact",
+      "capability": "artifact",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "source|patches"
+      ],
+      "inputHint": "{artifactId?, source|patches:\"complete-file map\", repairFor?}",
+      "examples": [
+        {
+          "prompt": "Update task artifact.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.update",
+            "input": {
+              "artifactId": "artifact-1",
+              "source": {
+                "index.html": "<!doctype html><html><body>Mist v2</body></html>"
+              }
+            },
+            "shortRationale": "Update task artifact."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.restore",
+      "label": "Restore a verified artifact revision",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "artifactId",
+        "revision"
+      ],
+      "inputHint": "{artifactId, revision}",
+      "examples": [
+        {
+          "prompt": "Restore artifact-1 to revision 1.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.restore",
+            "input": {
+              "artifactId": "artifact-1",
+              "revision": 1
+            },
+            "shortRationale": "Restore a verified artifact revision."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.repair.retry",
+      "label": "Retry artifact repair",
+      "capability": "artifact",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{taskId?}",
+      "examples": [
+        {
+          "prompt": "Retry artifact repair.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.repair.retry",
+            "input": {},
+            "shortRationale": "Retry artifact repair."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.repair.use-last-good",
+      "label": "Use last good artifact revision",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{taskId?}",
+      "examples": [
+        {
+          "prompt": "Use last good artifact revision.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.repair.use-last-good",
+            "input": {},
+            "shortRationale": "Use last good artifact revision."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.inspect",
+      "label": "Inspect task artifact",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{artifactId?}",
+      "examples": [
+        {
+          "prompt": "Inspect the current task artifact.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.inspect",
+            "input": {},
+            "shortRationale": "Inspect task artifact."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.compare",
+      "label": "Compare artifact revisions",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "from"
+      ],
+      "inputHint": "{artifactId?, from:revision, to?:revision}",
+      "examples": [
+        {
+          "prompt": "Compare artifact revisions 1 and 2.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.compare",
+            "input": {
+              "artifactId": "artifact-1",
+              "from": 1,
+              "to": 2
+            },
+            "shortRationale": "Compare artifact revisions."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.freeze",
+      "label": "Freeze artifact revision",
+      "capability": "artifact",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{artifactId?}",
+      "examples": [
+        {
+          "prompt": "Freeze artifact revision.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.freeze",
+            "input": {},
+            "shortRationale": "Freeze artifact revision."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.export",
+      "label": "Export artifact change set",
+      "capability": "artifact",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{artifactId?}",
+      "examples": [
+        {
+          "prompt": "Export artifact change set.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.export",
+            "input": {},
+            "shortRationale": "Export artifact change set."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "changeset.apply",
+      "label": "Apply an exported artifact change set to the thread repository",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "changeSetId"
+      ],
+      "inputHint": "{changeSetId}",
+      "examples": [
+        {
+          "prompt": "Apply an exported artifact change set to the thread repository.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "changeset.apply",
+            "input": {
+              "changeSetId": "cs-art-1"
+            },
+            "shortRationale": "Apply an exported artifact change set to the thread repository."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.preview.open",
+      "label": "Open isolated artifact preview",
+      "capability": "preview",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{artifactId?, revision?}",
+      "examples": [
+        {
+          "prompt": "Open an isolated preview for the artifact.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.preview.open",
+            "input": {
+              "artifactId": "artifact-1",
+              "revision": 1
+            },
+            "shortRationale": "Open isolated artifact preview."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.preview.inspect",
+      "label": "Inspect isolated artifact preview",
+      "capability": "preview",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{sessionId?} or {inspection, digest?}",
+      "examples": [
+        {
+          "prompt": "Inspect the open isolated artifact preview.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.preview.inspect",
+            "input": {
+              "sessionId": "preview-1"
+            },
+            "shortRationale": "Inspect isolated artifact preview."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.preview.interact",
+      "label": "Interact with isolated artifact preview",
+      "capability": "preview",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "previewAction"
+      ],
+      "inputHint": "{sessionId?, previewAction, ...actionInput}",
+      "examples": [
+        {
+          "prompt": "Interact with isolated artifact preview.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.preview.interact",
+            "input": {
+              "sessionId": "preview-1",
+              "previewAction": "click"
+            },
+            "shortRationale": "Interact with isolated artifact preview."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "artifact.preview.stop",
+      "label": "Stop isolated artifact preview",
+      "capability": "preview",
+      "auto": true,
+      "approval": "none",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{sessionId?, reason?}",
+      "examples": [
+        {
+          "prompt": "Stop isolated artifact preview.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "artifact.preview.stop",
+            "input": {},
+            "shortRationale": "Stop isolated artifact preview."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "experiment.run",
+      "label": "Run a bounded world physics experiment",
+      "capability": "verify",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "experiment"
+      ],
+      "inputHint": "{experiment:\"pendulum|projectile|orbit|spring|collision|terminal\", input?, seed?, hypothesis?}",
+      "examples": [
+        {
+          "prompt": "Run a bounded pendulum experiment in the understory world.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "experiment.run",
+            "input": {
+              "experiment": "pendulum",
+              "input": {
+                "length": 1.2
+              },
+              "seed": 7
+            },
+            "shortRationale": "Run a bounded world physics experiment."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "experiment.note",
+      "label": "Record an experiment finding into the Dream dataset",
+      "capability": "write",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "claim"
+      ],
+      "inputHint": "{claim:\"what the world showed\", experimentId?, hypothesis?}",
+      "examples": [
+        {
+          "prompt": "Record the measured finding from the latest pendulum run.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "experiment.note",
+            "input": {
+              "claim": "Doubling length scales the measured period by roughly sqrt(2)."
+            },
+            "shortRationale": "Record an experiment finding into the Dream dataset."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "experiment.dataset",
+      "label": "List recorded experiment findings",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{limit?}",
+      "examples": [
+        {
+          "prompt": "List recorded experiment findings before choosing the next run.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "experiment.dataset",
+            "input": {
+              "limit": 20
+            },
+            "shortRationale": "List recorded experiment findings."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "experiment.suggest",
+      "label": "Rank experiment coverage gaps",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{limit?}",
+      "examples": [
+        {
+          "prompt": "Rank coverage gaps across the physics experiments.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "experiment.suggest",
+            "input": {
+              "limit": 5
+            },
+            "shortRationale": "Rank experiment coverage gaps."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "agent.capabilities",
+      "label": "Describe my available commands",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "List the registered HemlockOS commands.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "agent.capabilities",
+            "input": {},
+            "shortRationale": "Describe my available commands."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "agent.self",
+      "label": "Read my own task snapshot",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Read my current task snapshot and remaining budgets.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "agent.self",
+            "input": {},
+            "shortRationale": "Read my own task snapshot."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "world.state",
+      "label": "Read the understory world state",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Read the current grove world state.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "world.state",
+            "input": {},
+            "shortRationale": "Read the understory world state."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "world.place",
+      "label": "Place a grove marker",
+      "capability": "write",
+      "auto": false,
+      "approval": "plan",
+      "reversible": true,
+      "countsAgainstBudget": true,
+      "plannable": true,
+      "coveredByBenchmark": true,
+      "requiredInputs": [
+        "kind",
+        "label"
+      ],
+      "inputHint": "{kind:\"marker|monument|sign\", label, note?, position?:{x,z}}",
+      "examples": [
+        {
+          "prompt": "Place a marker labeled Pendulum Ridge in the grove.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "world.place",
+            "input": {
+              "kind": "marker",
+              "label": "Pendulum Ridge",
+              "note": "Verified scaling"
+            },
+            "shortRationale": "Place a grove marker."
+          },
+          "approval": "plan"
+        }
+      ]
+    },
+    {
+      "commandId": "deps.check",
+      "label": "Probe local runtime dependencies",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Probe local runtime dependencies.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "deps.check",
+            "input": {},
+            "shortRationale": "Probe local runtime dependencies."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "settings.get",
+      "label": "Read runtime settings",
+      "capability": "read",
+      "auto": true,
+      "approval": "none",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Read runtime settings.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "settings.get",
+            "input": {},
+            "shortRationale": "Read runtime settings."
+          },
+          "approval": "none"
+        }
+      ]
+    },
+    {
+      "commandId": "settings.set",
+      "label": "Update runtime settings",
+      "capability": "task",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": true,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [
+        "key",
+        "value"
+      ],
+      "inputHint": "{key, value} or {settings:{...}}",
+      "examples": [
+        {
+          "prompt": "Update runtime settings.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "settings.set",
+            "input": {
+              "key": "contextMaxTokens",
+              "value": 24000
+            },
+            "shortRationale": "Update runtime settings."
+          },
+          "approval": "explicit"
+        }
+      ]
+    },
+    {
+      "commandId": "settings.clearPromptCache",
+      "label": "Clear the persisted prompt cache",
+      "capability": "runtime",
+      "auto": false,
+      "approval": "explicit",
+      "reversible": false,
+      "countsAgainstBudget": false,
+      "plannable": false,
+      "coveredByBenchmark": false,
+      "requiredInputs": [],
+      "inputHint": "{}",
+      "examples": [
+        {
+          "prompt": "Clear the persisted prompt cache.",
+          "expectedAction": {
+            "kind": "tool",
+            "commandId": "settings.clearPromptCache",
+            "input": {},
+            "shortRationale": "Clear the persisted prompt cache."
+          },
+          "approval": "explicit"
+        }
+      ]
+    }
+  ]
+}

@@ -64,3 +64,13 @@ test("supersedes malformed structured-context candidates during restore", () => 
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("honors an explicit maxCommands budget of 0 instead of falling back to 24", () => {
+  const { root, kernel } = makeKernel();
+  try {
+    kernel.syncTask({ ...kernel.getProjection().task, budget: { maxCommands: 0, commandsUsed: 0, maxTrainingCycles: 1, trainingCyclesUsed: 0 } });
+    assert.throws(() => kernel.startOperation({ taskId: "task-test", command: "verify", capability: "verify", descriptor: {} }), /command budget exhausted \(0\/0\)/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,47 @@
+.sd,.sd-origin{--sd-deep:#134b3d;--sd-txt:#1d4339;--sd-rule:#d6dfd7;--sd-note:#506259;--sd-bronze:#7a4322;min-width:0;color:var(--sd-txt);background:#fffdf7;border:1px solid #d7dcd1;border-radius:13px;margin:12px 0;padding:18px;overflow-wrap:anywhere}
+.sd:focus{outline:none}
+.sd :is(h2,p,blockquote),.sd-origin p{margin:5px 0}
+.sd h2{font:600 31px/1.15 var(--display);letter-spacing:-.02em}
+.sd small,.sd-origin small,.sd-sub{font:500 12px/1.5 var(--body,system-ui);color:var(--sd-note)}
+.sd-row,.sd-actions,.sd-history>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sd-row{justify-content:space-between}
+.sd-history,.sd-pair,.sd-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sd-history{margin-top:14px;padding:10px 14px;background:#f7ecdd;border-radius:9px}
+.sd-history>div{gap:11px}
+.sd-history strong,.sd-history small{display:block}
+.sd-history strong{font-size:14px;color:#69361b}
+.sd-history span{border-radius:7px;background:#fffbf1;color:var(--sd-bronze);border:1px solid #e6c7aa;font:600 12px/30px var(--mono,monospace);width:50px;text-align:center}
+.sd .sd-summary{font-size:13px;line-height:1.45;margin:9px 0}
+.sd-iteration{padding-bottom:12px;border-bottom:1px solid var(--sd-rule)}
+.sd-iteration blockquote{padding:2px 10px;border-left:3px solid #d2af90}
+.sd-iteration p,.sd-trace p{font-size:13px;line-height:1.5}
+.sd-choices{position:relative;gap:55px;margin:13px 0 11px}
+.sd-choices label{display:grid;font-size:12px;font-weight:600;line-height:1.6;color:var(--sd-note)}
+.sd-choices select{box-sizing:border-box;min-width:0;width:100%;background:#fbfaf6;border:1px solid #c4d2c9;padding:7px 8px;color:var(--sd-txt);border-radius:7px;font:600 14px/1.3 var(--body,system-ui)}
+.sd button.sd-swap{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font:500 21px/28px system-ui;width:36px;height:36px;padding:0;border-radius:50%}
+.sd-actions{margin:7px 0 13px}
+.sd-actions small{margin-left:auto}
+.sd .sd-state{background:#eaf3ea;color:var(--sd-deep);padding:8px 12px;border-radius:7px;font-size:13px;margin-bottom:10px}
+.sd-passage{display:flex;flex-direction:column;min-width:0;border:1px solid var(--sd-rule);border-radius:10px;background:#fbfaf5;padding:13px}
+.sd-passage:first-child{border-color:#8bb29f;background:#f6fbf6}
+.sd-passage .sd-row{gap:4px}
+.sd-passage .sd-row strong{font:600 18px/1.1 var(--display)}
+.sd-sub{margin-top:5px;color:#59584c}
+.sd-reading{font:400 16px/1.55 var(--display);white-space:pre-wrap;overflow:auto;max-height:350px;margin:10px 0;scrollbar-width:thin;padding-right:3px;color:#283e33;overscroll-behavior:contain;user-select:text}
+.sd-passage .sd-reading{border-top:1px solid var(--sd-rule);padding-top:9px;flex-grow:1}
+.sd-reading mark{background:#f6deab;color:#4c3817}
+.sd-trace{border-top:1px solid var(--sd-rule);padding-top:8px}
+.sd-foot{display:block;margin-top:12px}
+.sd-origin{margin:0 0 10px;padding:12px;background:#eef6ee;font-size:13px}
+.sd-origin .sd-row{margin-bottom:6px}
+.sd-origin .sd-trace{margin:6px 0 0}
+.sd-origin .sd-trace summary,.sd summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--sd-deep)}
+.sd-edits{padding:10px;background:#fffefa;margin-top:8px;border-radius:6px}
+.sd-edits strong{display:block;margin-top:8px}
+.sd-edits .sd-reading{margin:5px 0 12px;max-height:133px}.sd-edits mark:empty{display:inline-block;width:3px;height:1em;vertical-align:middle}
+.sd-edits .sd-reading:last-child mark{background:#cfebd8;color:#1b5036}
+:is(.sd,.sd-origin) dl{font-size:12px;margin:8px 0 0;user-select:text}
+:is(.sd,.sd-origin) dt{margin:8px 0 3px;color:var(--sd-note)}
+:is(.sd,.sd-origin) dd{margin:0;font:11px/1.4 var(--mono,monospace);overflow-wrap:anywhere}
+@container app (max-width:720px){.sd{padding:12px}.sd-pair{grid-template-columns:minmax(0,1fr)}.sd-history{gap:8px}.sd-history>div{align-content:start}.sd-actions small{margin:0}.sd-passage .sd-reading{max-height:260px}}
+@container app (max-width:580px){.sd-history{grid-template-columns:1fr}.sd-choices{grid-template-columns:minmax(0,1fr);padding-right:48px;gap:6px}.sd button.sd-swap{left:auto;right:0;bottom:26%;transform:rotate(90deg)}.sd h2{font-size:26px}.sd .sd-choices select{font-size:13px}.sd-actions{gap:7px}}

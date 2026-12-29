@@ -149,7 +149,7 @@ export function focusWindow(windows, windowId, now = new Date().toISOString(), c
   // Re-clamp on focus: a window persisted against an older canvas size (or parked
   // outside the visible surface) must come back on-screen when the user summons it.
   // Without this, clicking the dock item only re-orders z and nothing visibly changes.
-  const bounds = canvas ? clampBounds(item.bounds, canvas, item.minimumSize) : item.bounds;
+  const bounds = canvas ? reflowWindow(item, canvas).bounds : item.bounds;
   const state = item.state === "minimized" ? (item.minimizedFrom === "maximized" ? "maximized" : "normal") : item.state;
   // Capture-phase pointer/focus events can both request activation. Avoid a new
   // state tree on every click, but never skip re-clamping or repairing z-order.
@@ -184,7 +184,7 @@ export function openWindowBounds(windows, windowId, canvas, options = {}) {
 export function moveWindow(item, dx, dy, canvas, options = {}) {
   if (!item || item.state === "maximized") return item;
   const next = clampBounds({ ...item.bounds, x: item.bounds.x + dx, y: item.bounds.y + dy }, canvas, item.minimumSize);
-  const snapped = options.altKey ? { bounds: next, snapTarget: null } : snapBounds(next, canvas, options);
+  const snapped = options.altKey ? { bounds: next, snapTarget: null } : snapBounds(next, canvas, { ...options, minimumSize: item.minimumSize });
   return { ...item, bounds: snapped.bounds, snapTarget: snapped.snapTarget };
 }
 
@@ -228,32 +228,61 @@ export function snapBounds(bounds, canvas, options = {}) {
     top: Math.abs(bounds.y),
     bottom: Math.abs(bounds.y + bounds.height - surface.height),
   };
-  const target = targets.find((candidate) => distances[candidate.id] <= SNAP_THRESHOLD);
+  const minimum = normalizeMinimumSize(options.minimumSize ?? { width: 1, height: TITLEBAR_HEIGHT + MIN_VISIBLE_BODY });
+  const target = targets.find((candidate) => distances[candidate.id] <= SNAP_THRESHOLD
+    && candidate.bounds.width >= minimum.width && candidate.bounds.height >= minimum.height);
   return target ? { bounds: clampBounds(target.bounds, surface, { width: 1, height: TITLEBAR_HEIGHT + MIN_VISIBLE_BODY }), snapTarget: target.id } : { bounds, snapTarget: null };
 }
 
 export function toggleMaximize(item, canvas) {
   if (!item) return item;
   if (item.state === "maximized") return { ...item, state: "normal", bounds: clampBounds(item.restoreBounds, canvas, item.minimumSize), snapTarget: null };
-  return { ...item, state: "maximized", restoreBounds: clampBounds(item.bounds, canvas, item.minimumSize), bounds: clampBounds({ x: 0, y: 0, width: canvas.width, height: canvas.height }, canvas, item.minimumSize), snapTarget: null };
+  return { ...item, state: "maximized", restoreBounds: clampBounds(["left", "right"].includes(item.snapTarget) ? item.restoreBounds : item.bounds, canvas, item.minimumSize), bounds: clampBounds({ x: 0, y: 0, width: canvas.width, height: canvas.height }, canvas, item.minimumSize), snapTarget: null };
 }
 
 export function setWindowState(item, state, canvas) {
   if (!item) return item;
   if (state === "minimized") return { ...item, state: "minimized", minimizedFrom: item.state === "maximized" || (item.state === "minimized" && item.minimizedFrom === "maximized") ? "maximized" : "normal", focus: false };
   if (state === "closed") return { ...item, state: "closed", focus: false };
-  if (state === "normal" && item.state === "minimized") return { ...item, state: item.minimizedFrom === "maximized" ? "maximized" : "normal", minimizedFrom: null, bounds: clampBounds(item.bounds, canvas, item.minimumSize) };
+  if (state === "normal" && item.state === "minimized") return { ...item, state: item.minimizedFrom === "maximized" ? "maximized" : "normal", minimizedFrom: null, bounds: reflowWindow(item, canvas).bounds };
   if (state === "normal" && item.state === "maximized") return toggleMaximize(item, canvas);
   return { ...item, state };
+}
+
+function halfBounds(item, side, canvas) {
+  const widthLeft = Math.floor(canvas.width / 2);
+  const x = side === "right" ? widthLeft : 0;
+  const width = side === "right" ? canvas.width - widthLeft : widthLeft;
+  if (width < item.minimumSize.width || canvas.height < item.minimumSize.height) return null;
+  return { x, y: 0, width, height: canvas.height };
+}
+
+export function reflowWindow(item, canvas) {
+  const surface = normalizeCanvas(canvas);
+  const base = { ...item, restoreBounds: clampBounds(item.restoreBounds, surface, item.minimumSize) };
+  if (item.state === "maximized" || (item.state === "minimized" && item.minimizedFrom === "maximized")) {
+    return { ...base, bounds: { x: 0, y: 0, ...surface } };
+  }
+  const side = item.snapTarget;
+  if (side === "left" || side === "right") {
+    return { ...base, bounds: halfBounds(item, side, surface) ?? base.restoreBounds };
+  }
+  return { ...base, bounds: clampBounds(item.bounds, surface, item.minimumSize) };
 }
 
 export function keyboardPlacement(item, command, canvas) {
   if (!item) return item;
   const surface = normalizeCanvas(canvas);
-  if (command === "half-left") return { ...item, state: "normal", restoreBounds: item.bounds, bounds: clampBounds({ x: 0, y: 0, width: Math.floor(surface.width / 2), height: surface.height }, surface, item.minimumSize), snapTarget: "left" };
-  if (command === "half-right") return { ...item, state: "normal", restoreBounds: item.bounds, bounds: clampBounds({ x: Math.ceil(surface.width / 2), y: 0, width: Math.floor(surface.width / 2), height: surface.height }, surface, item.minimumSize), snapTarget: "right" };
+  if (command === "half-left" || command === "half-right") {
+    const side = command.slice(5);
+    const bounds = halfBounds(item, side, surface);
+    if (!bounds) return item;
+    const alreadyPlaced = item.state === "maximized" || item.minimizedFrom === "maximized" || ["left", "right"].includes(item.snapTarget);
+    return { ...item, state: "normal", minimizedFrom: null,
+      restoreBounds: clampBounds(alreadyPlaced ? item.restoreBounds : item.bounds, surface, item.minimumSize), bounds, snapTarget: side };
+  }
   if (command === "maximize") return item.state === "maximized" ? item : toggleMaximize(item, surface);
-  if (command === "restore") return item.state === "minimized" ? setWindowState(item, "normal", surface) : item.state === "maximized" ? toggleMaximize(item, surface) : { ...item, state: "normal", bounds: clampBounds(item.restoreBounds, surface, item.minimumSize) };
+  if (command === "restore") return item.state === "minimized" ? setWindowState(item, "normal", surface) : item.state === "maximized" ? toggleMaximize(item, surface) : { ...item, state: "normal", bounds: clampBounds(item.restoreBounds, surface, item.minimumSize), snapTarget: null };
   if (command === "minimize") return setWindowState(item, "minimized", surface);
   return item;
 }

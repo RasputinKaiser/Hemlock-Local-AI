@@ -1,0 +1,27 @@
+# Evidence, host byte hashes and JSON fixtures must match on all platforms.
+/dream-chat/electron/** text eol=lf
+/dream-chat/study/** text eol=lf
+/dream-chat/lab-fixtures/** text eol=lf
+/dream-chat/src/** text eol=lf
+/dream-chat/scripts/** text eol=lf
+/dream-chat/*.js text eol=lf
+/dream-chat/*.json text eol=lf
+/dream-chat/*.html text eol=lf
+/scripts/cedar-training-desk/** text eol=lf
+*.png binary
+*.webp binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.ttf binary
+*.mp4 binary
+*.cmd text eol=crlf
+
+# Immutable inputs contain original CRLF bytes, including in GitHub source archives.
+# Their byte-level hashes also cover the terminal empty line in the two JS sources.
+/dream-chat/electron/Writing-inspector.html -text whitespace=cr-at-eol
+/dream-chat/electron/lab_models.json -text whitespace=cr-at-eol
+/dream-chat/study/host/lab_models.json -text whitespace=cr-at-eol
+/dream-chat/study/host/physics_sandbox.cjs -text whitespace=cr-at-eol
+/dream-chat/electron/studio/writing-doctor-v1/analysis.js -text whitespace=cr-at-eol,-blank-at-eof
+/dream-chat/study/study.cjs text eol=lf whitespace=-blank-at-eof

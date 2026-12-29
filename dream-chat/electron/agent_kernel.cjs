@@ -263,8 +263,8 @@ class AgentKernel {
     const task = this.state.task || {};
     const budget = task.budget || {};
     const countable = descriptor.countsAgainstBudget !== false;
-    const used = Number(budget.commandsUsed || 0);
-    const maximum = Number(budget.maxCommands || 24);
+    const used = Number(budget.commandsUsed ?? 0);
+    const maximum = Number(budget.maxCommands ?? 24);
     if (countable && used >= maximum) {
       const error = new Error(`Hemlock command budget exhausted (${used}/${maximum}).`);
       error.code = "COMMAND_BUDGET_EXHAUSTED";

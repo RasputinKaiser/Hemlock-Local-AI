@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { WorkspaceHome } from "./WorkspaceHome.jsx";
 import { Icon } from "./components/Icons.jsx";
 import { WindowFrame } from "./components/WindowFrame.jsx";
+import { DockGlyph, dockLabel } from "./components/DockGlyph.jsx";
+import "./desktopPolish.css";
 import { WindowBoundary } from "./components/WindowBoundary.jsx";
 import { WorkspaceOverview } from "./components/WorkspaceOverview.jsx";
 import { WindowActionsMenu } from "./components/WindowActionsMenu.jsx";
 import { ShortcutGuide } from "./components/ShortcutGuide.jsx";
 import { centerWindow, minimizeWorkspace, restoreWorkspace } from "./windowActions.js";
 import { attachDockMagnification, dockElement, flipRect, morphFromDock, morphToDock, windowElement } from "./windowMotion.js";
-import { dockActivityBadges, dockApps, focusHandoffId, nextWindowInCycle, shortcutApp } from "./workspaceNavigation.js";
+import { PINNED_APPS, dockActivityBadges, dockApps, focusHandoffId, nextWindowInCycle, shortcutApp } from "./workspaceNavigation.js";
 import { buildPaletteGroups, readRecentCommands, recordRecentCommand } from "./commandPalette.js";
 import {
   WINDOW_DEFINITIONS,
@@ -21,6 +24,7 @@ import {
   normalizeZOrder,
   openWindowBounds,
   pointerSnapCommand,
+  reflowWindow,
   resizeWindow,
   setWindowState,
   toggleMaximize,
@@ -90,7 +94,7 @@ function readModelSelection() {
 const WINDOW_META = {
   center: { label: "Command Center", icon: "center", tone: "gold", status: "home" },
   chat: { label: "Chat / Code", icon: "chat", tone: "green", status: "local" },
-  threads: { label: "Threads", icon: "chat", tone: "green", status: "local" },
+  threads: { label: "Threads", icon: "windows", tone: "green", status: "local" },
   artifact: { label: "Artifact Studio", icon: "artifact", tone: "violet", status: "scratch" },
   sips: { label: "SIPS Control", icon: "sips", tone: "gold", status: "bounded" },
   memory: { label: "Memory Garden", icon: "memory", tone: "green", status: "local" },
@@ -279,6 +283,10 @@ function clearPrimerDismissal(payload) {
 
 function App() {
   const isDesktop = Boolean(window.mapleDesktop?.isDesktop);
+  const isWindowsDesk = Boolean(window.mapleDesktop?.isWindows);
+  const [homeOpen,setHomeOpen] = useState(isWindowsDesk);
+  const homeTrigger=useRef(null);
+  function dismissWorkspaceHome(restoreFocus=false){setHomeOpen(false);if(restoreFocus===true)requestAnimationFrame(()=>homeTrigger.current?.focus());}
   const [understory, setUnderstory] = useState(readUnderstoryPreference);
   const [apiBase, setApiBase] = useState(() => localStorage.getItem(API_KEY) || DEFAULT_API);
   const [modelSelection, setModelSelection] = useState(readModelSelection);
@@ -700,11 +708,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    setWorkspaceWindows((current) => Object.fromEntries(Object.entries(current).map(([id, item]) => [id, {
-      ...item,
-      bounds: clampBounds(item.bounds, canvasSize, item.minimumSize),
-      restoreBounds: clampBounds(item.restoreBounds, canvasSize, item.minimumSize),
-    }])));
+    setWorkspaceWindows((current) => Object.fromEntries(Object.entries(current).map(([id, item]) => [id, reflowWindow(item, canvasSize)])));
   }, [canvasSize.width, canvasSize.height]);
   useEffect(() => {
     if (!isThinking || !thinkingStartedAt) { setThinkingElapsed(null); return undefined; }
@@ -1118,7 +1122,10 @@ function App() {
       if ((event.metaKey || event.ctrlKey) && event.key === "`") {
         event.preventDefault();
         const nextWindowId = nextWindowInCycle(workspaceWindowsRef.current, activeWindowId);
-        if (nextWindowId) focusWindow(nextWindowId);
+        if (nextWindowId) {
+          focusWindow(nextWindowId);
+          requestAnimationFrame(() => windowElement(nextWindowId)?.querySelector(".window-bar")?.focus({ preventScroll: true }));
+        }
         return;
       }
       if ((event.metaKey || event.ctrlKey) && event.altKey) {
@@ -1245,7 +1252,8 @@ function App() {
         if (command !== drag.snapCommand) {
           drag.snapCommand = command;
           const item = workspaceWindowsRef.current[drag.id];
-          setSnapPreview(command ? { command, bounds: keyboardPlacement(item, command, canvasSize).bounds } : null);
+          const next = command && item ? keyboardPlacement(item, command, canvasSize) : null;
+          setSnapPreview(next && next !== item ? { command, bounds: next.bounds } : null);
         }
       }
       setWorkspaceWindows((current) => {
@@ -1359,6 +1367,12 @@ function App() {
     setActiveWindowId(id);
     setWorkspaceWindows((current) => normalizeZOrder({ ...current, [id]: keyboardPlacement(current[id], command, canvasSize) }, id));
     setDockMenu(null);
+  }
+
+  function windowPlacementOptions(item, canvas) {
+    return { tiled: ["left", "right"].includes(item?.snapTarget),
+      canTileLeft: Boolean(item && canvas.height >= item.minimumSize.height && Math.floor(canvas.width / 2) >= item.minimumSize.width),
+      canTileRight: Boolean(item && canvas.height >= item.minimumSize.height && Math.ceil(canvas.width / 2) >= item.minimumSize.width) };
   }
 
   function showWindowMenu(id, opener, placement = "below") {
@@ -1744,15 +1758,17 @@ function App() {
     // blocking JS prompt threw silently in Electron and killed the feature.
     try {
       const picked = await (window.mapleDesktop?.pickDirectory || window.hemlockAgent?.pickDirectory)?.();
-      if (!picked || picked.canceled || !picked.path) return;
+      if (!picked || picked.canceled || !picked.path) return "cancelled";
       const workspaceRoot = picked.path;
       setCommandBusy("thread.create");
       setError("");
       const result = await runCommand("thread.create", { workspaceRoot, title: "New Hemlock thread", provider: modelSelection.provider, model: modelSelection.model, reasoning: modelSelection.reasoning, autonomy: "bounded-local" });
-      if (result?.thread) await switchThread(result.thread.id);
-      else if (result === null) setError("Thread creation failed. Check the error banner and try again.");
+      if (result?.thread) { await switchThread(result.thread.id); return "opened"; }
+      if (result === null) setError("Thread creation failed. Check the error banner and try again.");
+      return "failed";
     } catch (createError) {
       setError(`Could not create thread: ${createError.message}`);
+      return "failed";
     } finally {
       setCommandBusy("");
     }
@@ -2569,7 +2585,7 @@ setMessages((current) => [...current, { id: `stopped-${Date.now()}`, role: "syst
     </div>;
   }
 
-  const ctx = { activeAdapterPath, activeArtifactId, activityTypeFilter, adapterVerified, addFact, agentProjection, agentSnapshot, answerDraft, apiBase, applyExportedChangeSet, archiveThread, artifactCompare, artifactFocusPreview, artifactFreeze, artifactLayout, artifactPinned, artifactReviseBusy, artifactReviseDraft, artifactView, artifacts, autonomyMode, beginArtifactPanelResize, budgetGrant, cancelBusy, cancelQueuedIntent, candidateBusyId, candidates, changeSet, changesetApplyBusy, chatPinned, checkReadiness, clearPromptCache, commandBusy, commitThreadRename, compareDismissedAt, confirmDialog, contextSnapshot, createThread, depsSnapshot, dismissPrimer, draft, dreamElapsed, dreamLog, dreamProgress, dreamReceipt, dreamStage, dreamTrainingProfile, endArtifactPanelResize, endRef, error, events, experimentDataset, exportedChangeSet, factDraft, facts, focusWindow, groundingBusyId, groundingPopoverOpen, handleArtifactPanelResizeKey, hostActivityOpen, inferenceReady, inspectorOpen, inspectorOpenerRef, interactionMode, isDesktop, isDreaming, isThinking, jumpToLatest, latestReceiptEvent, launchMapleDream, loadSettingsPanel, liveStream, mapleLaunchError, mapleLaunchState, memoryInventory, memoryRecords, messages, modelSelection, openWindow, planCollapsed, previewConsoleLines, previewInspection, previewNotice, previewSession, previewSrc, previewViewport, primerDismissed, providerAuthAction, providerStatuses, queueState, readinessCheck, receiptRecords, receiptsFilter, recoveryNotice, refreshAgentState, refreshDeps, refreshProviderStatuses, refreshSips, refreshThreadRegistry, removeFact, renameDraft, renamingThreadId, reopenPrimer, resetConversationContext, restoreThread, reviseArtifactWithMaple, runArtifact, runCommand, runSelfloop, runSipsCycle, selectedLane, selectedProviderStatus, sendGroundingFeedback, sendMessage, serverHealthProbe, serverProcessReady, serverState, settingsSnapshot, setActiveAdapterPath, setActivityTypeFilter, setAdapterVerified, setAnswerDraft, setApiBase, setArtifactCompare, setArtifactFocusPreview, setArtifactFreeze, setArtifactLayout, setArtifactPinned, setArtifactReviseDraft, setArtifactView, setAutonomyMode, setBudgetGrant, setCompareDismissedAt, setDraft, setDreamTrainingProfile, setError, setExportedChangeSet, setFactDraft, setGroundingPopoverOpen, setHostActivityOpen, setInferenceReady, setInspectorOpen, setInteractionMode, setPlanCollapsed, setPreviewConsoleLines, setPreviewNotice, setPreviewViewport, setReadinessCheck, setReceiptsFilter, setRenameDraft, setRenamingThreadId, setServerProcessReady, setSipsObjective, setSipsRecallQuery, setSipsTrainingProfile, setSipsVerifyProfile, setSkipCloseWarning, setSourceEnabled, setThreadPickerOpen, sipsCycleState, sipsError, sipsLog, sipsObjective, sipsProgress, sipsRecall, sipsRecallQuery, sipsReceipt, sipsRepoMap, sipsStage, sipsStatus, sipsTrainingProfile, sipsVerifyProfile, skipCloseWarning, sourcePolicies, stableOpenWindow, stableRetryLast, startDream, startThreadRename, stopGeneration, streamFrames, suggestions, switchThread, task, taskProgress, thinkingElapsed, threadPickerOpen, threadRegistry, threadCheckpoints, threadConversations, forkThread, loadThreadCheckpoints, loadThreadConversation, pauseThread, resumeThread, cancelThread, deleteThread, restoreThreadCheckpoint, trainingDataset, transitionCandidate, transitionMemory, transitionSuggestion, updateArtifactPanelResize, updateProviderCapacity, updateRuntimeSetting, worldMarkers };
+  const ctx = { activeThreadId, activeAdapterPath, activeArtifactId, activityTypeFilter, adapterVerified, addFact, agentProjection, agentSnapshot, answerDraft, apiBase, applyExportedChangeSet, archiveThread, artifactCompare, artifactFocusPreview, artifactFreeze, artifactLayout, artifactPinned, artifactReviseBusy, artifactReviseDraft, artifactView, artifacts, autonomyMode, beginArtifactPanelResize, budgetGrant, cancelBusy, cancelQueuedIntent, candidateBusyId, candidates, changeSet, changesetApplyBusy, chatPinned, checkReadiness, clearPromptCache, commandBusy, commitThreadRename, compareDismissedAt, confirmDialog, contextSnapshot, createThread, depsSnapshot, dismissPrimer, draft, dreamElapsed, dreamLog, dreamProgress, dreamReceipt, dreamStage, dreamTrainingProfile, endArtifactPanelResize, endRef, error, events, experimentDataset, exportedChangeSet, factDraft, facts, focusWindow, groundingBusyId, groundingPopoverOpen, handleArtifactPanelResizeKey, hostActivityOpen, inferenceReady, inspectorOpen, inspectorOpenerRef, interactionMode, isDesktop, isDreaming, isThinking, jumpToLatest, latestReceiptEvent, launchMapleDream, loadSettingsPanel, liveStream, mapleLaunchError, mapleLaunchState, memoryInventory, memoryRecords, messages, modelSelection, openWindow, planCollapsed, previewConsoleLines, previewInspection, previewNotice, previewSession, previewSrc, previewViewport, primerDismissed, providerAuthAction, providerStatuses, queueState, readinessCheck, receiptRecords, receiptsFilter, recoveryNotice, refreshAgentState, refreshDeps, refreshProviderStatuses, refreshSips, refreshThreadRegistry, removeFact, renameDraft, renamingThreadId, reopenPrimer, resetConversationContext, restoreThread, reviseArtifactWithMaple, runArtifact, runCommand, runSelfloop, runSipsCycle, selectedLane, selectedProviderStatus, sendGroundingFeedback, sendMessage, serverHealthProbe, serverProcessReady, serverState, settingsSnapshot, setActiveAdapterPath, setActivityTypeFilter, setAdapterVerified, setAnswerDraft, setApiBase, setArtifactCompare, setArtifactFocusPreview, setArtifactFreeze, setArtifactLayout, setArtifactPinned, setArtifactReviseDraft, setArtifactView, setAutonomyMode, setBudgetGrant, setCompareDismissedAt, setDraft, setDreamTrainingProfile, setError, setExportedChangeSet, setFactDraft, setGroundingPopoverOpen, setHostActivityOpen, setInferenceReady, setInspectorOpen, setInteractionMode, setPlanCollapsed, setPreviewConsoleLines, setPreviewNotice, setPreviewViewport, setReadinessCheck, setReceiptsFilter, setRenameDraft, setRenamingThreadId, setServerProcessReady, setSipsObjective, setSipsRecallQuery, setSipsTrainingProfile, setSipsVerifyProfile, setSkipCloseWarning, setSourceEnabled, setThreadPickerOpen, sipsCycleState, sipsError, sipsLog, sipsObjective, sipsProgress, sipsRecall, sipsRecallQuery, sipsReceipt, sipsRepoMap, sipsStage, sipsStatus, sipsTrainingProfile, sipsVerifyProfile, skipCloseWarning, sourcePolicies, stableOpenWindow, stableRetryLast, startDream, startThreadRename, stopGeneration, streamFrames, suggestions, switchThread, task, taskProgress, thinkingElapsed, threadPickerOpen, threadRegistry, threadCheckpoints, threadConversations, forkThread, loadThreadCheckpoints, loadThreadConversation, pauseThread, resumeThread, cancelThread, deleteThread, restoreThreadCheckpoint, trainingDataset, transitionCandidate, transitionMemory, transitionSuggestion, updateArtifactPanelResize, updateProviderCapacity, updateRuntimeSetting, worldMarkers };
 
   // Per-window memoized slices: each window receives only the ctx fields it
   // declares in WINDOW_CTX_KEYS, so an unrelated state change (a dream tick,
@@ -2608,15 +2624,19 @@ setMessages((current) => [...current, { id: `stopped-${Date.now()}`, role: "syst
     {shortcutHelpOpen && <ShortcutGuide metadata={WINDOW_META} onDismiss={() => setShortcutHelpOpen(false)} onOpenApp={(id) => { setShortcutHelpOpen(false); openWindow(id); }} />}
     {overviewOpen && <WorkspaceOverview windows={workspaceWindows} metadata={WINDOW_META} activeId={activeWindowId} onShowShortcuts={showShortcuts} onDismiss={() => setOverviewOpen(false)} onActivate={(id) => { setOverviewOpen(false); openWindow(id); }} />}
     <div className="ambient-branch branch-a" /><div className="ambient-branch branch-b" />
-    <header className="system-bar"><button type="button" className="system-brand" onClick={() => openWindow("center")} aria-label="Open Command Center"><span className="brand-mark"><Icon name="tree" size={28} /></span><strong>Hemlock</strong><span>OS</span></button><div className="system-context"><span className="system-path">active task / <strong>{task.intent || "conversation"}</strong></span><span className="system-task">{task.objective}</span></div><div className="system-health">{renderModelPicker()}<div className="system-health-chip"><StatusLamp state={sipsStatus?.selfloop?.status === "active" ? "working" : "ready"} label={sipsStatus?.selfloop?.status === "active" ? "active" : "idle"} /><span>SIPS</span></div><button className="system-understory" onClick={() => setUnderstory((current) => !current)} aria-label="Toggle understory mode" aria-pressed={understory} title={understory ? "Switch to paper theme" : "Switch to understory theme"}><Icon name={understory ? "sun" : "moon"} size={17} /></button><div className="system-health-chip system-activity-chip"><StatusLamp state={commandBusy || isThinking || isDreaming || liveStream ? "working" : "ready"} label={commandBusy || isThinking || isDreaming || liveStream ? "working" : `${events.length} events`} /><span>ACTIVITY</span></div><button className="system-palette" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Icon name="command" size={15} /><kbd>⌘K</kbd></button><button className="system-settings" onClick={() => openWindow("settings")} aria-label="Open settings"><Icon name="settings" size={16} /></button></div></header>
+    <header className="system-bar"><button type="button" className="system-brand" onClick={() => openWindow("center")} aria-label="Open Command Center"><span className="brand-mark"><Icon name="tree" size={28} /></span><strong>Hemlock</strong><span>OS</span></button><div className="system-context"><span className="system-path">active task / <strong>{task.intent || "conversation"}</strong></span><span className="system-task">{task.objective}</span></div><div className="system-health">{isWindowsDesk && homeOpen ? <div className="system-health-chip"><StatusLamp state="ready" label="Local workspace" /><span>WINDOWS</span></div> : renderModelPicker()}<div className="system-health-chip"><StatusLamp state={sipsStatus?.selfloop?.status === "active" ? "working" : "ready"} label={sipsStatus?.selfloop?.status === "active" ? "active" : "idle"} /><span>SIPS</span></div><button className="system-understory" onClick={() => setUnderstory((current) => !current)} aria-label="Toggle understory mode" aria-pressed={understory} title={understory ? "Switch to paper theme" : "Switch to understory theme"}><Icon name={understory ? "sun" : "moon"} size={17} /></button><div className="system-health-chip system-activity-chip"><StatusLamp state={commandBusy || isThinking || isDreaming || liveStream ? "working" : "ready"} label={commandBusy || isThinking || isDreaming || liveStream ? "working" : `${events.length} events`} /><span>ACTIVITY</span></div><button className="system-palette" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Icon name="command" size={15} /><kbd>⌘K</kbd></button><button className="system-settings" onClick={() => openWindow("settings")} aria-label="Open settings"><Icon name="settings" size={16} /></button></div></header>
     <div className="desktop-strip">
+      {isWindowsDesk && <button ref={homeTrigger} type="button" className="workspace-overview-trigger" aria-pressed={homeOpen} onClick={()=>setHomeOpen(v=>!v)}><Icon name="desktop" size={16}/>Workspace home</button>}
       <button type="button" className="workspace-overview-trigger" onClick={() => setOverviewOpen(true)} aria-label="Open window overview" aria-haspopup="dialog" aria-expanded={overviewOpen} title="Window overview · ⌘⇧O"><Icon name="windows" size={16} /><span>Windows</span><span className="workspace-window-count">{Object.values(workspaceWindows).filter(item => item.state !== "closed").length}</span><Icon name="chevron" size={11} /></button>
       <span className="strip-active-window">{WINDOW_META[activeWindowId]?.label || "Desktop"}</span><span className="strip-line" /><div className="workspace-strip-actions"><button type="button" onClick={toggleDesktop} aria-label={desktopSnapshot ? "Restore workspace windows" : "Show desktop"} aria-pressed={Boolean(desktopSnapshot)} title="Show desktop / restore windows · ⌘⌥D"><Icon name={desktopSnapshot ? "windows" : "desktop"} size={16} /><span>{desktopSnapshot ? "Restore windows" : "Desktop"}</span></button><button type="button" onClick={showShortcuts} aria-label="Open shortcut guide" aria-haspopup="dialog" title="Keyboard shortcuts · F1"><Icon name="keyboard" size={18} /></button></div><span className="strip-event">{latestEvent ? latestEvent.type.replaceAll(".", " · ") : "session ready"}</span><span className="strip-time">{formatTime(clockNow)}</span>
     </div>
     <section ref={canvasRef} className="desktop-canvas" aria-label="Hemlock desktop workspace">
+      {homeOpen && isWindowsDesk && <WorkspaceHome onDismiss={dismissWorkspaceHome} onOpen={openWindow} onFolder={createThread} taskStatus={task.status || "Idle"} api={window.mapleDesktop.localModels} training={window.mapleDesktop.cedarTraining} />}
+      <div className="home-window-plane" inert={homeOpen||undefined} aria-hidden={homeOpen||undefined}>
       {snapPreview && <div className="window-snap-preview" aria-hidden="true" style={{ left: snapPreview.bounds.x, top: snapPreview.bounds.y, width: snapPreview.bounds.width, height: snapPreview.bounds.height }}><span>{snapPreview.command === "maximize" ? "Fill workspace" : snapPreview.command === "half-left" ? "Tile left" : "Tile right"} · release to place · Option to cancel</span></div>}
       {Object.keys(WINDOW_META).map((id) => { const windowState = workspaceWindows[id]; if (!windowState || windowState.state === "closed") return null; const renderContent = windowContent[id]; if (typeof renderContent !== "function") { if (!missingWindowContentRef.current.has(id)) { missingWindowContentRef.current.add(id); console.warn(`[hemlock] window "${id}" has no registered renderer — skipping its content`); } return null; } const content = windowState.state === "minimized" ? null : renderContent(); return <WindowFrame key={id} windowState={windowState} meta={WINDOW_META[id]} active={activeWindowId === id} dragging={draggingWindowId === id} resizing={resizingWindowId === id} onFocus={focusWindow} onDragStart={startDrag} onResizeStart={startResize} onResize={resizeWithKeyboard} onActions={showWindowMenu} onMinimize={minimizeWindow} onMaximize={maximizeWindow} onClose={closeWindow}><WindowBoundary windowId={id} label={WINDOW_META[id].label}>{content}</WindowBoundary></WindowFrame>; })}
       {workToasts.length > 0 && <div className="work-toasts" aria-label="Work notifications">{workToasts.map((toast) => <div className={`work-toast work-toast-${toast.tone}`} key={toast.id} role="status"><button type="button" className="work-toast-open" onClick={() => { openWindow(toast.windowId); setWorkToasts((current) => current.filter((item) => item.id !== toast.id)); }} title={`Open ${WINDOW_META[toast.windowId]?.label || "the evidence window"}`}><Icon name={toast.icon} size={15} /><span><strong>{toast.title}</strong><small>{toast.body}</small></span></button><button type="button" className="work-toast-dismiss" onClick={() => setWorkToasts((current) => current.filter((item) => item.id !== toast.id))} aria-label={`Dismiss ${toast.title}`}><Icon name="close" size={12} /></button></div>)}</div>}
+      </div>
     </section>
     <nav ref={dockRef} className="understory-dock" aria-label="Hemlock surfaces" onKeyDown={(event) => {
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
@@ -2624,15 +2644,15 @@ setMessages((current) => [...current, { id: `stopped-${Date.now()}`, role: "syst
         if (button && workspaceWindows[button.dataset.windowId]?.state !== "closed") { event.preventDefault(); showWindowMenu(button.dataset.windowId, button, "above"); }
         return;
       }
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       const buttons = [...event.currentTarget.querySelectorAll("button")];
       const index = buttons.indexOf(document.activeElement);
       const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
       event.preventDefault(); buttons[next]?.focus();
-    }}>{dockApps(WINDOW_META, workspaceWindows).map(([id, meta]) => { const state = workspaceWindows[id]; const open = state?.state !== "closed"; const minimized = state?.state === "minimized"; const active = activeWindowId === id; // Unread truth: an event arrived since this window was last focused while it could not be seen.
+    }}>{dockApps(WINDOW_META, workspaceWindows).map(([id, meta]) => { const state = workspaceWindows[id]; const open = state?.state !== "closed"; const minimized = state?.state === "minimized"; const active = !homeOpen && activeWindowId === id; // Unread truth: an event arrived since this window was last focused while it could not be seen.
 const lastSeenEvents = seenEventCountsRef.current.get(id); const hasUnread = events.length > (lastSeenEvents ?? events.length) && (!state || state.state === "closed" || !active); // Status chips ride the icon corner and derive only from live state — an approval wait is a distinct amber chip, not the unread dot.
-const badges = dockActivityBadges(id, { taskStatus: task.status, isDreaming, unseenEvents: events.slice(lastSeenEvents ?? events.length) }); return <button type="button" key={id} data-window-id={id} aria-pressed={active} className={`dock-item ${open ? "open" : ""} ${active ? "active" : ""}`} onClick={() => open && !minimized ? focusWindow(id) : openWindow(id)} onContextMenu={(event) => { if (!open) return; event.preventDefault(); showWindowMenu(id, event.currentTarget, "above"); }} aria-label={`${meta.label}, ${active ? "focused" : minimized ? "minimized" : open ? "open, inactive" : "closed"}${hasUnread ? ", unread activity" : ""}${badges.length ? `, ${badges.map((badge) => badge.label).join(", ")}` : ""}`}><span className={`dock-icon glyph-${meta.tone}`}><Icon name={meta.icon} size={17} />{badges.map((badge) => <i key={badge.id} className={`dock-badge dock-badge-${badge.tone}`} title={badge.label} aria-hidden="true"><Icon name={badge.icon} size={9} /></i>)}</span><span>{meta.label}{minimized && <small className="dock-state-label">Minimized</small>}</span>{hasUnread ? <i className="dock-unread" title="New activity since last focus" /> : null}</button>; })}<button className="dock-item dock-command" onClick={() => setOverviewOpen(true)} aria-label="Open all apps" title="All apps · ⌘⇧O"><span className="dock-icon"><Icon name="apps" size={22} /></span><span>All apps</span></button></nav>
-    {dockMenu && <WindowActionsMenu key={dockMenu.windowId} label={WINDOW_META[dockMenu.windowId]?.label || "Window"} state={workspaceWindows[dockMenu.windowId]?.state} anchor={dockMenu} opener={dockMenu.opener} onAction={(action) => runWindowAction(dockMenu.windowId, action)} onDismiss={() => setDockMenu(null)} />}
+const badges = dockActivityBadges(id, { taskStatus: task.status, isDreaming, unseenEvents: events.slice(lastSeenEvents ?? events.length) }); return <button type="button" key={id} data-window-id={id} aria-pressed={active} className={`dock-item ${open ? "open" : ""} ${active && !homeOpen ? "active" : ""} ${minimized ? "is-minimized" : ""}`} data-dock-group={PINNED_APPS.includes(id) ? "pinned" : "running"} title={`${meta.label} · ${minimized ? "Click to restore" : open ? "Click to focus" : "Click to open"}`} onClick={() => {setHomeOpen(false); if(open&&!minimized)focusWindow(id);else openWindow(id);}} onContextMenu={(event) => { if (!open) return; event.preventDefault(); showWindowMenu(id, event.currentTarget, "above"); }} aria-label={`${meta.label}, ${active ? "focused" : minimized ? "minimized" : open ? "open, inactive" : "closed"}${hasUnread ? ", unread activity" : ""}${badges.length ? `, ${badges.map((badge) => badge.label).join(", ")}` : ""}`}><DockGlyph id={id} icon={meta.icon}>{badges.map((badge) => <i key={badge.id} className={`dock-badge dock-badge-${badge.tone}`} title={badge.label} aria-hidden="true"><Icon name={badge.icon} size={9} /></i>)}</DockGlyph><span className="dock-short-label">{dockLabel(id, meta.label)}</span>{hasUnread ? <i className="dock-unread" title="New activity since last focus" /> : null}</button>; })}<button className="dock-item dock-command" onClick={() => setOverviewOpen(true)} aria-label="Open all apps" title="All apps · ⌘⇧O"><DockGlyph id="apps" icon="apps" /><span className="dock-short-label">All apps</span></button></nav>
+    {dockMenu && <WindowActionsMenu key={dockMenu.windowId} label={WINDOW_META[dockMenu.windowId]?.label || "Window"} state={workspaceWindows[dockMenu.windowId]?.state} placementOptions={windowPlacementOptions(workspaceWindows[dockMenu.windowId], canvasSize)} anchor={dockMenu} opener={dockMenu.opener} onAction={(action) => runWindowAction(dockMenu.windowId, action)} onDismiss={() => setDockMenu(null)} />}
     {paletteOpen && <div className="palette-backdrop" onClick={() => setPaletteOpen(false)}><section className="command-palette" role="dialog" aria-modal="true" aria-label="Command palette" onClick={(event) => event.stopPropagation()}><div className="palette-top"><Icon name="command" size={16} /><input ref={paletteRef} value={paletteQuery} onChange={(event) => setPaletteQuery(event.target.value)}
         onKeyDown={(event) => {
           if (!visiblePaletteItems.length) return;

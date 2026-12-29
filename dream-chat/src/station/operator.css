@@ -1,0 +1,7 @@
+.op-heading,.op-heading .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.op-heading{justify-content:space-between}
+.model-lab .op-status,.model-lab .op-proof{padding:10px 13px;background:#e4efdf;border-left:3px solid #29694e;font-size:13px;line-height:1.4;color:#244e38;margin:10px 0}
+.model-lab .op-warning{background:#fff0dd;border-left:3px solid #b7682a;color:#743d1a;font-size:13px;line-height:1.42;padding:9px 13px}
+.op-draft{width:100%;line-height:1.35}
+.op-draft+.br-footer{margin-top:12px}
+@container(max-width:540px){.op-heading .actions{width:100%;gap:5px}.op-heading button{font-size:12px;padding:7px 8px}}

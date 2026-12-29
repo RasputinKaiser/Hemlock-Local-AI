@@ -1,0 +1,56 @@
+.wi-page .ms-panel[hidden]{display:none}
+.ms-nav{display:flex;flex-wrap:wrap;gap:4px;background:#e2ebe4;padding:4px;border-radius:10px;margin-bottom:14px}
+.ms-nav button,.ms-choices button{white-space:normal;line-height:1.4;min-width:0;flex:1 1 132px;padding:8px 12px}
+.ms-nav button{background:transparent;color:#2d5548}
+.ms-nav button[aria-pressed=true]{background:#fffef9;box-shadow:0 1px 4px #16382c18;color:#143a30}
+.ms-panel{min-width:0;line-height:1.45}
+.ms-panel :is(button,select,input,textarea){max-width:100%;min-width:0}
+.ms-panel button:focus-visible,.ms-nav button:focus-visible,.ms-source:focus-visible{outline:2px solid #196848;outline-offset:2px}
+.ms-form,.ms-card,.ms-binding,.ms-literal,.ms-measure,.ms-critique{border-radius:10px;border:1px solid #cadaD0;background:#fffef9;padding:12px 14px;margin:10px 0}
+.ms-form>p,.ms-panel .ms-binding p,.ms-tip{font-size:13px;color:#455c50}
+.ms-form label,.ms-manual label{font-weight:600;font-size:13px}
+.ms-form .wi-line>strong,.ms-critique b{font:600 20px/1.3 var(--display)}
+.ms-row,.ms-span{display:flex;align-items:center;gap:6px;margin:8px 0}
+.ms-row label{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.ms-row label span{font:500 13px var(--mono);color:#506358}
+.ms-panel .ms-row textarea,.ms-panel .ms-span textarea{margin:0;resize:vertical;font:15px/1.45 var(--display)}
+.ms-panel .ms-row button,.ms-panel .ms-span button:not(.ms-quote){flex:none;font-size:17px}
+.ms-fields{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:8px}
+.ms-form input,.ms-form select{display:block;width:100%;background:#fffef9;border:1px solid #b6c8bd;border-radius:7px;padding:8px;margin:4px 0 9px;color:#143d33;font-size:13px}
+.ms-form details>label{display:block;margin-top:8px}
+.ms-form details{padding:8px 0;border-top:1px solid #dee6dc}
+.ms-form .wi-line:last-child{margin-top:11px}
+.ms-panel .ms-measure{background:#e6f2ea}
+.ms-measure .wi-line span,.ms-quote small,.ms-card [data-state]{font:500 12px/1.5 var(--mono);color:#315746}
+.ms-panel [data-warn=true],.ms-panel .ms-warning,.ms-card [data-state=missing],.ms-card [data-state=invalid]{color:#8c3a1e}
+.ms-panel .ms-refrain{margin-top:9px;padding-top:9px;border-top:1px solid #b9d2c5}
+.ms-refrain button{margin:0 4px 6px 0}
+.ms-panel small{display:block}
+.ms-choices,.ms-tip{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.ms-tip{border-radius:8px;background:#f9eed9;padding:8px 10px;margin-bottom:10px}
+.ms-choices small{flex:1 0 100%}
+.ms-choices .ms-local,.ms-panel .ms-attach:not(:disabled){background:#1d5f4f;color:#fff}
+.ms-panel .ms-list{font-size:14px;line-height:1.6;margin:8px 0;padding-left:23px}
+.ms-panel .ms-source{font:16px/1.55 var(--display);white-space:pre-wrap;user-select:text;max-height:238px;overflow:auto;scrollbar-width:thin;padding-right:8px}
+.ms-panel mark{background:#f5d590;color:#2e281c;box-decoration-break:clone}
+.ms-pasted{flex:1;min-width:0}
+.ms-pasted label{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;flex-wrap:wrap}
+.ms-pasted input{width:96px;padding:5px 7px;color:#16382f;background:#fff;border:1px solid #acc2b6;border-radius:6px}
+.ms-manual .wi-line,.ms-card .wi-line{margin:8px 0 3px}
+.ms-panel .ms-quote{text-align:left;display:block;background:#f2f6ef;white-space:pre-wrap;overflow-wrap:anywhere;color:#324d41;width:100%;margin:7px 0 0;padding:9px 12px;line-height:1.5}
+.ms-panel .ms-quote:hover{background:#e5efe5}
+.ms-card [data-state]{padding:2px 6px;border-radius:5px;background:#f6efdc}
+.ms-card [data-state=located]{background:#e5f1e8}
+.ms-critique{background:#eaf2ec}
+.ms-binding{background:#f4f6ef}
+@container app (max-width:620px){
+ .ms-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ms-fields label:first-child{grid-column:1/-1}
+ .ms-form,.ms-card,.ms-binding,.ms-literal,.ms-measure,.ms-critique{padding:10px}
+ .ms-nav button,.ms-choices button{padding:8px 5px}
+}
+
+.ms-panel .ms-claim{font:500 13px/1.45 var(--display);color:#384d46}
+.ms-quote .ms-spelling,.ms-quote .ms-spelling small{display:block}
+.ms-quote .ms-spelling{margin-bottom:7px;border-bottom:1px solid #ccd9cd}
+.ms-quote .ms-spelling code{display:block;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}

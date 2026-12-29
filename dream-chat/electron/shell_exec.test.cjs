@@ -35,7 +35,7 @@ test("accepts git read-only subcommands", () => {
   assert.deepEqual(resolved.args, ["status", "--short"]);
   assert.equal(resolved.cwd, workspaceRoot);
   assert.equal(resolved.timeoutMs, EXEC_TIMEOUT_DEFAULT_MS);
-  for (const sub of ["diff", "log", "show", "branch", "ls-files", "rev-parse", "blame"]) {
+  for (const sub of ["diff", "log", "show", "branch", "ls-files", "rev-parse", "blame", "describe", "shortlog", "grep", "merge-base"]) {
     resolveExec({ command: "git", args: [sub] }, { workspaceRoot });
   }
 });
@@ -65,9 +65,14 @@ test("accepts search/inspection binaries and rejects their exec-capable flags", 
   denied(() => resolveExec({ command: "find", args: [".", "-exec", "rm", "{}", ";"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
 });
 
-test("node: only --version, --check <script>, or a script inside cwd", () => {
+test("node: only --version, --check <script>, --test <script...>, or a script inside cwd", () => {
   resolveExec({ command: "node", args: ["--version"] }, { workspaceRoot });
   resolveExec({ command: "node", args: ["--check", "script.js"] }, { workspaceRoot });
+  resolveExec({ command: "node", args: ["--test", "script.js"] }, { workspaceRoot });
+  resolveExec({ command: "node", args: ["--test", "--test-reporter=spec", "script.js"] }, { workspaceRoot });
+  denied(() => resolveExec({ command: "node", args: ["--test"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
+  denied(() => resolveExec({ command: "node", args: ["--test", "../../etc/passwd"] }, { workspaceRoot }), "WORKSPACE_SCOPE");
+  denied(() => resolveExec({ command: "node", args: ["--test", "-e", "1", "script.js"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
   resolveExec({ command: "node", args: ["script.js", "--flag-for-script"] }, { workspaceRoot });
   denied(() => resolveExec({ command: "node", args: ["-e", "process.exit(1)"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
   denied(() => resolveExec({ command: "node", args: ["--eval", "1"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
@@ -79,13 +84,15 @@ test("node: only --version, --check <script>, or a script inside cwd", () => {
   resolveExec({ command: "node", args: ["deeper/tool.js"], cwd: "sub" }, { workspaceRoot });
 });
 
-test("python3: script inside cwd only; -c and stdin heredoc are blocked", () => {
-  resolveExec({ command: "python3", args: ["sub/tool.py"] }, { workspaceRoot });
-  resolveExec({ command: "python3", args: ["-u", "sub/tool.py"] }, { workspaceRoot });
-  denied(() => resolveExec({ command: "python3", args: ["-c", "import os"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
-  denied(() => resolveExec({ command: "python3", args: ["-"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
-  denied(() => resolveExec({ command: "python3", args: ["-m", "http.server"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
-  denied(() => resolveExec({ command: "python3", args: ["/etc/passwd"] }, { workspaceRoot }), "WORKSPACE_SCOPE");
+test("python/python3: script inside cwd only; -c and stdin heredoc are blocked", () => {
+  for (const py of ["python", "python3"]) {
+    resolveExec({ command: py, args: ["sub/tool.py"] }, { workspaceRoot });
+    resolveExec({ command: py, args: ["-u", "sub/tool.py"] }, { workspaceRoot });
+    denied(() => resolveExec({ command: py, args: ["-c", "import os"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
+    denied(() => resolveExec({ command: py, args: ["-"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
+    denied(() => resolveExec({ command: py, args: ["-m", "http.server"] }, { workspaceRoot }), "EXEC_ARG_DENIED");
+    denied(() => resolveExec({ command: py, args: ["/etc/passwd"] }, { workspaceRoot }), "WORKSPACE_SCOPE");
+  }
 });
 
 test("npm-family: test/run/lint only; install/exec/publish and scope flags denied", () => {

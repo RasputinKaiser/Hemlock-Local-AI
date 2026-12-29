@@ -76,10 +76,43 @@ test("benchmark covers the newly-plannable commands and the observed failure mod
   }
   const covered = new Set(benchmark.tasks.flatMap((task) => task.expectedActionSequence));
   const uncovered = (benchmark.plannable || []).filter((commandId) => !covered.has(commandId));
-  // Coverage floor: the plannable map has ~41 entries; the benchmark must
-  // cover at least half of them by id (exact list is reported, not hidden).
-  assert.equal(covered.size >= 20, true);
-  assert.equal(uncovered.length <= (benchmark.plannable || []).length - 20, true);
+  // Coverage floor: expanded benchmark covers at least 36/41 plannable commands
+  // (currently 41/41).
+  assert.equal((benchmark.plannable || []).filter((commandId) => covered.has(commandId)).length >= 36, true, `expected >=36 plannable commands covered, got uncovered: ${uncovered.join(", ")}`);
+  assert.equal(uncovered.length <= (benchmark.plannable || []).length - 36, true);
+});
+
+test("evaluateEnvelopeFixture supports alternation required fields and rejects blank values", () => {
+  const { evaluateEnvelopeFixture: evalFixture, computeCoverage } = require("./tool_use_eval.cjs");
+  const registry = {
+    "code.apply": { capability: "write", auto: true, approval: "plan", inputHint: '{source:{file:"complete contents"}|patches:[{path,content:"complete file"}], baseDigests?, reason?}' },
+    "plan.revise": { capability: "task", auto: false, approval: "plan", inputHint: '{steps:[{commandId,label,input?}|{kind:"answer|ask_user",label}], rationale?}' },
+  };
+  const patchesOk = evalFixture({
+    id: "t-patches",
+    expectedActionSequence: ["code.apply"],
+    requiredInput: ["source|patches"],
+    envelopeFixture: {
+      content: JSON.stringify({ command: "code.apply", input: { patches: [{ path: "a.js", content: "1" }] } }),
+      expect: { parseStatus: "compact-choice", commandId: "code.apply", inputComplete: true },
+    },
+  }, registry);
+  assert.equal(patchesOk.passed, true);
+  assert.equal(patchesOk.inputComplete, true);
+  const emptySteps = evalFixture({
+    id: "t-empty-steps",
+    expectedActionSequence: ["plan.revise"],
+    requiredInput: ["steps"],
+    envelopeFixture: {
+      content: JSON.stringify({ command: "plan.revise", input: { steps: [] } }),
+      expect: { parseStatus: "compact-choice", commandId: "plan.revise", inputComplete: false, missingFields: ["plan.revise.steps"] },
+    },
+  }, registry);
+  assert.equal(emptySteps.passed, true);
+  assert.equal(emptySteps.inputComplete, false);
+  const coverage = computeCoverage(loadBenchmark());
+  assert.equal(coverage.coveredCount, coverage.plannableTotal);
+  assert.equal(coverage.coverageRate, 1);
 });
 
 test("evaluation reports invalid actions, evidence coverage, and false success explicitly", () => {

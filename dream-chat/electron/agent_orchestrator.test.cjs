@@ -2031,3 +2031,78 @@ test("a genuine reasoning channel never contaminates the parsed action", async (
     fs.rmSync(harness.root, { recursive: true, force: true });
   }
 });
+
+test("defaultPlanSteps covers the expanded recover, review, world, and artifact intents", () => {
+  const { defaultPlanSteps } = require("./agent_orchestrator.cjs");
+  const ids = (intent) => defaultPlanSteps(intent).map((step) => step.commandId || step.kind);
+  assert.deepEqual(ids("review"), ["git.status", "git.diff", "receipts.query", "answer"]);
+  assert.deepEqual(ids("recover"), ["git.status", "code.inspect", "receipts.query", "ask_user"]);
+  assert.ok(!ids("recover").includes("code.rollback"), "explicit-only rollback is never a default step");
+  assert.deepEqual(ids("world"), ["world.state", "world.place", "answer"]);
+  assert.deepEqual(ids("artifact"), ["artifact.inspect", "artifact.preview.open", "artifact.preview.inspect"]);
+});
+
+test("batch execution preserves explicit approval gates instead of downgrading to none", async () => {
+  const commandRegistry = {
+    "repo-map": { label: "Map repo", capability: "read", auto: true, approval: "none", inputHint: "{}" },
+    "code.rollback": { label: "Rollback", capability: "write", auto: false, approval: "explicit", inputHint: "{changeSetId}" },
+  };
+  let rollbackCalls = 0;
+  const harness = makeHarness({
+    commandRegistry,
+    executeCommand: async (commandId) => {
+      if (commandId === "code.rollback") rollbackCalls += 1;
+      return { status: "passed", summary: `Ran ${commandId}`, evidenceRefs: [`receipt://${commandId}`] };
+    },
+  });
+  try {
+    const plan = harness.orchestrator.proposePlan(harness.task, { steps: [{ commandId: "repo-map", label: "Map repo" }] }).plan;
+    harness.kernel.transitionPlan(plan.id, "approve");
+    harness.orchestrator.updateTask({ status: "running", phase: "work", activePlanId: plan.id });
+    const result = await harness.orchestrator.executeBatchActions(harness.task, {
+      id: "batch-explicit",
+      actions: [
+        { commandId: "repo-map", input: {}, shortRationale: "Map repo", expectedEvidence: [] },
+        { commandId: "code.rollback", input: { changeSetId: "cs-1" }, shortRationale: "Rollback", expectedEvidence: [] },
+      ],
+      rawModelOutputRef: null,
+      modelChannels: [],
+      parseStatus: "batch",
+    }, plan, harness.task.budget);
+    assert.equal(rollbackCalls, 0, "explicit-approval batch item must not auto-execute");
+    assert.equal(result.status, "waiting_for_approval");
+    const rollbackAction = harness.kernel.getProjection().actions.find((item) => item.commandId === "code.rollback");
+    assert.equal(rollbackAction.approval, "explicit");
+    assert.equal(harness.events.some((event) => event.type === "batch.halted"), true);
+  } finally {
+    fs.rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
+test("autonomous mode still refuses to bypass hard explicit-approval commands", async () => {
+  const { AUTONOMOUS_HARD_EXPLICIT_COMMANDS } = require("./agent_orchestrator.cjs");
+  for (const cmd of ["sources.policy", "thread.delete", "conversation.reset", "settings.set", "code.rollback", "changeset.apply", "memory.promote"]) {
+    assert.equal(AUTONOMOUS_HARD_EXPLICIT_COMMANDS.has(cmd), true, `missing hard explicit gate for ${cmd}`);
+  }
+  let deleteCalls = 0;
+  const harness = makeHarness({
+    commandRegistry: {
+      "thread.delete": { label: "Delete thread", capability: "task", auto: false, approval: "explicit", inputHint: "{threadId}" },
+      "improve.propose": { label: "Propose improvement", capability: "write", auto: false, approval: "explicit", inputHint: "{summary, rationale}" },
+    },
+    executeCommand: async (commandId) => {
+      if (commandId === "thread.delete") deleteCalls += 1;
+      return { status: "passed", summary: `Ran ${commandId}`, evidenceRefs: [`receipt://${commandId}`] };
+    },
+  });
+  try {
+    const autonomousTask = harness.orchestrator.updateTask({ autonomy: "autonomous" });
+    const plan = harness.orchestrator.proposePlan(autonomousTask, { steps: [{ commandId: "thread.delete", label: "Delete thread", input: { threadId: "t-1" }, approval: "explicit" }] }).plan;
+    const result = await harness.orchestrator.approvePlan(autonomousTask.id, plan.id);
+    assert.equal(deleteCalls, 0, "thread.delete must remain gated even in autonomous mode");
+    assert.equal(result.status, "waiting_for_approval");
+    assert.equal(harness.orchestrator.allowedNextCommands(autonomousTask, plan, harness.kernel.getTaskHistory(autonomousTask.id)).some((entry) => entry.commandId === "improve.propose"), true, "improve.propose stays reachable under autonomous mode");
+  } finally {
+    fs.rmSync(harness.root, { recursive: true, force: true });
+  }
+});

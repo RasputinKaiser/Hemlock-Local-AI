@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const PYTHON = process.env.HEMLOCK_TEST_PYTHON || "python3";
+const PYTHON = process.env.HEMLOCK_TEST_PYTHON || (process.platform === "win32" ? "python" : "python3");
 const ELECTRON = __dirname;
 
 function py(snippet) {

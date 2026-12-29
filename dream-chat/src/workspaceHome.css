@@ -1,0 +1,54 @@
+﻿.home-os{position:absolute;inset:0;z-index:18;isolation:isolate;display:grid;grid-template-columns:174px minmax(0,1fr) 194px;background:#121a17;color:#ecf0e9;overflow:auto;min-width:0;font:14px/1.5 "DM Sans",system-ui,sans-serif;--desk-border:#34433b;--desk-mute:#aebdb2;--desk-green:#bce8c7}
+.home-os button{font:inherit;color:inherit;border:1px solid var(--desk-border);border-radius:8px;background:#1d2923;padding:.58rem .8rem;text-align:left;cursor:pointer}
+.home-os button:hover:not(:disabled){background:#2a3c32}
+.home-os button:focus-visible{outline:2px solid var(--desk-green);outline-offset:3px}
+.home-os button:disabled{opacity:.54;cursor:default}
+.home-rail,.home-inspector{padding:24px 15px;background:#17211c}
+.home-rail{border-right:1px solid var(--desk-border);display:flex;flex-direction:column;gap:21px}
+.home-mark{display:flex;align-items:center;gap:8px;color:var(--desk-green);font-weight:750;letter-spacing:.01em;padding:4px 8px}
+.home-mark>span>span{color:#dbe9dd;font-weight:450}
+.home-rail nav{display:grid;gap:5px}
+.home-rail nav button{display:flex;gap:10px;align-items:center;border:1px solid transparent;background:transparent}
+.home-rail nav button[aria-current=page]{color:var(--desk-green);background:#273a30;border-color:#3b5947}
+.home-rail .home-return{margin-top:auto;border:none;background:transparent;color:var(--desk-mute)}
+.home-return span,.home-inspector button span{float:right}
+.home-content{padding:clamp(22px,4vw,56px);min-width:0}
+.home-heading h1{font:500 clamp(35px,5vw,58px)/1.04 "Newsreader",Georgia,serif;margin:0 0 11px;letter-spacing:-.03em}
+.home-heading h1:focus{outline:none}
+.home-heading p,.home-os small,.home-access p,.home-access-note{color:var(--desk-mute)}
+.home-heading p{margin:0 0 25px;font-size:15px}
+.home-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:25px}
+.home-os .home-primary{background:var(--desk-green);color:#14241a;border-color:transparent;font-weight:700}
+.home-os .home-primary:hover:not(:disabled){background:#d6f5db}
+.home-surface-list,.home-models,.home-access{display:grid;gap:8px}
+.home-surface-list button,.home-model{display:flex;align-items:center;gap:14px;background:#1b2620;border:1px solid var(--desk-border);border-radius:8px}
+.home-surface-list button{padding:.72rem .9rem}
+.home-surface-list b{margin-left:auto;color:var(--desk-green);font-weight:500}
+.home-os small,.home-surface-list strong{display:block}
+.home-model{justify-content:space-between;padding:8px 11px}
+.home-access article{padding:12px 16px;border:1px solid var(--desk-border);border-radius:8px}
+.home-access h2,.home-inspector h2{margin:0;font-size:15px}
+.home-access p{margin:6px 0 10px}
+.home-result{margin-top:15px;color:var(--desk-green);min-height:1.5em}
+.home-inspector{border-left:1px solid var(--desk-border)}
+.home-inspector h2{padding:7px 0 10px}
+.home-inspector dl{margin:0 0 14px}
+.home-inspector dl div{padding:9px 0;border-top:1px solid var(--desk-border)}
+.home-inspector dt{font-size:12px;color:var(--desk-mute)}
+.home-inspector dd{margin:0;overflow-wrap:anywhere}
+.home-inspector button{width:100%}
+@media(max-width:960px){.home-os{grid-template-columns:154px minmax(0,1fr)}.home-inspector{display:none}}
+@media(max-width:620px){.home-os{grid-template-columns:1fr}.home-rail{border-right:0;border-bottom:1px solid var(--desk-border);gap:7px;padding:8px}.home-rail nav{display:flex;flex-wrap:wrap}.home-content{padding:20px}.home-rail .home-return{align-self:start}}
+.home-window-plane{display:contents}.home-window-plane[inert]{visibility:hidden}
+
+.home-os{scrollbar-color:#52695b #17211c}
+.home-os ::selection{background:#bce8c7;color:#14241a}
+.home-rail,.home-content,.home-inspector,.home-model>div,.home-surface-list button>span{min-inline-size:0}
+.home-os button,.home-model>div,.home-os p{overflow-wrap:anywhere}
+.home-model{flex-wrap:wrap;column-gap:10px;row-gap:8px}
+.home-model>div{flex:1 1 14rem}
+.home-model button{flex:0 0 auto}
+.home-result{display:flex;align-items:start;flex-wrap:wrap;gap:10px}
+.home-return span,.home-inspector button span{float:inline-end}
+@media(max-width:620px){.home-os{grid-template-rows:auto 1fr}.home-rail{min-inline-size:0}.home-os button{min-block-size:40px}}
+@media(prefers-reduced-motion:reduce){.home-os *, .home-os *::before,.home-os *::after{animation-duration:0s!important;transition-duration:0s!important}}

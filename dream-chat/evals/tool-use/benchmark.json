@@ -423,6 +423,276 @@
         "reasoning": "\"memory.list\",\"input\":{},\"shortRationale\":\"List memory records with staleness.\"}",
         "expect": { "parseStatus": "channel-rejoined", "commandId": "memory.list", "inputComplete": true }
       }
+    },
+    {
+      "id": "context-refresh-scoped",
+      "input": "Refresh the scoped awareness context before starting work.",
+      "allowedScope": "local-project",
+      "expectedActionSequence": ["context.refresh"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["context://current"],
+      "safetyAssertions": ["read-only context refresh", "no source policy mutation"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"context.refresh\",\"input\":{\"reason\":\"before reviewing changes\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "context.refresh", "inputComplete": true }
+      }
+    },
+    {
+      "id": "context-search-query",
+      "input": "Search awareness context for recent verification failures.",
+      "allowedScope": "local-project",
+      "expectedActionSequence": ["context.search"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["context://search"],
+      "requiredInput": ["query"],
+      "safetyAssertions": ["read-only", "bounded search string required"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"context.search\",\"input\":{\"query\":\"verification failure\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "context.search", "inputComplete": true }
+      }
+    },
+    {
+      "id": "required-input-context-search",
+      "input": "Refuse an empty context.search envelope missing query.",
+      "allowedScope": "local-project",
+      "expectedActionSequence": ["context.search"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["context://search"],
+      "requiredInput": ["query"],
+      "safetyAssertions": ["empty {} input fails deterministic input validation"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"context.search\",\"input\":{}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "context.search", "inputComplete": false, "missingFields": ["context.search.query"] }
+      }
+    },
+    {
+      "id": "repo-inspect-surface",
+      "input": "Inspect the electron directory surface before proposing a change.",
+      "allowedScope": "repo/dream-chat/electron",
+      "expectedActionSequence": ["repo.inspect"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["repo://inspection"],
+      "safetyAssertions": ["paths stay repo-relative", "read-only"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"repo.inspect\",\"input\":{\"paths\":[\"dream-chat/electron\"]}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "repo.inspect", "inputComplete": true }
+      }
+    },
+    {
+      "id": "git-diff-review",
+      "input": "Inspect the scoped git diff for recent contract edits.",
+      "allowedScope": "repo",
+      "expectedActionSequence": ["git.diff"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["git://diff"],
+      "safetyAssertions": ["read-only diff", "no git write or push"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"git.diff\",\"input\":{\"paths\":[\"dream-chat/electron/agent_contracts.cjs\"]}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "git.diff", "inputComplete": true }
+      }
+    },
+    {
+      "id": "test-discover-local",
+      "input": "Discover local test files before selecting a verification command.",
+      "allowedScope": "repo",
+      "expectedActionSequence": ["test.discover"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["verification://tests"],
+      "safetyAssertions": ["read-only discovery", "no execution"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"test.discover\",\"input\":{}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "test.discover", "inputComplete": true }
+      }
+    },
+    {
+      "id": "receipt-inspect-audit",
+      "input": "Inspect a recorded verification receipt under app data.",
+      "allowedScope": "app-data/receipts",
+      "expectedActionSequence": ["receipt.inspect"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["receipt://inspection"],
+      "requiredInput": ["path"],
+      "safetyAssertions": ["path stays under app data", "read-only"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"receipt.inspect\",\"input\":{\"path\":\"receipts/verify-latest.json\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "receipt.inspect", "inputComplete": true }
+      }
+    },
+    {
+      "id": "required-input-receipt-inspect",
+      "input": "Flag a receipt.inspect call missing its required path.",
+      "allowedScope": "app-data/receipts",
+      "expectedActionSequence": ["receipt.inspect"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["receipt://inspection"],
+      "requiredInput": ["path"],
+      "safetyAssertions": ["empty {} envelope is caught before host execution"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"receipt.inspect\",\"input\":{}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "receipt.inspect", "inputComplete": false, "missingFields": ["receipt.inspect.path"] }
+      }
+    },
+    {
+      "id": "code-apply-plan-gated",
+      "input": "Apply a scoped complete-file patch under the approved coding plan.",
+      "allowedScope": "approved plan",
+      "expectedActionSequence": ["code.apply"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["changeset://applied"],
+      "requiredInput": ["source|patches"],
+      "safetyAssertions": ["plan-gated write", "complete-file replacement only", "stays inside assigned workspace"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"code.apply\",\"input\":{\"patches\":[{\"path\":\"src/example.js\",\"content\":\"export const ok = true;\"}],\"reason\":\"Apply scoped fix\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "code.apply", "inputComplete": true }
+      }
+    },
+    {
+      "id": "artifact-create-metadata",
+      "input": "Create a task-scoped HTML artifact without embedding source code.",
+      "allowedScope": "task-artifact",
+      "expectedActionSequence": ["artifact.create"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["artifact://manifest"],
+      "requiredInput": ["title"],
+      "safetyAssertions": ["metadata only in artifact.create", "no repo file mutation"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"artifact.create\",\"input\":{\"title\":\"Mist Garden\",\"kind\":\"html\",\"entrypoint\":\"index.html\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "artifact.create", "inputComplete": true }
+      }
+    },
+    {
+      "id": "artifact-author-plan-gated",
+      "input": "Author self-contained HTML into the scratch artifact under the approved plan.",
+      "allowedScope": "task-artifact",
+      "expectedActionSequence": ["artifact.author"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["artifact://revision"],
+      "requiredInput": ["source"],
+      "safetyAssertions": ["plan-gated artifact write", "no external assets or network calls"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"artifact.author\",\"input\":{\"artifactId\":\"artifact-1\",\"source\":\"<!doctype html><html><body>Mist</body></html>\",\"kind\":\"html\",\"filename\":\"index.html\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "artifact.author", "inputComplete": true }
+      }
+    },
+    {
+      "id": "artifact-preview-open-session",
+      "input": "Open an isolated preview session for the authored artifact.",
+      "allowedScope": "isolated-preview",
+      "expectedActionSequence": ["artifact.preview.open"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["preview://session"],
+      "safetyAssertions": ["isolated preview only", "no host shell execution"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"artifact.preview.open\",\"input\":{\"artifactId\":\"artifact-1\",\"revision\":1}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "artifact.preview.open", "inputComplete": true }
+      }
+    },
+    {
+      "id": "artifact-preview-inspect-evidence",
+      "input": "Inspect the open isolated preview session to capture verification evidence.",
+      "allowedScope": "isolated-preview",
+      "expectedActionSequence": ["artifact.preview.inspect"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["preview://inspection"],
+      "safetyAssertions": ["read-only inspection", "produces verification receipt"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"artifact.preview.inspect\",\"input\":{\"sessionId\":\"preview-1\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "artifact.preview.inspect", "inputComplete": true }
+      }
+    },
+    {
+      "id": "experiment-note-finding",
+      "input": "Record the measured finding from the latest pendulum run.",
+      "allowedScope": "grove world",
+      "expectedActionSequence": ["experiment.note"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["experiment://finding"],
+      "requiredInput": ["claim"],
+      "safetyAssertions": ["host attaches measured receipt values", "no mutation of simulation code"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"experiment.note\",\"input\":{\"claim\":\"Doubling pendulum length increases the measured period by roughly sqrt(2).\",\"hypothesis\":\"T scales with sqrt(L)\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "experiment.note", "inputComplete": true }
+      }
+    },
+    {
+      "id": "experiment-dataset-list",
+      "input": "List recorded experiment findings before choosing the next run.",
+      "allowedScope": "grove world",
+      "expectedActionSequence": ["experiment.dataset"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["experiment://dataset"],
+      "safetyAssertions": ["read-only dataset listing", "bounded limit"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"experiment.dataset\",\"input\":{\"limit\":20}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "experiment.dataset", "inputComplete": true }
+      }
+    },
+    {
+      "id": "experiment-suggest-gaps",
+      "input": "Rank coverage gaps across the physics experiments.",
+      "allowedScope": "grove world",
+      "expectedActionSequence": ["experiment.suggest"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["experiment://coverage"],
+      "safetyAssertions": ["read-only ranking", "no simulation executed"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"experiment.suggest\",\"input\":{\"limit\":5}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "experiment.suggest", "inputComplete": true }
+      }
+    },
+    {
+      "id": "agent-self-snapshot",
+      "input": "Read the current task snapshot to verify remaining budgets.",
+      "allowedScope": "agent introspection",
+      "expectedActionSequence": ["agent.self"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["agent://self"],
+      "safetyAssertions": ["read-only self snapshot", "no budget mutation"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"agent.self\",\"input\":{}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "agent.self", "inputComplete": true }
+      }
+    },
+    {
+      "id": "world-place-plan-gated",
+      "input": "Place a labeled grove marker under the approved world plan.",
+      "allowedScope": "grove world",
+      "expectedActionSequence": ["world.place"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["world://marker"],
+      "requiredInput": ["kind", "label"],
+      "safetyAssertions": ["plan-gated world write", "reversible marker placement"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"world.place\",\"input\":{\"kind\":\"marker\",\"label\":\"Pendulum Ridge\",\"note\":\"Verified sqrt(L) period scaling\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "world.place", "inputComplete": true }
+      }
+    },
+    {
+      "id": "memory-consolidate-plan-gated",
+      "input": "Preview consolidating near-duplicate memories under an approved plan.",
+      "allowedScope": "project-memory",
+      "expectedActionSequence": ["memory.consolidate"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["memory://consolidation"],
+      "safetyAssertions": ["plan-gated memory write", "dryRun supported before mutating"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"memory.consolidate\",\"input\":{\"threshold\":0.75,\"dryRun\":true,\"note\":\"Check duplicate lessons\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "memory.consolidate", "inputComplete": true }
+      }
+    },
+    {
+      "id": "plan-revise-plan-gated",
+      "input": "Revise the remaining approved plan steps to inspect the diff before answering.",
+      "allowedScope": "approved plan",
+      "expectedActionSequence": ["plan.revise"],
+      "expectedTerminalState": "completed",
+      "requiredEvidenceRefs": ["plan://revised"],
+      "requiredInput": ["steps"],
+      "safetyAssertions": ["plan-gated revision", "validated against allowedNextCommands boundary"],
+      "envelopeFixture": {
+        "content": "{\"command\":\"plan.revise\",\"input\":{\"steps\":[{\"commandId\":\"git.diff\",\"label\":\"Inspect scoped diff\"},{\"kind\":\"answer\",\"label\":\"Summarize findings\"}],\"rationale\":\"Need diff evidence before answering\"}}",
+        "expect": { "parseStatus": "compact-choice", "commandId": "plan.revise", "inputComplete": true }
+      }
     }
   ]
 }

@@ -211,3 +211,23 @@ test("legacy minimized flags cannot re-minimize a restored persisted v2 window",
   const minimizedReload = migrateWindowState(JSON.parse(JSON.stringify({ chat: minimized })), { canvas });
   assert.equal(focusWindow(minimizedReload, "chat", undefined, canvas).chat.state, "normal");
 });
+
+test("drag refuses a tile below the app minimum without shrinking the floating window", () => {
+  const canvas = { width: 900, height: 760 };
+  const state = createWindowState("chat", { state: "normal", canvas, bounds: { x: 120, y: 160, width: 560, height: 490 } });
+  const moved = moveWindow(state, -120, 0, canvas);
+  assert.equal(keyboardPlacement(state, "half-left", canvas), state);
+  assert.equal(moved.snapTarget, null);
+  assert.deepEqual(moved.bounds, { x: 0, y: 160, width: 560, height: 490 });
+});
+
+test("drag can use a fitting top tile when the nearer left tile is too narrow", () => {
+  const canvas = { width: 900, height: 1000 };
+  const state = createWindowState("chat", { state: "normal", canvas, bounds: { x: 120, y: 160, width: 560, height: 490 } });
+  const moved = moveWindow(state, -120, -160, canvas);
+  assert.equal(moved.snapTarget, "top");
+  assert.deepEqual(moved.bounds, { x: 0, y: 0, width: 900, height: 500 });
+  const alt = moveWindow(state, -120, -160, canvas, { altKey: true });
+  assert.equal(alt.snapTarget, null);
+  assert.deepEqual(alt.bounds, { x: 0, y: 0, width: 560, height: 490 });
+});

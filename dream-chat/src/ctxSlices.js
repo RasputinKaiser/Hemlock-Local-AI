@@ -83,7 +83,7 @@ export const WINDOW_CTX_KEYS = {
   ],
   activity: [
     "activityTypeFilter", "commandBusy", "events", "isDreaming", "isThinking",
-    "liveStream", "openWindow", "setActivityTypeFilter", "streamFrames",
+    "liveStream", "openWindow", "setActivityTypeFilter", "streamFrames", "messages", "task", "activeThreadId",
   ],
   receipts: [
     "changeSet", "commandBusy", "events", "latestReceiptEvent", "openWindow", "receiptRecords",

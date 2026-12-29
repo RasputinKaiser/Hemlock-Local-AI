@@ -11,7 +11,9 @@ export const APP_GROUPS = [
 ];
 
 export function dockApps(metadata, windows) {
-  return Object.entries(metadata).filter(([id]) => PINNED_APPS.includes(id) || (windows[id] && windows[id].state !== "closed"));
+  const pinned = PINNED_APPS.filter(id => Object.hasOwn(metadata, id)).map(id => [id, metadata[id]]);
+  const open = Object.entries(metadata).filter(([id]) => !PINNED_APPS.includes(id) && windows[id] && windows[id].state !== "closed");
+  return [...pinned, ...open];
 }
 
 export function shortcutApp(key) {
@@ -31,8 +33,12 @@ export function windowCycleOrder(windows) {
 // ⌘` walks front-to-back: from the focused window to the next one behind it,
 // wrapping at the back. With no focused window it lands on the frontmost.
 export function nextWindowInCycle(windows, activeId) {
-  const order = windowCycleOrder(windows);
-  if (order.length < 2) return null;
+  const frontToBack = windowCycleOrder(windows);
+  if (frontToBack.length < 2) return null;
+  if (!frontToBack.includes(activeId)) return frontToBack[0];
+  // Raising a window changes its z-order, so cycling by z-order would bounce between two.
+  const order = [...APP_SHORTCUTS.filter(id => frontToBack.includes(id)),
+    ...frontToBack.filter(id => !APP_SHORTCUTS.includes(id)).sort()];
   return order[(order.indexOf(activeId) + 1) % order.length];
 }
 

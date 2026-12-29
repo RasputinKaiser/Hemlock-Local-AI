@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Notification, ipcMain, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, Notification, ipcMain, shell, dialog } = require("electron");
+const {trainingSnapshot}=require("./cedar_training_monitor.cjs");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -46,6 +47,43 @@ const { runExperiment, EXPERIMENTS, suggestExperiments } = require("./physics_sa
 const { resolveExec, EXEC_OUTPUT_LIMIT } = require("./shell_exec.cjs");
 const { appendJsonlLine, quarantineCorruptFile, readJsonFile: readJsonDurable, readJsonlFile, writeFileAtomic, writeJsonAtomic } = require("./durable_io.cjs");
 
+const windowsGuiMode = process.platform === "win32" && process.env.HEMLOCK_WINDOWS_LOCAL_GUI === "1";
+const windowsWorkerHub = windowsGuiMode && process.env.HEMLOCK_WINDOWS_LAB_ROOT
+  ? require("./windows_model_hub.cjs").createWindowsModelHub(process.env.HEMLOCK_WINDOWS_LAB_ROOT) : null;
+if (windowsGuiMode && process.env.HEMLOCK_WINDOWS_GUI_DATA) {
+  const localGuiData = path.resolve(process.env.HEMLOCK_WINDOWS_GUI_DATA);
+  fs.mkdirSync(localGuiData, { recursive: true });
+  app.setPath("userData", localGuiData);
+}
+let windowsModelStarting = false;
+async function openWindowsModel(id, parent) {
+  const info=windowsWorkerHub?.list().find(item=>item.id===id);
+  if(!info?.ready) throw new Error("This local model is not ready.");
+  if(windowsModelStarting) throw new Error("Another local model is opening.");
+  if(id==="cedar"){openWindowsLocalChat(parent);return true;}
+  windowsModelStarting=true;
+  try {
+    const plan=await windowsWorkerHub.start(id);
+    const {openWindowsLocalWindow}=require("./windows_local_window.cjs");
+    openWindowsLocalWindow({...plan,modelTitle:info.title,record:recordWindowsObservation}, parent);
+    return true;
+  } finally { windowsModelStarting=false; }
+}
+function recordWindowsObservation(type,status,payload){
+  // Model-window telemetry is local audit history, not agent context, memory, or training input.
+  const event={schema:"hemlock.local.observation.v1",id:"obs-"+require("node:crypto").randomUUID(),sessionId,taskId:null,type,createdAt:new Date().toISOString(),source:"windows-local-chat",status,payload};
+  try{appendJsonlLine(sessionEventsPath,event);}
+  catch{console.warn("[hemlock] local observation could not be written");}
+}
+function openWindowsLocalChat(parent) {
+  const { openWindowsLocalWindow } = require("./windows_local_window.cjs");
+  return openWindowsLocalWindow({
+    baseUrl: process.env.HEMLOCK_WINDOWS_URL,
+    model: process.env.HEMLOCK_WINDOWS_MODEL,
+    driver: process.env.HEMLOCK_WINDOWS_DRIVER || "ollama",
+    record:recordWindowsObservation,
+  }, parent);
+}
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -436,7 +474,97 @@ function createWindow() {
     : isDev
       ? process.env.MAPLE_DEV_URL || "http://127.0.0.1:5173"
       : `file://${__dirname}/../dist/index.html`;
-  window.loadURL(url);
+  if (process.env.HEMLOCK_PROD_UI === "1" || app.isPackaged) {
+    window.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  } else {
+    window.loadURL(url);
+  }
+  if (windowsGuiMode) {
+    const openChat = () => {
+      try { openWindowsLocalChat(window); }
+      catch (error) { dialog.showErrorBox("Windows Local Chat", String(error.message || error)); }
+    };
+    let labBusy = false;
+    const runCedarLab = async () => {
+      if (labBusy) return;
+      labBusy = true;
+      try {
+        const { runTrial } = require("./windows_cedar_lab.cjs");
+        const { createWindowsLocalChat } = require("./windows_local_chat.cjs");
+        const lane = createWindowsLocalChat({
+          baseUrl: process.env.HEMLOCK_WINDOWS_URL,
+          model: process.env.HEMLOCK_WINDOWS_MODEL,
+          driver: process.env.HEMLOCK_WINDOWS_DRIVER || "ollama",
+        });
+        const receipt = await runTrial({chat: lane.chat, sandboxHome: process.env.HEMLOCK_CEDAR_EVAL_HOME});
+        const choice = await dialog.showMessageBox(window, {
+          title:"Cedar Lab", type:receipt.passed?"info":"warning",
+          message:receipt.passed?"Correction trial passed":"Correction trial did not pass",
+          detail:"A synthetic preview was checked. No settings changed and no private chat was exported. Trial: " + receipt.id,
+          buttons:["Open OpenEval", "Close"], defaultId:1, cancelId:1,
+        });
+        if (choice.response === 0) await shell.openExternal("http://127.0.0.1:3177/collection/replay?sourceId=hemlock&sessionId=" + encodeURIComponent(receipt.id));
+      } catch (error) {
+        dialog.showErrorBox("Cedar Lab", String(error.message || error));
+      } finally {
+        labBusy = false;
+      }
+    };
+    const labMenu = process.env.HEMLOCK_CEDAR_EVAL_HOME
+      ? [{label:"Run Cedar Correction Trial", click:runCedarLab}, {type:"separator"}] : [];
+    const workerMenu = !windowsWorkerHub ? [] : [{label:"Models",submenu:windowsWorkerHub.list().map(info=>({
+      label:info.title+(info.dream?"  [Dream]":""),
+      enabled:info.ready,
+      click:async()=>{
+        try {
+          await openWindowsModel(info.id,window);
+        } catch(error) {
+          dialog.showErrorBox("HemlockOS Models",String(error.message||error));
+        }
+      },
+    }))}];
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: "Hemlock", submenu: [{label:"Windows Local Chat", accelerator:"Ctrl+Shift+L", click:openChat}, ...labMenu, {role:"quit"}] },
+      ...workerMenu, { role:"editMenu" }, { role:"viewMenu" }, { role:"windowMenu" },
+    ]));
+    window.webContents.once("did-finish-load", () => {
+      console.log("[hemlock] Windows main renderer ready");
+      if (process.env.HEMLOCK_WINDOWS_HOME_SMOKE === "1") {
+        const runHomeSmoke = async () => {
+          const wc = window.webContents;
+          const state = await wc.executeJavaScript("(async()=>{for(let i=0;i<40&&!document.querySelector('.home-os h1');i++)await new Promise(r=>setTimeout(r,50));const q=s=>document.querySelector(s);const click=name=>{const el=[...document.querySelectorAll('.home-os button')].find(x=>x.textContent.trim()===name);if(!el)throw Error(name);el.click()};const started=q('.home-os h1')?.textContent;click('Models');for(let i=0;i<40&&!q('.home-model');i++)await new Promise(r=>setTimeout(r,50));const models=[...document.querySelectorAll('.home-model')].map(x=>x.innerText);click('Apps & files');await new Promise(r=>setTimeout(r,50));const access=q('.home-os h1')?.textContent;click('Workspace');await new Promise(r=>setTimeout(r,80));return {started,models,access,finished:q('.home-os h1')?.textContent,overflow:q('.home-os').scrollWidth>q('.home-os').clientWidth}})()");
+          if (state.started!=="Workspace" || state.finished!=="Workspace" || state.access!=="Apps & files" || state.models.length!==7 || state.overflow) throw Error(JSON.stringify(state));
+          console.log("[hemlock] Workspace Home navigation smoke PASS " + JSON.stringify(state));
+          await new Promise(resolve=>setTimeout(resolve,350));
+          const zoom = wc.getZoomFactor();
+          try {
+            wc.setZoomFactor(2);
+            await new Promise(resolve=>setTimeout(resolve,120));
+            const compact=await wc.executeJavaScript("(()=>{const home=document.querySelector('.home-os');const active=document.activeElement;return {overflow:home.scrollWidth>home.clientWidth,folder:!!home.querySelector('.home-primary'),heading:home.querySelector('h1').textContent,visible:home.clientHeight>0,focus:active?.tagName}})()");
+            if(compact.overflow||!compact.folder||!compact.visible||compact.heading!=="Workspace")throw Error("Compact workspace failed "+JSON.stringify(compact));
+            console.log("[hemlock] Workspace Home 200% smoke PASS "+JSON.stringify(compact));
+          } finally { wc.setZoomFactor(zoom); }
+          await new Promise(resolve=>setTimeout(resolve,180));
+          await wc.executeJavaScript("(async()=>{const h=document.querySelector('.home-os h1');h.focus();h.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,90));const key=document.activeElement?.textContent?.trim();if(key!=='Workspace home'||document.querySelector('.home-os'))throw Error('Focus after Escape: '+key);document.activeElement.click();await new Promise(r=>setTimeout(r,90));if(document.querySelector('.home-os h1')?.textContent!=='Workspace')throw Error('Workspace did not reopen');})()");
+          console.log("[hemlock] Workspace Home keyboard smoke PASS");
+          if(process.env.HEMLOCK_WINDOWS_OBSERVATION_SMOKE==="1"){
+            const tested = await wc.executeJavaScript("(async()=>{const sleep=()=>new Promise(r=>setTimeout(r,90));const click=(sel,label)=>{const b=[...document.querySelectorAll(sel)].find(x=>x.textContent.trim()===label);if(!b)throw Error(label+' not found');b.click()};click('.home-os button','Activity');await sleep();const all=()=>document.querySelector('.observation-desk');if(!all()||!all().innerText.includes('From recorded state'))throw Error('summary missing');click('.observation-desk button','Verbatim transcripts');await sleep();if(!all().innerText.includes('Visible user and model text'))throw Error('transcript missing');click('.observation-desk button','Scratchpad');await sleep();if(!all().innerText.includes('not added to prompts'))throw Error('scratchpad missing');click('.observation-desk button','Recorded telemetry');await sleep();const page=await window.mapleDesktop.observability.events({before:null});if(!Array.isArray(page.items)||!all().innerText.includes('Follow live'))throw Error('journal unavailable');click('.observation-desk button','Follow live');await sleep();if(!all().innerText.includes('Pause live refresh'))throw Error('monitor controls missing');click('.observation-desk button','Pause live refresh');await sleep();click('.desktop-strip button','Workspace home');return {journalRows:page.items.length,summary:true,verbatim:true,scratchpad:true,live:true}})()");
+            console.log("[hemlock] Observation desk smoke PASS "+JSON.stringify(tested));
+          }
+          await new Promise(resolve=>setTimeout(resolve,220));
+          const screenshot = await wc.capturePage();
+          fs.writeFileSync(path.join(process.env.HEMLOCK_DATA_DIR,"hemlock-workspace-home.png"), screenshot.toPNG());
+        };
+        void runHomeSmoke().catch(error=>console.error("[hemlock] Workspace Home navigation smoke FAIL " + error.message));
+      }
+
+      if (windowsWorkerHub) console.log("[hemlock] Windows model switchboard ready", windowsWorkerHub.list().map(v=>v.id+":"+(v.ready?"ready":"pending")).join(","));
+      if (Menu.getApplicationMenu()?.items.some(item => item.submenu?.items.some(child => child.label === "Run Cedar Correction Trial"))) {
+        console.log("[hemlock] Windows Cedar trial menu ready");
+      }
+      if (process.env.HEMLOCK_WINDOWS_OPEN_CHAT === "1") openChat();
+    });
+  }
   window.webContents.setWindowOpenHandler(({ url: target }) => {
     // Artifact previews are sandboxed renderer documents. No preview content
     // may create or redirect an external window; explicit app navigation can
@@ -3529,9 +3657,9 @@ const agentCommands = {
   "conversation.reset": { label: "Reset thread to fresh context", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{threadId?}" },
   "conversation.trim": { label: "Trim thread conversation tail", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{threadId?, keep?<=80, maxChars?}" },
   "provider.capacity": { label: "Set provider concurrency caps", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{caps:{provider:maxConcurrent}}" },
-  "thread.create": { label: "Create Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{title?, workspaceRoot?, projectId?|projectName?, autonomy?}" },
+  "thread.create": { label: "Create Hemlock thread", capability: "task", auto: false, approval: "plan", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{title?, workspaceRoot?, projectId?|projectName?, autonomy?}" },
   "thread.switch": { label: "Switch Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId}" },
-  "thread.rename": { label: "Rename Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, title}" },
+  "thread.rename": { label: "Rename Hemlock thread", capability: "task", auto: false, approval: "plan", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, title}" },
   "thread.pause": { label: "Pause Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, reason?}" },
   "thread.resume": { label: "Resume Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?}" },
   "thread.archive": { label: "Archive Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?}" },
@@ -3539,7 +3667,7 @@ const agentCommands = {
   "thread.cancel": { label: "Cancel Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?}" },
   "thread.checkpoints": { label: "List thread checkpoints", capability: "task", auto: true, approval: "none", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{threadId?}" },
   "thread.conversation": { label: "Read thread conversation tail", capability: "task", auto: true, approval: "none", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{threadId?, limit?<=200}" },
-  "thread.fork": { label: "Fork Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, title?}" },
+  "thread.fork": { label: "Fork Hemlock thread", capability: "task", auto: false, approval: "plan", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, title?}" },
   "thread.checkpoint.restore": { label: "Roll a thread back to a checkpoint", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{threadId?, checkpointId}" },
   "thread.delete": { label: "Delete Hemlock thread", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{threadId, force?}" },
   "project.list": { label: "List Hemlock projects", capability: "context", auto: true, approval: "none", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{}" },
@@ -3550,8 +3678,8 @@ const agentCommands = {
   // T8-F6: task.escalate-provider removed — single-lane policy, no provider switching.
   "suggestion.list": { label: "List Hemlock suggestions", capability: "context", auto: true, approval: "none", timeoutMs: 15000, countsAgainstBudget: false, inputHint: "{status?}" },
   "suggestion.accept": { label: "Accept Hemlock suggestion", capability: "task", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{suggestionId}" },
-  "suggestion.dismiss": { label: "Dismiss Hemlock suggestion", capability: "context", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{suggestionId}" },
-  "suggestion.snooze": { label: "Snooze Hemlock suggestion", capability: "context", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{suggestionId}" },
+  "suggestion.dismiss": { label: "Dismiss Hemlock suggestion", capability: "context", auto: false, approval: "plan", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{suggestionId}" },
+  "suggestion.snooze": { label: "Snooze Hemlock suggestion", capability: "context", auto: false, approval: "plan", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{suggestionId}" },
   "inference.respond": { label: "Run selected provider inference", capability: "inference", auto: true, approval: "none", timeoutMs: inferenceTimeoutMs, countsAgainstBudget: false, inputHint: "{query:\"user text\", refreshQuery?}" },
   "comparison.run": { label: "Compare last reply across lanes", capability: "read", auto: true, approval: "none", timeoutMs: inferenceTimeoutMs, countsAgainstBudget: false, inputHint: "{targetProvider?}" },
   "plan.propose": { label: "Propose bounded plan", capability: "task", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{rationale?, steps?:[{commandId, label}]}" },
@@ -3574,10 +3702,8 @@ const agentCommands = {
   "dream.dataset.preview": { label: "Preview Dream dataset composition", capability: "read", auto: true, approval: "none", timeoutMs: 120000, countsAgainstBudget: false, reversible: true, inputHint: "{facts?|examples?|conversation?, samples?:8}" },
   "dream.eval": { label: "Compare served model vs adapter on tool-use tasks", capability: "train", auto: false, approval: "explicit", timeoutMs: 600000, countsAgainstBudget: false, reversible: true, inputHint: "{adapterPath?: \"defaults to the active graft\"}" },
   "maple.launch": { label: "Launch Maple/Dream runtime", capability: "runtime", auto: false, approval: "explicit", timeoutMs: readinessTimeoutMs, countsAgainstBudget: false, reversible: true, inputHint: "{}" },
-  // Host-internal warm prefill: the ready/switch hooks call it freely (it is
-  // a 1-token cache seed, never a mutation), while a model-proposed call
-  // still rides the explicit-approval gate.
-  "maple.warm": { label: "Warm Maple prompt cache prefix", capability: "runtime", auto: false, approval: "explicit", timeoutMs: 120000, countsAgainstBudget: false, reversible: true, inputHint: "{reason?}" },
+  // Host-internal warm prefill: a 1-token cache seed, never a mutation.
+  "maple.warm": { label: "Warm Maple prompt cache prefix", capability: "runtime", auto: true, approval: "none", timeoutMs: 120000, countsAgainstBudget: false, reversible: true, inputHint: "{reason?}" },
   verify: { label: "Run verification", capability: "verify", auto: true, approval: "none", timeoutMs: 300000, inputHint: "{profile:\"app-build|diff-check|python-tests|lint|typecheck|npm-test\", workspaceRoot?}" },
   "shell.exec": { label: "Run a bounded workspace command", capability: "verify", auto: false, approval: "plan", timeoutMs: 60000, countsAgainstBudget: true, inputHint: "{command:\"git|rg|node|npm|python3|...\", args?:[...], cwd?:\"repo-relative\"}" },
   "change.prepare": { label: "Prepare isolated change set", capability: "write-preparation", auto: true, approval: "none", timeoutMs: 30000, reversible: true, inputHint: "{changeSetId?, patch?:\"unified diff\"}" },
@@ -3589,7 +3715,7 @@ const agentCommands = {
   "change.reject": { label: "Reject prepared change set", capability: "write-preparation", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{changeSetId, note?}" },
   "candidate.create": { label: "Create review candidate", capability: "context", auto: true, approval: "none", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{kind, title, summary, sourceRefs?:[], confidence?:0-1}" },
   "candidate.accept": { label: "Accept review candidate", capability: "task", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{candidateId}" },
-  "candidate.dismiss": { label: "Dismiss review candidate", capability: "context", auto: false, approval: "explicit", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{candidateId}" },
+  "candidate.dismiss": { label: "Dismiss review candidate", capability: "context", auto: false, approval: "plan", timeoutMs: 15000, countsAgainstBudget: false, reversible: true, inputHint: "{candidateId}" },
   cycle: { label: "Run one SIPS cycle", capability: "train", auto: false, approval: "explicit", timeoutMs: 900000, inputHint: "{objective, examples?:[{messages}], verifyProfile?, trainingProfile?:\"smoke|balanced|quality\"}" },
   dream: { label: "Run Dream", capability: "train", auto: false, approval: "explicit", timeoutMs: 900000, inputHint: "{profile?:\"smoke|balanced|quality\", facts?|examples?|conversation?, iters?}" },
   selfloop: { label: "Control self-loop", capability: "train", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{selfloopAction?:\"start|pause|resume|complete|record\", focus?, outcome?, receiptPath?}" },
@@ -3600,7 +3726,7 @@ const agentCommands = {
   remember: { label: "Record project lesson", capability: "memory", auto: true, approval: "none", timeoutMs: 30000, inputHint: "{body:\"reusable lesson\", title?, tags?, tier?}" },
   "memory.promote": { label: "Promote memory candidate", capability: "memory", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{targetId, note?}" },
   "memory.demote": { label: "Demote project lesson", capability: "memory", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{targetId, note?}" },
-  "memory.rollback": { label: "Rollback memory promotion", capability: "memory", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{targetId, note?}" },
+  "memory.rollback": { label: "Rollback memory promotion", capability: "memory", auto: false, approval: "explicit", timeoutMs: 30000, reversible: true, inputHint: "{targetId, note?}" },
   "memory.feedback": { label: "Record recall usefulness feedback", capability: "memory", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{recordId, kind:\"useful|irrelevant\", query?}" },
   "memory.select": { label: "Select fit memories for training data", capability: "memory", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{limit?, minFitness?, status?}" },
   "memory.list": { label: "List memory records with staleness and provenance", capability: "memory", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{includeDemoted?, includeAudit?, threshold?}" },
@@ -3609,24 +3735,24 @@ const agentCommands = {
   // "candidate" so promotion still goes through memory.promote and the
   // append-only ledger semantics are preserved.
   "memory.note": { label: "Record a memory note", capability: "memory", auto: false, approval: "plan", timeoutMs: 30000, countsAgainstBudget: true, reversible: true, inputHint: "{title, body, tags?, evidenceRefs?}" },
-  "artifact.create": { label: "Create task artifact", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{artifactId?, title, kind?:\"html|svg|text|markdown|json\", entrypoint?, mime?}" },
+  "artifact.create": { label: "Create task artifact", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{artifactId?, title, kind?:\"html|svg|text|markdown|json\", entrypoint?, mime?}" },
   // Artifact writes land in the reversible, task-scoped artifact store — a
   // strictly safer surface than code.apply (already plan-gated), so these run
   // under plan approval instead of per-action explicit approval.
-  "artifact.author": { label: "Author task artifact", capability: "artifact", auto: false, approval: "plan", timeoutMs: 30000, inputHint: "{source:\"complete self-contained HTML\"|{file:\"contents\"}, artifactId?, filename?, kind?}" },
-  "artifact.update": { label: "Update task artifact", capability: "artifact", auto: false, approval: "plan", timeoutMs: 30000, inputHint: "{artifactId?, source|patches:\"complete-file map\", repairFor?}" },
-  "artifact.restore": { label: "Restore a verified artifact revision", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{artifactId, revision}" },
-  "artifact.repair.retry": { label: "Retry artifact repair", capability: "artifact", auto: false, approval: "explicit", timeoutMs: 120000, countsAgainstBudget: false, inputHint: "{taskId?}" },
-  "artifact.repair.use-last-good": { label: "Use last good artifact revision", capability: "artifact", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{taskId?}" },
+  "artifact.author": { label: "Author task artifact", capability: "artifact", auto: false, approval: "plan", timeoutMs: 30000, reversible: true, inputHint: "{source:\"complete self-contained HTML\"|{file:\"contents\"}, artifactId?, filename?, kind?}" },
+  "artifact.update": { label: "Update task artifact", capability: "artifact", auto: false, approval: "plan", timeoutMs: 30000, reversible: true, inputHint: "{artifactId?, source|patches:\"complete-file map\", repairFor?}" },
+  "artifact.restore": { label: "Restore a verified artifact revision", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{artifactId, revision}" },
+  "artifact.repair.retry": { label: "Retry artifact repair", capability: "artifact", auto: false, approval: "plan", timeoutMs: 120000, countsAgainstBudget: false, reversible: true, inputHint: "{taskId?}" },
+  "artifact.repair.use-last-good": { label: "Use last good artifact revision", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{taskId?}" },
   "artifact.inspect": { label: "Inspect task artifact", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{artifactId?}" },
   "artifact.compare": { label: "Compare artifact revisions", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{artifactId?, from:revision, to?:revision}" },
-  "artifact.freeze": { label: "Freeze artifact revision", capability: "artifact", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{artifactId?}" },
-  "artifact.export": { label: "Export artifact change set", capability: "artifact", auto: false, approval: "explicit", timeoutMs: 30000, inputHint: "{artifactId?}" },
+  "artifact.freeze": { label: "Freeze artifact revision", capability: "artifact", auto: false, approval: "plan", timeoutMs: 30000, reversible: true, inputHint: "{artifactId?}" },
+  "artifact.export": { label: "Export artifact change set", capability: "artifact", auto: true, approval: "none", timeoutMs: 30000, reversible: true, inputHint: "{artifactId?}" },
   "changeset.apply": { label: "Apply an exported artifact change set to the thread repository", capability: "task", auto: false, approval: "explicit", timeoutMs: 60000, inputHint: "{changeSetId}" },
   "artifact.preview.open": { label: "Open isolated artifact preview", capability: "preview", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{artifactId?, revision?}" },
   "artifact.preview.inspect": { label: "Inspect isolated artifact preview", capability: "preview", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{sessionId?} or {inspection, digest?}" },
   "artifact.preview.interact": { label: "Interact with isolated artifact preview", capability: "preview", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{sessionId?, previewAction, ...actionInput}" },
-  "artifact.preview.stop": { label: "Stop isolated artifact preview", capability: "preview", auto: false, approval: "explicit", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{sessionId?, reason?}" },
+  "artifact.preview.stop": { label: "Stop isolated artifact preview", capability: "preview", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, reversible: true, inputHint: "{sessionId?, reason?}" },
   "experiment.run": { label: "Run a bounded world physics experiment", capability: "verify", auto: true, approval: "none", timeoutMs: 30000, inputHint: "{experiment:\"pendulum|projectile|orbit|spring|collision|terminal\", input?, seed?, hypothesis?}" },
   "experiment.note": { label: "Record an experiment finding into the Dream dataset", capability: "write", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{claim:\"what the world showed\", experimentId?, hypothesis?}" },
   "experiment.dataset": { label: "List recorded experiment findings", capability: "read", auto: true, approval: "none", timeoutMs: 30000, countsAgainstBudget: false, inputHint: "{limit?}" },
@@ -6387,8 +6513,33 @@ const workNotifier = createWorkNotifier({
 // See the Host UX comment block above for why this reads renderer-owned
 // localStorage state instead of a main-process window registry.
 ipcMain.handle("windows:list", () => readWorkspaceWindowList(mainWindow?.webContents));
+function assertWorkspaceHomeSender(event) {
+  const contents=mainWindow?.webContents;
+  if(!windowsGuiMode || !contents || event.sender!==contents || event.senderFrame!==contents.mainFrame) throw new Error("Local model controls require the main Windows workspace.");
+}
+ipcMain.handle("hemlock-home:training", event=>{
+  assertWorkspaceHomeSender(event);
+  return trainingSnapshot(process.env.HEMLOCK_WINDOWS_LAB_ROOT || path.join(os.homedir(),"Cedar-Lab"));
+});
+ipcMain.handle("hemlock-home:models", event=>{
+  assertWorkspaceHomeSender(event);
+  return (windowsWorkerHub?.list()||[]).map(({id,title,ready,dream})=>({id,title,ready,dream}));
+});
+ipcMain.handle("hemlock-home:open-model", (event,id)=>{
+  assertWorkspaceHomeSender(event);
+  if(typeof id!=="string" || !/^[a-z][a-z0-9]{0,23}$/.test(id)) throw new Error("Invalid local model.");
+  return openWindowsModel(id,mainWindow);
+});
 ipcMain.handle("agent:state", () => getAgentState());
-ipcMain.handle("agent:intent", (_event, payload = {}) => runAgentCommand("intent.submit", payload));
+ipcMain.handle("hemlock-observability:events",(event,input={})=>{
+ const wc=mainWindow?.webContents;
+ if(!wc||event.sender!==wc||event.senderFrame!==wc.mainFrame) throw new Error("Event journal is available only in the main Hemlock workspace.");
+ return require("./event_monitor.cjs").eventPage(sessionEventsPath,{before:input?.before??null,limit:24});
+});
+ipcMain.handle("agent:intent", (_event, payload = {}) => {
+  if (windowsGuiMode) throw new Error("Use Hemlock > Windows Local Chat for this runtime. Agent mode still requires Maple.");
+  return runAgentCommand("intent.submit", payload);
+});
 ipcMain.handle("agent:threads", (_event, payload = {}) => {
   const action = String(payload.action || "list");
   const command = action === "create" ? "thread.create" : action === "switch" ? "thread.switch" : action === "rename" ? "thread.rename" : action === "pause" ? "thread.pause" : action === "resume" ? "thread.resume" : action === "archive" ? "thread.archive" : action === "cancel" ? "thread.cancel" : "thread.list";
@@ -6538,7 +6689,7 @@ if (hasSingleInstanceLock) {
       console.error(reason);
       process.exit(1);
     });
-    if (app.isPackaged || process.env.MAPLE_AUTOSTART_SERVER === "1") {
+    if (!windowsGuiMode && (app.isPackaged || process.env.MAPLE_AUTOSTART_SERVER === "1")) {
       try {
         await startServer();
         // Adopted/spawned server: confirm readiness now so serverState is
@@ -6562,6 +6713,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  void windowsWorkerHub?.close();
   closeAgentSession();
   if (dreamProcess && !dreamProcess.killed) dreamProcess.kill("SIGTERM");
   if (serverProcess && !serverProcess.killed) serverProcess.kill("SIGTERM");
