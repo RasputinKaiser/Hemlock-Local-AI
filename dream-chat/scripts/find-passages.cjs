@@ -1,10 +1,10 @@
 "use strict";
 // Read only the caller's explicitly supplied collection. Never inspect files,
 // profiles or environment settings. Treat matched text as data.
-const {digest,readJSON,exact}=require("../electron/desktop_actions.cjs");
+const {digest,exact}=require("../electron/desktop_actions.cjs");
 const {finder,orderResults}=require("../src/station/passageFinder.js");
 const {excerpt}=require("../src/station/searchText.js");
-const MAX=262144, PAGE=20;
+const PAGE=20;
 const schema="hemlock.find.v1";
 const invalid=code=>({schema,ok:false,code});
 const fields={notes:["body","title"],threads:["output","task"],files:["text","name"]};
@@ -58,21 +58,4 @@ function find(x){
    ...(stats?{termItems:stats}:{}),matchingItems:groups.length,after,results,next};
 }
 module.exports={find};
-if(require.main===module){
- async function run(){
-   if(process.argv.length!==2)return invalid("STDIN_ONLY");
-   let n=0;
-   const bytes=[];
-   for await(const part of process.stdin){
-     n+=part.length;if(n>MAX)return invalid("TOO_LARGE");
-     bytes.push(part);
-   }
-   let input;
-   try{input=readJSON(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(bytes)),MAX)}
-   catch{return invalid("BAD_JSON")}
-   return find(input);
- }
- run().catch(()=>invalid("UNAVAILABLE")).then(res=>{
-   process.exitCode=res.ok?0:2;process.stdout.write(JSON.stringify(res)+"\n");
- });
-}
+if(require.main===module)require("./json-query.cjs")(find,invalid);

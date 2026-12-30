@@ -58,7 +58,12 @@ function SearchCheck({value:v,notes,count,locate,busy,call,answer}){
   </div>}
  </div>;
 }
-function ReadStep({step:s,id,req,answer,open}){
+const comparison={same:"Same tool response",changed:"Tool response changed",unknown:"Tool response comparison unavailable"};
+function ReturnNote({step}){
+ const {call,result}=step.again;
+ return <small className="read-comparison" data-result={result}>Same request as call {call}. {comparison[result]}.</small>;
+}
+function ReadStep({step:s,id,req,answer,open,paired}){
  const [found,show]=useState(null);
  const [busy,setBusy]=useState(false);
  const anchor=useId(),trigger=useRef(null);
@@ -105,6 +110,7 @@ function ReadStep({step:s,id,req,answer,open}){
     <div className="read-label"><strong>{kind}{s.hit?" · match "+s.hit:""}</strong> · {state}
       {!!s.excerpts&&<small>{s.excerpts===1?"1 excerpt":s.excerpts+" excerpts"} returned</small>}
       <small>{s.seen?"Included in call "+(s.call+1):"No later call verified"}</small>
+      {s.again&&!paired&&<ReturnNote step={s}/>}
       {s.replyIsId&&<small>The agent’s whole reply equals one of the result IDs.</small>}
     </div>
     {canCheck&&<button type="button" ref={trigger} aria-expanded={!!found} aria-controls={anchor} aria-disabled={busy}
@@ -130,7 +136,11 @@ function ReadStep({step:s,id,req,answer,open}){
 }
 export function CycleNotice({r,t}){
  const c=r.lookup?.cycle;
- if(!c)return null;
+ if(!c){
+   const last=r.lookup?.reads?.at(-1);
+   return last?.again&&r.phase==="pending"&&t.turns?.length===last.call?
+     <div className="read-return-live" role="status">Call {last.call} · <ReturnNote step={last}/></div>:null;
+ }
  const paused=r.phase==="pending"&&t.paused&&!t.inheritedPause&&c.paused&&t.turns?.length===c.last;
  return <div className="read-cycle" role="status">
    <strong><Icon name={paused?"pause":"warning"} size={18}/>{paused?"Paused after repeated reads":"Same "+(c.tools.length===2?"two reads":"read")+" three times"}</strong>
@@ -144,6 +154,28 @@ export function CycleNotice({r,t}){
 
 export function onlyEmptySearches(p){
  return !p.other&&!p.delegations&&p.reads.length>0&&p.reads.every(s=>s.seen&&s.coverage==="all"&&s.matches===0);
+}
+function ReadList({t,r,req,open}){
+ const {reads}=r.lookup,anchor=useId(),menu=useRef(null);
+ const [which,select]=useState(0);
+ const returns=reads.filter(s=>s.again),active=returns.find(s=>s.call===which);
+ const visible=active?reads.filter(s=>s.call===active.call||s.call===active.again.call):reads;
+ return <>
+   {returns.length>0&&<div className="read-revisits">
+     <label>Compare repeated requests
+       <select ref={menu} value={active?.call||0} aria-controls={anchor} onChange={e=>select(Number(e.target.value))}>
+         <option value={0}>All reads ({reads.length})</option>
+         {returns.map(s=><option key={s.call} value={s.call}>Calls {s.again.call} and {s.call}</option>)}
+       </select>
+     </label>
+     <small role="status" aria-atomic="true">{active?
+       "Showing calls "+active.again.call+" and "+active.call+". "+comparison[active.again.result]+".":
+       returns.length+(returns.length===1?" repeat":" repeats")+". Compare each with its most recent exact match."}</small>
+     {active&&<button type="button" onClick={()=>{select(0);menu.current?.focus()}}>Show all reads</button>}
+   </div>}
+   <ol id={anchor}>{visible.map(s=><ReadStep key={s.call} step={s} paired={!!active} id={t.id} req={req} open={open}
+      answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>
+ </>;
 }
 export function ReadEvidence({t,r,req,open}){
  const p=r.lookup;
@@ -164,8 +196,7 @@ export function ReadEvidence({t,r,req,open}){
    <CycleNotice r={r} t={t}/>
    {p.guide&&<small>{p.guide==="qwen-focused-v1"?"Focused lookup":"Qwen lookup"} · {p.notes?"Notes":"History"} · experimental</small>}
    <div className="read-heading"><Icon name={none?"warning":"search"} size={17}/><strong>{label}</strong></div>
-   {p.reads.length>0&&<ol>{p.reads.map(s=><ReadStep key={t.id+":"+s.call} step={s} id={t.id} req={req} open={open}
-      answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>}
+   {p.reads.length>0&&<ReadList key={t.id} {...{t,r,req,open}}/>}
    <small>{why}</small>
    {p.delivered===0&&<div className="read-help">
     {p.notes&&<button type="button" aria-haspopup="dialog" onClick={()=>open("notebook",{findSaved:true})}>Find a note</button>}

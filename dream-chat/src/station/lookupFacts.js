@@ -1,5 +1,6 @@
 import {focused,focusedFacts} from "./focusedFacts.js";
 import {readCycle} from "./readCycles.js";
+import {withReturns} from "./readReturns.js";
 
 // Same projection in Threads and threads.result. Keep source identifiers,
 // queries, arguments, excerpts and local fingerprints out of this summary.
@@ -37,7 +38,8 @@ function stopped(turn){
  if(turn?.finish!=="stop"||typeof turn.text!=="string"||turn.text.length>8192)return null;
  try{return JSON.parse(turn.text)}catch{return null}
 }
-export function lookupFacts(t){
+export function lookupFacts(t){return withReturns(t,project(t))}
+function project(t){
  const p=t?.lookupProof;
  if(p?.schema===3||p?.guide===focused)return focusedFacts(t);
  if(![1,2].includes(p?.schema)||typeof p.notes!=="boolean"||typeof p.threads!=="boolean"||!p.notes&&!p.threads||

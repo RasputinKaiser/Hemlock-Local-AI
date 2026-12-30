@@ -71,7 +71,9 @@ try{
  }else if(flags[0]==='--cycles'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==1||
-     row.requests!==7||row.checks?.length!==5||!row.checks.includes('resumed at call seven'))throw Error('Incomplete read-cycle check');
+     row.requests!==7||row.checks?.length!==7||!row.checks.includes('resumed at call seven')||
+     !row.checks.includes('compare a nonadjacent pair and return to all calls without rerunning')||
+     !row.checks.includes('find repeated requests with a keyboard at 200 percent'))throw Error('Incomplete read-cycle check');
  }else if(flags[0]==='--reads'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==0||

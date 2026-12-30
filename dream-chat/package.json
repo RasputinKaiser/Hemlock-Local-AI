@@ -22,6 +22,7 @@
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
     "plan:access": "node scripts/plan-access.cjs",
     "find:passages": "node scripts/find-passages.cjs",
+    "compare:calls": "node scripts/compare-calls.cjs",
     "smoke:task-access": "node scripts/smoke-access.cjs --task-access",
     "smoke:agent-drafts": "node scripts/smoke-access.cjs --agent-drafts",
     "smoke:unsent": "node scripts/smoke-access.cjs --unsent",
