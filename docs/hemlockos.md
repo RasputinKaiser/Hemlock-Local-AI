@@ -391,6 +391,31 @@ Each case takes one of two representations.
 
 A valid report exits 0 even when the edit fails. A malformed packet exits 2 with a code and zero-based case or step if known. `range.kind` is **available** for an open interval whose midpoint works for all cases, **blocked** when even the most optimistic target conflicts with a known protection limit or is out of reach, and **uncertain** otherwise. Equalities stay conservative. The `inIsolation` field checks each target separately. A projected change at a step only counts as the first change when no earlier step could differ. No output predicts the rewritten prose or grants access to apply an edit. Run `npm.cmd run smoke:edit-window` after building to check GUI and agent parity.
 
+## Verify a passage
+
+Open **Model Lab → Check edit strength → Check a passage by step**. Choose a draft and the final step you care about. Step 0 is the first decision. Use the jump buttons to check neighboring steps, or switch from the focused interval to the whole draft. The strength limit shown here applies just to this prefix. The overall edit still has to protect **every** required passage.
+
+For example, use the recorded Maple data at strength 0.4 and choose Passage A. The first possible change is 41. A known rival has overtaken the original choice by 44. The answers are **no** through 40, **unknown** through steps 41–43 and **yes** through 44. “Yes” means at least one decision changes at or before that step. Missing bounds appear as JSON `null`. This check can use scores beyond the end of the target because it covers the entire named draft. It stops making claims about new wording at the first possible difference.
+
+In **Compare an agent report**, paste only a JSON object with `answer`, `firstPossible` and `firstCertain`. The app checks the answer and the steps separately. After changing the question, choose **Compare here** to apply a saved report to the new values. **Select query** selects the input for the same calculation on the command line. The query omits the opinion. Keep private scores on the local machine.
+
+From `dream-chat`, try this PowerShell example. The deliberately incorrect answer gets the steps right and exits 3.
+
+```powershell
+$plan = Get-Content -Raw src/station/mapleWindow.json | ConvertFrom-Json
+$plan.strength = 0.4
+$query = @{
+  schema = 'hemlock.passage-check.v1'
+  plan = $plan
+  name = 'Passage A'
+  through = 41
+  report = @{ firstPossible = 41; firstCertain = 44; answer = 'yes' }
+}
+$query | ConvertTo-Json -Depth 12 -Compress | node scripts/check-passage.cjs
+```
+
+Send one UTF-8 JSON packet up to 264,192 bytes on stdin. `plan` is the full edit input described above. Use the exact draft name. Spell step numbers as unsigned base-ten integers without a decimal point or exponent. `report` is optional. Exit 0 returns the calculation alone or confirms a matching report. Exit 2 rejects an invalid input. Exit 3 still returns the calculation with `comparison.matches` false. Inspect `boundsMatch` and `answerMatches` inside `comparison`. This verifies a claim against supplied scores. It neither authenticates those scores nor calls an agent or edits a model.
+
 ## Ask an agent to check an edit
 
 In **Model Lab → Check edit strength**, pick a built-in example, choose a strength and select **Prepare agent check**. Inspect the proposed question, agent and permission before submitting it. Opening the draft makes no model call. The one-task permission `readEditForecast` lets a root agent ask for either built-in example at any strength in [0, 1]. It cannot be combined with other permissions, delegated, or used to read your pasted data, open a file or apply an edit.
@@ -542,7 +567,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and compares nonconsecutive calls from the archive by keyboard at 200% scale. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, search and keyboard navigation to the original note or reply, and refusal of a changed source at 200%. |
 | `npm.cmd run smoke:forecast` | Use a scripted responder to check the keyboard handoff, isolated permission, call evidence and saved calculations. |
-| `npm.cmd run smoke:edit-window` | Exercise the pinned Maple projection, keyboard input, per-draft limits, agent JSON parity and 200% contrast view. |
+| `npm.cmd run smoke:edit-window` | Exercise the pinned Maple projection, keyboard input, per-draft limits, passage checks, report disagreement, agent JSON parity and 200% contrast view. |
 | `npm.cmd run smoke:reader` | Follows a saved hit through Reader, selects the matching file range and tests focus, a dirty draft and 200% high contrast. |
 | `npm.cmd run smoke:passages` | Checks ranked term search, source selection, updated collections, keyboard cycling and 200% reflow against the agent reader. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |

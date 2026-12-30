@@ -128,29 +128,82 @@ export function checkWindow(plan){
  }catch(err){return windowError(err.message,where)}
 }
 
+// A passage check spans every supplied step of one draft. checkWindow stops at
+// the end of a target when deciding if the edit reached it. Those are different
+// questions, especially for a later, unrelated change.
+export const passageSchema="hemlock.passage-check.v1";
+export const passageError=(code,extra={})=>({schema:passageSchema,ok:false,code,...extra,nativeRun:false,approved:false});
+export function throughAnswer({firstPossible,firstCertain},through){
+ if(firstCertain!==null&&firstCertain<=through)return "yes";
+ if(firstPossible===null||firstPossible>through)return "no";
+ return "unknown";
+}
+export function checkPassage(q){
+ const fields=["schema","plan","name","through"];
+ const has=only(q,...fields,"report");
+ if((!has&&!only(q,...fields))||q.schema!==passageSchema)return passageError("INPUT");
+ const {plan,name,through}=q;
+ const r=checkWindow(plan);
+ if(!r.ok)return passageError("PLAN",{issue:r.code,...(r.case!=null?{case:r.case}:{}),...(r.at!=null?{at:r.at}:{})});
+ const draft=plan.cases.find(c=>c.name===name);
+ if(!draft)return passageError("DRAFT");
+ const {length,window}=draft;
+ if(!Number.isSafeInteger(through)||through<0||through>=length)return passageError("STEP",{last:length-1});
+ const {strength}=r;
+ const full=examine({...draft,window:null},strength,{},new Set());
+ const {firstPossible,firstCertain}=full;
+ const answer=throughAnswer(full,through);
+ const part={...draft,length:through+1,window:null};
+ const type=Object.hasOwn(draft,"bounds")?"bounds":"rows";
+ part[type]=draft[type].slice(0,through+1);
+ const limit=examine(part,strength,{},new Set()).protect;
+ let comparison=null;
+ if(has){
+   const v=q.report,step=t=>t===null||(Number.isSafeInteger(t)&&t>=0&&t<length);
+   if(!only(v,"answer","firstPossible","firstCertain")||!["yes","no","unknown"].includes(v.answer)||
+       !step(v.firstPossible)||!step(v.firstCertain))return passageError("REPORT");
+   const boundsMatch=v.firstPossible===firstPossible&&v.firstCertain===firstCertain;
+   const answerMatches=v.answer===answer;
+   comparison={matches:boundsMatch&&answerMatches,boundsMatch,answerMatches};
+ }
+ return {schema:passageSchema,ok:true,nativeRun:false,approved:false,name,length,window,through,strength,
+    answer,firstPossible,firstCertain,unchangedSteps:firstPossible??length,limit,comparison};
+}
+
 // The desktop and CLI consume the same bounded UTF-8 JSON object.
 // Reject duplicate keys, including two different spellings of the same key.
-export function readWindow(raw){
- if(typeof raw!=="string")return windowError("BAD_JSON");
- if(raw.length>maxWindowBytes||new TextEncoder().encode(raw).length>maxWindowBytes)return windowError("TOO_LARGE");
+export const readWindow=raw=>decode(raw,maxWindowBytes,windowError,checkWindow);
+// Check the original spelling on input. JSON.parse alone rounds e.g.
+// 2.0000000000000001 or 1e-500 to a valid, but different, step.
+function stepSource(key,value,context){
+ if((key==="through"||key==="firstPossible"||key==="firstCertain")&&
+    Number.isInteger(value)&&String(value)!==context?.source)throw Error("STEP");
+ return value;
+}
+export const maxPassageBytes=maxWindowBytes+2048;
+export const readPassage=raw=>decode(raw,maxPassageBytes,passageError,checkPassage,stepSource);
+export const comparePassage=(q,raw)=>decode(raw,1024,passageError,report=>checkPassage({...q,report}),stepSource);
+function decode(raw,maxBytes,invalid,check,reviver){
+ if(typeof raw!=="string")return invalid("BAD_JSON");
+ if(raw.length>maxBytes||new TextEncoder().encode(raw).length>maxBytes)return invalid("TOO_LARGE");
  try{
    if(raw.startsWith("\ufeff"))raw=raw.slice(1);
-   const x=JSON.parse(raw);
+   const x=JSON.parse(raw,reviver);
    const levels=[];
    for(const match of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)){
      const t=match[0];
      if(t==="{"||t==="["){
-       if(levels.length===24)return windowError("BAD_JSON");
+       if(levels.length===24)return invalid("BAD_JSON");
        levels.push(new Set());
      }else if(t==="}"||t==="]")levels.pop();
      else if(/^\s*:/.test(raw.slice(match.index+t.length))){
        const key=JSON.parse(t),seen=levels.at(-1);
-       if(seen.has(key))return windowError("BAD_JSON");
+       if(seen.has(key))return invalid("BAD_JSON");
        seen.add(key);
      }
    }
-   return checkWindow(x);
- }catch{return windowError("BAD_JSON")}
+   return check(x);
+ }catch{return invalid("BAD_JSON")}
 }
 
 export function exampleWindow(){

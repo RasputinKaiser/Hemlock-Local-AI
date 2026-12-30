@@ -95,7 +95,8 @@ try{
  }else if(flags[0]==='--edit-window'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.profile!=='disposable'||row.authorizations!==0||row.requests!==0||
-     row.checks?.length!==10||!row.checks.includes('the packaged projection and the agent report agree')||
+     row.checks?.length!==11||!row.checks.includes('the packaged projection and the agent report agree')||
+     !row.checks.includes('a named passage changes at step eight and a contradictory verdict is flagged')||
      !row.checks.includes('200 percent with no hidden decisions or horizontal scroll')||
      !row.checks.includes('edits invalidate the previous report and duplicate keys fail closed')||
      !row.checks.includes('filter and focus restored without a model, request or trial'))throw Error('Incomplete edit forecast');
