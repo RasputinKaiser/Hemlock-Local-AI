@@ -2,7 +2,7 @@
 
 HemlockOS puts local agents, their work and the evidence for model changes in the same desktop. The fastest tour starts with a writing problem. Maple has repeated a sentence. Before reaching for a weight edit, check whether the writer actually asked for a refrain.
 
-[Three short films and the development log](https://making-of-hemlockos.asputinkaiser.chatgpt.site) · [Repository](../README.md) · [Apple Silicon setup](getting-started.md)
+[Short films and the development log](https://making-of-hemlockos.asputinkaiser.chatgpt.site) · [Repository](../README.md) · [Apple Silicon setup](getting-started.md)
 
 ![Model Lab on the development workstation](hemlockos/model-lab.png)
 
@@ -25,7 +25,36 @@ npm and Electron need access to download dependencies on first use. After instal
 
 Open **Model Lab → Letter workshop** and compare two drafts. Check **Decisions** against the draft that was current at the time. Use **Rows** to see what changed and **Preflight** to check a proposed text span. A token prediction can be correct even when the continuation fails the brief.
 
-The desktop also supports **Ctrl + K** to find apps, side-by-side windows, versioned files, a notebook, experiments, plugin controls and a history of actions. Open **App Map** to see what agents can ask the host to do. A grant to read a file does not grant write permission.
+Press **Ctrl + K** to open an app. Press **F1** for keyboard shortcuts and open **Settings** to adjust content size up to 200%, use higher contrast or reduce window motion.
+
+## Edit and review a file
+
+1. In **Files**, press **Ctrl + N**, enter `ferry.md`, and press Tab. Write “The boat waited. The horn sounded. The horn sounded.” Press **Ctrl + S** to save v1.
+2. Open **Check repeats** and select the later copy. **Ctrl + F** uses the selected text and keeps the second occurrence targeted. Replace or remove just that match. Undo is available in this draft. Save the revision to add v2.
+3. Open **Compare**, inspect the two versions, then use v1 as a draft if you want the earlier text back. Saving adds v3. The older versions remain available. If another task changed the file, compare or rename your copy before saving.
+4. With a current saved version open, **Agent review** offers **Check the writing**, **Compare versions** and **Suggest one change**. Each prepares a task for that file. Review the task, pick an available model and check local availability before starting it. A live run needs a configured local model and a separate confirmation. The first three steps work offline without model files.
+
+**Suggest one change** gives this task access to the selected version, with no directory listing, other files, delegation or app controls. The model must read the area it wants to change. The proposed passage must match exactly once. Inspect the saved and proposed text, the task and the observed tool results before you decide. **Approve once** permits that replacement only. Declining ends the task. A stale version blocks the change. A successful save and the model reading the saved contents back are separate events in the task history.
+
+In **Plugins**, search for a command such as `files.replace`. Check the input example, access requirements and whether an action needs review. The guide derives ordinary routes from the same permission checks used by the host. Availability still depends on the task, its parent, enabled plugins and the current data. A task with access to one file has narrower choices than the general guide. Agents can locate text, check repetitions, read an earlier revision with history access and request pages of long results. A changed result invalidates the old page cursor.
+
+| Task | Keys |
+| --- | --- |
+| Search saved files and notes by name or text | Ctrl + Shift + F |
+| Search desktop actions | Ctrl + Shift + P |
+| Move among system bar, app and Dock | F6 or Shift + F6 |
+| Move among open windows | Ctrl + Tab or Ctrl + Shift + Tab |
+| Move through Dock items or open window actions | Left and Right, Home or End, then Shift + F10 |
+| Tile side by side, maximize or restore | Ctrl + Alt + Left, Right, Up or Down |
+| Show the desktop or bring windows back | Ctrl + Alt + D |
+| New file in Files or draft in Notebook | Ctrl + N |
+| Editor, version history, repeats or agent review | Alt + 1, 2, 3 or 4 |
+| Move between matches in Files | F3 or Shift + F3 |
+| Request a local run from the task or chat box | Ctrl + Enter |
+| Go to pending changes for review | Ctrl + Shift + R |
+| Increase, reduce or reset content size | Ctrl + Plus, Minus or 0 |
+
+**Esc** dismisses the launcher and returns to the previous control. To resize a window with the keyboard, focus its resize control, choose an edge with Enter and use the arrow keys. Hold Shift for larger steps.
 
 ## Inspect a repeating phrase
 
@@ -119,6 +148,8 @@ Run these checks in `dream-chat`.
 | --- | --- |
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
+| `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
+| `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
 | `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, checks phrase highlighting and clearing, opens a blind request and confirms the host rejects an unregistered action. |
 | `npm.cmd run test:os:lab` | Requires the pinned interpreter and both local inputs. Runs row experiments on disposable copies. |
 | `npm.cmd run test:os:archive` | Requires original local archives and matching producer versions. Missing or changed evidence fails the replay. |

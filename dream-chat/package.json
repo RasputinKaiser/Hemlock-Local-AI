@@ -13,6 +13,7 @@
     "replay:os": "node scripts/replay-desk.cjs",
     "doctor:os": "node scripts/check-os.cjs --doctor",
     "smoke:os": "node scripts/smoke-os.cjs",
+    "smoke:access": "node scripts/smoke-access.cjs",
     "test:os": "node scripts/test-os.cjs",
     "test:os:lab": "node scripts/test-os.cjs --prepared",
     "test:os:archive": "node scripts/test-os.cjs --archive",

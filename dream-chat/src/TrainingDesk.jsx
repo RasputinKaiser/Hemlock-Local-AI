@@ -76,7 +76,7 @@ export function TrainingDesk({api}) {
    <section className="training-panel">
     <h3>Held-out prediction</h3>
     <p className="training-secondary">Lower bits/token is better. Higher top-1 is better.</p>
-    {latest?.metrics?.length?<div className="training-table-wrap"><table>
+    {latest?.metrics?.length?<div className="training-table-wrap" tabIndex={0} role="region" aria-label="Held-out scores by corpus"><table>
      <caption className="training-sr">Held-out scores at step {show(latest.step)}</caption>
      <thead><tr><th scope="col">Corpus</th><th scope="col">Bits/token ↓</th><th scope="col">Top-1 ↑</th></tr></thead>
      <tbody>{latest.metrics.map(m=><tr key={m.id}><th scope="row">{m.label}</th><td>{bits(m.bits)}{baseIndex[m.id]&&latest.step!==0&&<small>from {bits(baseIndex[m.id].bits)}</small>}</td><td>{pct(m.hit)}</td></tr>)}</tbody>

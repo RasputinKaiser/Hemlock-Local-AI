@@ -344,7 +344,8 @@ app.whenReady().then(async()=>{
    await screenshot("files");
    ok("CSV sample, versioned save, numeric plugin summary and notebook export");
    await click(".files .page-head .actions button");
-   assert.equal(desk().focus,"crew");assert.deepEqual(desk().suggestion.permissions,["readFiles"]);
+   assert.equal(desk().focus,"crew");assert.deepEqual(desk().suggestion.permissions,["oneFile"]);
+   assert.deepEqual(desk().suggestion.fileFocus,{name:"harvest.csv",version:1,kind:"review"});
    assert.equal(desk().agentPool.length,4);
    await click('[data-window-id="crew"] .sheet .primary');
    assert.match(await js("document.querySelector('.window-crew textarea').value"),/harvest[.]csv/);

@@ -191,7 +191,7 @@ thead th{font-weight:600;color:var(--muted)}
 .families .episode{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;width:100%;gap:2px;font-size:12px;padding:5px 6px;margin-top:6px}
 .episode small{font-size:11px}
 .sheet,.composer,.branch{padding:15px;margin:13px 0}
-.branch.child{border-left:3px solid #669b7e;background:#f4f7ee}
+.branch.child{border-color:#aec5b3;background:#f4f7ee}
 .branch .row{padding-top:0}
 .branch .actions{margin:0}
 .phase{color:#7c621e;padding:3px 6px;border-radius:5px;background:#f8edcc;font-size:11px;font-weight:600}
@@ -256,7 +256,6 @@ thead th{font-weight:600;color:var(--muted)}
 .effects{font-size:12px;border-left:3px solid #4c8e6f;margin:12px 0;padding-left:10px}.effects small{display:block}
 .file-panes{display:grid;grid-template-columns:minmax(150px,27%) minmax(0,1fr);gap:17px}
 .file-panes input{margin-bottom:9px}
-.file-panes aside{min-width:0}
 .file-panes .file-text{font:13px/1.55 var(--mono);margin-bottom:8px;resize:vertical;white-space:pre-wrap}
 .file-list{display:grid;gap:5px;max-height:400px;overflow:auto}
 .file-list button{display:grid;gap:2px;justify-items:start;justify-content:start;white-space:normal;overflow-wrap:anywhere;text-align:left}

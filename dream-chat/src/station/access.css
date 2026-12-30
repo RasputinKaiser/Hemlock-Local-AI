@@ -1,0 +1,133 @@
+.window-body {zoom:var(--reading-scale,1);scrollbar-color:#63776d transparent}
+.window-body:focus-visible {outline-offset:-3px}
+.window-body :is(input,select,textarea,button,summary,[tabindex]) {scroll-margin-block:10px}
+.window-body :is(input,select,textarea) {max-width:100%}
+.window-body [hidden] {display:none!important}
+.station .window-body :is(.actions,.section-line,.choices,.permissions) {min-width:0}
+.station .window-body .actions {flex-wrap:wrap}
+.window-body :where(button,label,select,input) {max-inline-size:100%;overflow-wrap:anywhere}
+.station .window-body :is(.ex-empty .actions,.ex-desk nav) {flex-wrap:wrap}
+.ex-empty .actions {margin-top:12px}
+.window-body .ex-desk {min-width:0}
+.station .window-body :is(.file-modes button,.launch-list button,.settings-page button) {height:auto}
+.window-body :where(a,button,summary) {min-height:28px}
+.station :where(.window-menu,.launcher) button:focus-visible {outline-offset:-3px}
+.station .search-box button {padding:4px 5px;border:0;background:transparent;min-width:38px}
+.search-modes {display:flex;gap:3px;flex:none;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.search-modes button {border-color:transparent;background:none;color:#3a584b;min-height:34px;padding:5px 12px}
+.search-modes button[aria-pressed=true] {background:#dbeade;border-color:#adc6b5;color:#0e442e}
+.launcher .app-grid {margin-top:9px}
+.launch-list {overflow-y:auto;min-height:0;padding:7px 2px 2px;overscroll-behavior:contain}
+.launch-list button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;width:100%;text-align:left;align-items:center;background:none;border-color:transparent;overflow-wrap:anywhere}
+.launch-list button[data-picked=true] {background:#e1ebde;border-color:#91b19c}
+.launch-list small {font-weight:500}
+.launcher-hint {flex:none;padding:11px 5px 0;margin-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.launcher .search-box {margin-bottom:10px}
+.launcher .search-box input[type=search] {font-size:16px}
+.launcher .search-box button:hover {background:#e1ebde}
+.work-summary,.work-heading,.work-link,.draft-choice,.command-search {min-width:0}
+.work-summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:16px 0 20px;border-block:1px solid #cad9cd;margin-bottom:10px}
+.work-summary h2 {margin-block:5px}
+.work-heading {margin:20px 0 0}
+.work-heading h3 {margin:0}
+button.work-link {justify-content:flex-start;align-items:center;text-align:left;gap:12px;overflow-wrap:anywhere}
+button.work-link>div {flex:1;min-width:70px}
+button.work-link+.actions {margin-top:14px}
+.notebook article[data-highlight=true],.draft-choice {border-left:4px solid var(--forest);background:#f3f7ef}
+.draft-choice {padding:12px;margin:10px 0}
+.draft-choice .actions {margin-top:8px}
+.command-guide {margin-top:26px;border-top:1px solid var(--line);padding-top:8px}
+.command-search {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.command-search input {flex:1 1 200px;min-width:0}
+.command-search select {min-width:0;width:auto}
+.command-guide summary {padding:8px 0;overflow-wrap:anywhere}
+.command-guide summary small {display:inline-block;margin-inline-start:12px}
+.command-guide details>p {overflow-wrap:anywhere}
+.command-guide pre {font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#eef2ec;color:#193a2a}
+.settings-page h2 {margin:23px 0 8px}
+.settings-page .row {padding:12px 0;row-gap:6px}
+.settings-page select {width:auto}
+.settings-page .row>button {min-width:64px}
+.settings-page .row>button[aria-checked=true] {background:var(--forest);color:white}
+.settings-page .row+small {display:block;margin-top:7px}
+.key-guide dd {margin:0}
+.key-guide kbd {white-space:normal;display:inline-block}
+@container app (max-width:380px) {
+ .window-body>.page {padding:16px}
+ .settings-page .themes {grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));flex-wrap:wrap}
+ .settings-page .themes button {min-width:0}
+ .command-guide summary small {margin-left:5px}
+ .command-search select {width:100%}
+ .page .section-line {flex-wrap:wrap}
+}
+@media (max-width:520px) {
+ .launch-list button {grid-template-columns:auto minmax(0,1fr);row-gap:2px}
+ .launch-list .os-glyph {grid-row:1/3}
+ .launch-list small {grid-column:2}
+ .search-modes button {padding:5px 8px;font-size:12px}
+}
+@media (max-height:445px) {
+ .launcher {padding:10px}
+ .launcher-hint {display:none}
+ .launcher .app-grid {margin-top:2px}
+ .search-modes {padding-bottom:3px}
+}
+.station.high-contrast {--ink:#061813;--muted:#223a30;--paper:#fff;--forest:#053b26;--line:#74857c;color:#071c12}
+.high-contrast :is(.top,.widget,.dock) {background:#071e16;color:white;backdrop-filter:none}
+.high-contrast :is(.top,.widget,.dock) :is(small,time,kbd) {color:white}
+.high-contrast .os-window,.high-contrast :is(.launcher,.window-menu) {background:#fff;border-color:#102516}
+.high-contrast .window-bar {background:#eaf3e9;color:#082518}
+.high-contrast :is(.window-body,.launcher,.window-bar) :is(button,select,textarea,input,details) {border-color:#586c5e}
+.high-contrast :is(.window-body,.launcher) :is(button[aria-pressed=true],button[data-picked=true],.primary) {background:#073a28;color:white;border-color:#061914}
+.high-contrast :is(.window-body,.launcher) :is(button[aria-pressed=true],button[data-picked=true],.primary) :is(span:not(.os-glyph),small,strong) {color:inherit}
+.high-contrast :focus-visible {outline:3px solid #00379c;outline-offset:-3px;box-shadow:inset 0 0 0 5px white}
+.high-contrast :is(.top,.dock,.widget,.shortcuts) button:focus-visible {outline-color:#ffeb85;box-shadow:none}
+.high-contrast button:disabled {opacity:.69;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce) {
+ .station *,.station *::before,.station *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media (forced-colors:active) {
+ .station :focus-visible,.station .search-box:focus-within {outline:3px solid Highlight!important;outline-offset:-3px}
+ .station :is([data-picked=true],[aria-checked=true],[aria-pressed=true]) {outline:2px solid Highlight;outline-offset:-2px}
+ .station :is(.os-window,.launcher,.widget,.window-menu) {border:1px solid CanvasText}
+ .station :is(.launcher,.window-body) button:disabled {color:GrayText;opacity:1}
+ .station ins {text-decoration:underline double}
+ .station del {text-decoration:line-through}
+}
+.command-guide summary code {display:inline;font:500 13px var(--mono);white-space:normal;padding:0;color:inherit}
+.command-guide summary small {font-size:12px;color:#27563c}
+.command-guide summary:focus-visible,.review-inbox:focus-visible,.window-body details summary:focus-visible {outline-offset:-2px}
+.command-guide details {padding:0 0 5px}
+.proposal .has-comparison {border-block:1px solid #ddd6bd;margin-bottom:10px;gap:4px 18px}
+.proposal .has-comparison details>summary {line-height:1.5;display:list-item;align-content:center}
+.proposal .has-comparison details {margin:3px 0}
+.proposal .review-scope {font-size:14px}
+.proposal .has-comparison>section {min-width:0}
+@container app (max-width:380px) {
+ .review-inbox .proposal,.review-inbox .change-detail,.response-option.file-access {padding:8px}
+ .proposal :is(code,pre),.command-guide code {white-space:pre-wrap;overflow-wrap:anywhere}
+ .file-panes .section-line,.rev-summary {gap:6px}
+}
+.section-label {font:700 15px/1.4 "DM Sans",Segoe UI,sans-serif;letter-spacing:normal;margin:15px 0 10px}
+:is(.section-line,.work-heading) .section-label {margin:0}
+.file-index {min-width:0}
+.window-body label:has(input[type=checkbox]) {min-height:32px;gap:7px;cursor:pointer}
+.window-body label:has(input[type=checkbox]:disabled) {cursor:default}
+.window-body input[type=checkbox] {display:inline-block;margin:1px;width:18px;height:18px;flex:none;accent-color:var(--forest)}
+.window-body .permissions {gap:5px 18px}
+.window-body .conversation:focus-visible {outline-offset:-3px}
+.effect-item .actions {font-size:13px;align-items:center}
+.effect-item .actions span {color:var(--muted)}
+@media(pointer:coarse) {
+ .window-body :is(button,summary,input[type=text],select,input[type=search],input[type=number],label:has(input[type=checkbox])) {min-height:44px}
+ .window-body input[type=checkbox] {width:24px;height:24px}
+}
+.os-window[data-covered=true] {cursor:pointer}
+.os-window[data-covered=true] .window-bar {color:#435c52}
+.os-window[data-covered=true] .window-body {user-select:none}
+.station :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+.station.high-contrast :is(input,textarea)::placeholder {color:#354c42}
+.station .file-text[data-code="false"] {font:15px/1.6 "DM Sans",Segoe UI,sans-serif}
+@media (forced-colors:active) {
+ .station :is(input,textarea)::placeholder {color:GrayText}
+}

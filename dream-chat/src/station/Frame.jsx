@@ -1,8 +1,9 @@
 // Windows edition, adapted from the current in-progress components/WindowFrame.jsx.
-import React from "react";
+import React,{useState} from "react";
 import { Icon } from "../components/Icons.jsx";
 
-export function WindowFrame({ windowState, meta, active, dragging, resizing, onFocus, onDragStart, onResizeStart, onResize, onActions, onMinimize, onMaximize, onClose, children }) {
+export function WindowFrame({ windowState, meta, active, covered=false, dragging, resizing, onFocus, onDragStart, onResizeStart, onResize, onActions, onMinimize, onMaximize, onClose, children }) {
+  const [edgeFocus,focusEdge]=useState("bottom-right");
   // The dock is the only minimized representation: no hidden body, titlebar, or
   // focusable descendants should remain in the workspace/accessibility tree.
   if (!windowState || ["closed", "minimized"].includes(windowState.state)) return null;
@@ -28,6 +29,13 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
   const primaryPointer = (event) => event.button === 0 && event.isPrimary !== false;
   function resizeWithKeyboard(event, edge) {
     if (!onResize || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key==="Enter"||event.key===" ") {
+      event.preventDefault();
+      const handles=Array.from(event.currentTarget.parentElement.querySelectorAll(".window-resize-handle"));
+      const index=handles.indexOf(event.currentTarget);
+      handles[(index+(event.shiftKey?-1:1)+handles.length)%handles.length]?.focus();
+      return;
+    }
     const step = event.shiftKey ? 50 : 10;
     const dx = /left|right/.test(edge) ? ({ ArrowLeft: -step, ArrowRight: step }[event.key] || 0) : 0;
     const dy = /top|bottom/.test(edge) ? ({ ArrowUp: -step, ArrowDown: step }[event.key] || 0) : 0;
@@ -41,13 +49,16 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
       data-placement={maximized ? "maximized" : tiled ? windowState.snapTarget : "floating"}
       className={`os-window window-${id} ${active ? "is-active" : ""} ${maximized ? "is-maximized" : ""} ${dragging ? "is-dragging" : ""} ${resizing ? "is-resizing" : ""}`}
       data-window-id={id}
+      data-covered={covered||undefined}
+      aria-hidden={covered||undefined}
       style={style}
       aria-label={meta.label}
+      role="region"
       aria-roledescription="window"
       onPointerDownCapture={(event) => { if (primaryPointer(event)) raiseWindow(); }}
       onFocusCapture={raiseWindow}
     >
-      <header className="window-bar" tabIndex={-1} title={`${meta.label} · drag to move, double-click to ${maximized ? "restore" : "fill"} the workspace`} onPointerDown={(event) => { if (primaryPointer(event)) onDragStart(event, id); }} onDoubleClick={() => onMaximize(id)} onContextMenu={(event) => { if (!onActions) return; event.preventDefault(); onActions(id, event.currentTarget.querySelector('.window-actions-trigger')); }}>
+      <header inert={covered} className="window-bar" tabIndex={-1} title={`${meta.label} · drag to move, double-click to ${maximized ? "restore" : "fill"} the workspace`} onPointerDown={(event) => { if (primaryPointer(event)) onDragStart(event, id); }} onDoubleClick={() => onMaximize(id)} onContextMenu={(event) => { if (!onActions) return; event.preventDefault(); onActions(id, event.currentTarget.querySelector('.window-actions-trigger')); }}>
         <div className="window-title">
           <span className={`window-glyph glyph-${meta.tone || "green"}`}><Icon name={meta.icon} size={14} /></span>
           <strong>{meta.label}</strong>
@@ -60,12 +71,13 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
           <button type="button" onClick={() => onClose(id)} aria-label={`Close ${meta.label}`} title="Close window · Ctrl + Alt + W"><Icon name="close" size={16} /></button>
         </div>
       </header>
-      <div className="window-body">{children}</div>
-      {!maximized && resizeEdges.map((edge) => <button
+      <div inert={covered} className="window-body" tabIndex={-1} role="group" aria-label={meta.label+" workspace"}>{children}</div>
+      {!maximized && !covered && resizeEdges.map((edge) => <button
         key={edge}
         type="button"
         className={`window-resize-handle resize-${edge}`}
-        tabIndex={onResize ? 0 : -1}
+        tabIndex={onResize&&edgeFocus===edge ? 0 : -1}
+        onFocus={()=>focusEdge(edge)}
         onPointerDown={(event) => {
           event.stopPropagation();
           if (!primaryPointer(event)) return;
@@ -73,7 +85,7 @@ export function WindowFrame({ windowState, meta, active, dragging, resizing, onF
         }}
         onKeyDown={(event) => resizeWithKeyboard(event, edge)}
         aria-label={`Resize ${meta.label} from ${edge}`}
-        aria-description={onResize ? "Use arrow keys to resize by 10 pixels, or Shift and arrow keys for 50 pixels." : undefined}
+        aria-description={onResize ? "Arrows resize by 10 pixels. Shift and arrows resize by 50. Enter selects the next edge." : undefined}
       />)}
     </section>
   );

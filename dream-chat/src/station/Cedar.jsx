@@ -26,7 +26,7 @@ export function Cedar({req}){
        <h2>{a.hits} / {a.eligible} exact and stopped</h2><small>{a.passes} executed loop passes across six generations</small>
      </div>)}</div>
      <h3>Reference loss · nats per token</h3>
-     <div className="table-scroll"><table><thead><tr><th>Prompt</th><th>Step 1,500</th><th>Step 3,200</th><th>Change</th></tr></thead>
+     <div className="table-scroll" tabIndex={0} role="region" aria-label="Reference loss by prompt"><table><thead><tr><th>Prompt</th><th>Step 1,500</th><th>Step 3,200</th><th>Change</th></tr></thead>
        <tbody>{arms[0].rows.map((row,i)=>{
          const newer=arms[1].rows[i].nats,delta=newer==null?null:newer-row.nats;
          return <tr key={row.id} className={i===index?"picked":""}>

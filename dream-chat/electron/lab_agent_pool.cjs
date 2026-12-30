@@ -1,7 +1,7 @@
 // Versioned interactive fork. Original frozen study uses agent_pool.cjs.
 "use strict";
 const {randomUUID}=require("node:crypto");
-const {canonical,readJSON,exact}=require("./desktop_actions.cjs");
+const {readJSON,exact}=require("./desktop_actions.cjs");
 const {ACTIONS,APPS,grants,permitted}=require("./lab_workspace.cjs");
 const {AGENTS}=require("./agent_panel.cjs");
 const workshop=require("./workshop/access.cjs");
@@ -9,13 +9,14 @@ const drafts=require("./selection/review.cjs");
 const stories=require("./story/keep.cjs");
 const incidents=require("./private_grants.cjs");
 const clinic=require("./clinic_access.cjs");
+const fileTools=require("./file_tools.cjs");
 const STATES=["complete","cancelled","failed"];
 const terminal=t=>STATES.includes(t.phase);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const text=s=>typeof s==="string"&&s.trim()&&s.length<=1200;
 const defaults=["apps","plugins","delegate"];
 const need=(ok,why)=>{if(!ok)throw Error(why);};
-const bounded=value=>canonical(value).slice(0,2800);
+const {wire:bounded}=require("./result_pages.cjs");
 function instruction(t,allowedChildren){
  if(incidents.has(t))return incidents.prompt(t);
  if(stories.has(t))return stories.instruction;
@@ -29,7 +30,8 @@ function instruction(t,allowedChildren){
     "When finished give the user a brief result as {\"final\":\"your answer\"}. Claim only observed changes."+
     (canDelegate?' To ask up to two independent agents for help use {"delegate":[{"agent":"'+allowedChildren[0]+'","task":"your question"}]}. Available models: '+allowedChildren.join(", ")+".":"")+
     (t.permissions.includes("writeFiles")?" Use base 0 to create a file. To revise, read it first and use its latest version as base.":"")+
-    (t.permissions.includes("readFiles")?" If files.read returns next, pass that number as offset with the name for another page.":"")+
+    fileTools.context(t)+
+    (t.permissions.includes("readFiles")||fileTools.has(t)?" If files.read returns next, pass that number as offset with the name and version for another page.":"")+
     (t.permissions.includes("prepareExperiment")&&!t.parent?
       " Use experiment.methods {} for the vocabulary. You may propose one plan from a current authorized file or selected note. Use key=the exact file name with its revision, or key=the integer memory or queue note ID with revision 1. A proposal starts no review. After proposing, finish and tell the user to inspect Experiments.":"")+
     (t.permissions.includes("readVectors")?
@@ -72,9 +74,11 @@ class AgentPool{
    if(terminal(t))t.ended=t.updated;
    this.onChange();
  }
- start({agent,task,permissions=defaults,mode="agent",history=[],studyProfile=false,incident}){
+ start({agent,task,permissions=defaults,mode="agent",history=[],studyProfile=false,incident,fileBinding}){
    const roots=[...this.jobs.values()].filter(t=>!t.parent&&!terminal(t));
    need(roots.length<this.limits.roots,"Three active tasks already");
+   const single=fileTools.mine(permissions);
+   if(single||fileBinding)need(single&&fileBinding&&permissions.length===1&&mode==="agent"&&history.length===0,"One selected file only");
    const reviewText=incidents.mine(permissions);
    if(reviewText)need(incidents.one(permissions)&&mode==="agent"&&history.length===0&&!studyProfile&&task===incidents.taskFor(incident)&&incident,"Prepare one private draft");
    const storyTask=stories.mine(permissions);
@@ -83,20 +87,21 @@ class AgentPool{
    if(draftTask)need(drafts.key(permissions)&&mode==="agent"&&history.length===0&&!studyProfile,"Start a fresh draft review");
    const clinicTask=clinic.isScope(permissions);
    need(clinicTask===this.clinicHost&&(!clinicTask||mode==="agent"&&agent==="qwen4"&&clinic.grantsOK(permissions)),"Host clinic required");
-   need(AGENTS.includes(agent)&&text(task)&&Array.isArray(permissions)&&permissions.length<=grants.length&&(clinicTask||draftTask||storyTask||reviewText||workshop.phase(permissions)||permissions.every(p=>grants.includes(p))),"Invalid agent, request or permissions");
+   need(AGENTS.includes(agent)&&text(task)&&Array.isArray(permissions)&&permissions.length<=grants.length&&(single||clinicTask||draftTask||storyTask||reviewText||workshop.phase(permissions)||permissions.every(p=>grants.includes(p))),"Invalid agent, request or permissions");
    if(workshop.scope(permissions))need(mode==="agent"&&workshop.phase(permissions)&&history.length===0,"Isolated workshop task required");
-   const t=this.make({agent,task,permissions:mode==="chat"?[]:[...new Set(permissions)],incident});
+   const t=this.make({agent,task,permissions:mode==="chat"?[]:[...new Set(permissions)],incident,fileBinding});
    t.mode=mode;
    if(mode==="chat")t.messages=[...history.slice(-6),...t.messages];
    this.run(t);
    return t.id;
  }
- make({agent,task,permissions,incident},parent=null){
+ make({agent,task,permissions,incident,fileBinding},parent=null){
    const id=this.idFactory(),created=Date.now();
    need(typeof id==="string"&&id.length>0&&!this.jobs.has(id),"Invalid task identity");
    const t={id,agent,task,permissions,parent:parent?.id||null,root:parent?.root||id,depth:parent?1:0,children:[],
      phase:"starting",log:[],effects:[],paused:false,created,updated:created,turns:[],output:null,
      budget:parent?.budget||{calls:0,tokens:0,reserved:0},wake:[],messages:[{role:"user",content:task}]};
+   if(fileBinding)fileTools.attach(t,fileBinding);
    if(incidents.mine(permissions))incidents.attach(t,incident);
    if(stories.mine(permissions))stories.attach(t);
    if(drafts.mine(permissions))drafts.attach(t);
@@ -200,13 +205,14 @@ class AgentPool{
      const result=await work;
      if(result===null)continue;
      need(result&&typeof result.ok==="boolean","Invalid host result");
-     if(result.ok&&!result.value?.reused&&["model.challenge","model.vector","model.submitVector","model.propose","model.decide","model.revise","model.branch","model.rollback","notebook.add","files.write",stories.keep,"memory.pin","review.submit","desktop.open","desktop.tile","desktop.minimize","physics.run"].includes(a.command)){
+     if(result.ok&&!result.value?.reused&&["model.challenge","model.vector","model.submitVector","model.propose","model.decide","model.revise","model.branch","model.rollback","notebook.add","files.write","files.replace",stories.keep,"memory.pin","review.submit","desktop.open","desktop.tile","desktop.minimize","physics.run"].includes(a.command)){
        const v=result.value;
        const target=this.clinicHost?"Isolated clinic request":v?.kind==="synthetic"&&v.episode?"Exercise "+v.case+" · "+v.episode+
          (v.submission?" · sealed "+(v.submission.id||"impossible claim"):v.id?" · "+v.id+" · "+v.passed+"/"+v.total:""):
-         a.command.startsWith("model.")?"Trial "+v.trial+" · "+(v.id||v.active):[stories.keep,"files.write"].includes(a.command)?v.name+" · v"+v.version:a.command.startsWith("desktop.")?v.app+" · "+v.state:
+         a.command.startsWith("model.")?"Trial "+v.trial+" · "+(v.id||v.active):[stories.keep,"files.write","files.replace"].includes(a.command)?v.name+" · v"+v.version:a.command.startsWith("desktop.")?v.app+" · "+v.state:
           a.command==="physics.run"?v.experiment:"Note "+v.id;
-       t.effects.push({command:a.command,target,at:Date.now()});
+       const file=["files.write","files.replace"].includes(a.command)?{file:v.name,version:v.version,readback:"none"}:{};
+       t.effects.push({command:a.command,target,at:Date.now(),...file});
      }
      return result;
    }
