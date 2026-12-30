@@ -4,6 +4,8 @@ import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {reasonFor} from "./replyFailures.js";
 import {FailureNote} from "./FailureNote.jsx";
+import {FoundText} from "./FoundText.jsx";
+import {checkedHit} from "./searchText.js";
 import {ReplyCheck} from "./ReplyCheck.jsx";
 import {repeatedAnswer} from "./replyText.js";
 import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
@@ -71,12 +73,21 @@ export function Evidence({r}){
  </section>;
 }
 
-function Record({t,r,open,req,Effects,inSet=false}){
+function Record({t,r,open,req,Effects,inSet=false,hit}){
  const [expanded,set]=useState(false);
+ const row=useRef(null),anchor=useRef(null),visited=useRef(null),question=useRef(null);
+ useLayoutEffect(()=>{
+   if(!hit||visited.current===hit||!row.current)return;
+   row.current.open=true;
+   if(!expanded){set(true);return;}
+   if(hit.field==="task"&&question.current)question.current.open=true;
+   const node=anchor.current;
+   if(node){visited.current=hit;node.focus({preventScroll:true});node.scrollIntoView({block:"center"})}
+ },[hit,expanded]);
  const who=models[t.agent]||"Unknown model";
  const label=(t.task||"Untitled task").trim();
  const status=r.failure?reasonFor(r.failure.code).title:r.flags.length?flags[r.flags[0]]:summary(r);
- return <details className="thread-row" onToggle={e=>{if(e.currentTarget===e.target)set(e.currentTarget.open)}}>
+ return <details ref={row} className="thread-row" onToggle={e=>{if(e.currentTarget===e.target)set(e.currentTarget.open)}}>
    <summary>
      <ModelIcon id={t.agent}/>
      <span className="thread-title"><strong dir="auto">{label.slice(0,90)}{label.length>90?"…":""}</strong>
@@ -91,12 +102,12 @@ function Record({t,r,open,req,Effects,inSet=false}){
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
-     {t.output&&<><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong><pre className="answer" dir="auto">{t.output}</pre></>}
+     {t.output&&<><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong><pre className="answer" dir="auto"><FoundText row={t} field="output" hit={hit} anchor={anchor}/></pre></>}
      <FailureNote {...{t,r}}/>
      {(t.output||t.turns?.length>0)&&<ReplyCheck {...{t,req,open}}/>}
      {!t.output&&!t.error&&<p>No response recorded.</p>}
      {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
-     <details><summary>{t.mode==="direct"?"Review question":"Original request"}</summary><pre dir="auto">{t.task}</pre></details>
+     <details ref={question}><summary>{t.mode==="direct"?"Review question":"Original request"}</summary><pre dir="auto"><FoundText row={t} field="task" hit={hit} anchor={anchor}/></pre></details>
      <Cost r={r}/>
      {t.sessions?.map(v=><details key={v.id}>
        <summary className={v.status==="unconfirmed"?"fail":""}>{v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"}</summary>
@@ -136,6 +147,16 @@ export function History({s,open,req,Effects,jump,consumed}){
 
  const [query,setQuery]=useState(""),[filter,select]=useState("all"),[model,choose]=useState("all");
  const search=useRef(null);
+ const [place,mark]=useState(null),[notice,tell]=useState("");
+ useEffect(()=>{
+   if(!jump?.record)return;
+   consumed(jump);
+   const rows=s.archive.filter(t=>t.id===jump.record);
+   const valid=rows.length===1&&jump.hit&&checkedHit(rows[0],jump.hit);
+   chooseSet(null);toggle(false);choose("all");select("all");
+   setQuery(valid?jump.hit.match:"");mark(valid?jump:null);
+   tell(valid?"":"This result is no longer in history. Search again.");
+ },[jump,consumed,s.archive]);
  if(id)return <Comparison key={id} {...{id,sets,open,req,back,Record,Effects,s}}/>;
  const records=s.archive.map(t=>({t,r:taskOutcome(t)})).reverse();
  const term=query.toLowerCase().trim();
@@ -150,17 +171,18 @@ export function History({s,open,req,Effects,jump,consumed}){
    </div>
    {setsOnly?<ReviewList sets={sets} choose={chooseSet}/>:<>
    <div className="history-search" role="search" aria-label="Thread history">
-     <input ref={search} type="search" aria-label="Search threads" value={query} placeholder="Search tasks, replies and IDs" onChange={e=>setQuery(e.target.value)}/>
+     <input ref={search} type="search" aria-label="Search threads" value={query} placeholder="Search tasks, replies and IDs" onChange={e=>{mark(null);tell("");setQuery(e.target.value)}}/>
      <select aria-label="Filter by model" value={model} onChange={e=>choose(e.target.value)}>
        <option value="all">All models</option>{Object.entries(models).map(([id,name])=><option key={id} value={id}>{name}</option>)}
      </select>
      <select aria-label="Filter by outcome" value={filter} onChange={e=>select(e.target.value)}>
        {Object.entries(filters).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
      </select>
-     <button disabled={!filtered} onClick={()=>{setQuery("");choose("all");select("all");search.current?.focus()}}>Reset</button>
+     <button disabled={!filtered} onClick={()=>{mark(null);tell("");setQuery("");choose("all");select("all");search.current?.focus()}}>Reset</button>
    </div>
    <p className="quiet" role="status">Showing {matched.length} of {records.length} · Up to 40 recent tasks and chats</p>
-   {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}}/>)}
+   {notice&&<p role="alert">{notice}</p>}
+   {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}} hit={place?.record===t.id?place.hit:null}/>)}
    {!matched.length&&(records.length?<p>No matching results. Try another filter or reset the search.</p>:<p>Finished tasks and chats appear here. Open Agents to follow active work.</p>)}
    </>}
  </div>;

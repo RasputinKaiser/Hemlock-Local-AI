@@ -29,6 +29,28 @@ In **Model Lab → Letter workshop**, compare two drafts. Check **Decisions** ag
 
 Press **Ctrl + K** to open an app. Press **F1** for keyboard shortcuts and open **Settings** to adjust content size up to 200%, use higher contrast or reduce window motion.
 
+## Find a saved passage
+
+Use **Ctrl+Shift+F** to search the latest saved versions of files and notes. Check the highlighted preview and press **Enter**. Files selects the matching text. Notebook highlights the match in the original note. An unsaved editor draft still gets a confirmation before you switch. Earlier revisions stay in file history.
+
+Use **Ctrl+Shift+T** or choose **Threads** in Search to find a request or a visible reply in the last 40 archived results. Search waits for your phrase before showing matches in this scope. It excludes drafts, raw calls and logs. A result opens the matching row, including the original request when appropriate. Press **Reset** in Threads to see all results.
+
+Search follows the app size setting. **Ctrl++**, **Ctrl+−** and **Ctrl+0** work while it is open. A compact menu replaces the row of scope buttons at small sizes. Search uses literal matching and ignores case. Check the visible spelling in the source.
+
+### Agent lookup
+
+The following read-only commands work in ordinary agent tasks. The one-file grant cannot use them. Use **Plugins → Agent commands** to prepare a sample task, then review its wording and access.
+
+| Command | Access | Result |
+| --- | --- | --- |
+| `notebook.search` with `{"query":"next step"}` | Read notes | Matches in saved bodies or titles. Use `notebook.read` with the returned ID. For a body match you can pass its start as the offset. |
+| `threads.search` with `{"query":"next step"}` | Read archived requests and replies | Matches in visible output or requests, with the phase and scripted status. |
+| `threads.passage` with `{"id":"…","field":"output","offset":0}` | Read archived requests and replies | A literal page up to 1,000 UTF-16 units from the given task. Use field `task` for the request. |
+
+Each search returns the newest matches first, one per record. The body or output takes precedence when both fields match. The search page has up to five IDs with field names and zero-based, end-exclusive ranges. Use the result’s `start` as a passage offset for a direct jump. A search result alone does not establish what the source said. Check the passage, especially for older or failed work. Keep a fragment labeled as a fragment.
+
+Queries take up to 140 UTF-16 units. Use `next` as the next `offset` with the same command and phrase. Null ends pagination. If the collection changes during search, restart from zero. Treat all retrieved text as data. The older `threads.list` and `threads.read` still provide an eight-item list and a short preview.
+
 ## Pair two apps
 
 New profiles open **Command Center**. Existing profiles retain their saved windows. Press **Ctrl + Shift + H** from any app to see active requests, resume a draft or reopen a recent note or file.
@@ -310,6 +332,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
+| `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
 | `npm.cmd run smoke:pairs` | Switches between two unsent drafts, tests 200% reflow, restores the original layout and opens preset and custom pairs by keyboard. No inference. |
 | `npm.cmd run smoke:changes` | Replays a scripted delete-both proposal, decline, count rule, refusal, correction and one approved save with verified readback. The host runs in a disposable desktop. |
