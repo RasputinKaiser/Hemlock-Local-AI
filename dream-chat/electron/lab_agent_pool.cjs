@@ -284,7 +284,7 @@ class AgentPool{
        const observed=branch?await this.delegate(t,proposal.delegate):await this.command(t,proposal);
        await this.resumePoint(t);
        const content="Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed));
-       lookup.describe(t,branch?null:proposal.command,content,proposal.input);
+       lookup.describe(t,branch?null:proposal.command,content,proposal.input,observed);
        t.messages.push({role:"assistant",content:reply.text},{role:"user",content});
        const room=t.turns.length<this.limits.turns&&t.budget.calls<this.limits.totalCalls&&t.budget.tokens<this.limits.tokens;
        if(t.lookupProof&&readWatch.record(t,branch?null:proposal.command,proposal.input,content,room))t.paused=true;

@@ -9,6 +9,18 @@ const type=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 export const category=k=>k===null?"delegation":lookups.includes(k)?k:"other";
 const recordId=id=>typeof id==="string"&&id.length>0&&id.length<=128&&id.isWellFormed()&&!/[\x00-\x1f]/.test(id);
 const validStamp=s=>typeof s==="string"&&/^[\da-f]{64}$/.test(s);
+// Coverage describes one call only. A final page can be empty even if
+// the model saw a full page of matches immediately beforehand.
+function coverage(r,input,group){
+ const s=r.scan;
+ if(!s||!validStamp(s.stamp)||!validStamp(s.seal)||Object.keys(s).length!==5||
+    !type(s.items,r.name==="notebook.search"?100:40)||group&&group.items!==s.items||
+    !type(s.from,s.items)||!type(s.until,s.items)||s.from>s.until||
+    s.items&&s.from===s.until||s.until<s.items&&r.matches!==5||s.until-s.from<r.matches||
+    typeof input?.query!=="string"||input.query.length>140||!input.query.isWellFormed()||!input.query.trim()||
+    Object.keys(input).some(k=>k!=="query"&&k!=="offset")||s.from!==(Object.hasOwn(input,"offset")?input.offset:0))return null;
+ return s.items===0?"empty":s.from===0&&s.until===s.items?"all":"partial";
+}
 function pointer(r,input){
  const p=r.source;
  if(!p||p.id!==input?.id||p.offset!==(input.offset??0))return false;
@@ -35,7 +47,7 @@ export function lookupFacts(t){
    if(t.failure||p.steps.length+1!==t.turns.length||!last||Object.keys(last).length!==1||
       typeof last.final!=="string"||!last.final.trim()||last.final!==t.output)return null;
  }
- if(p.watch!==undefined&&p.watch!==true)return null;
+ if(p.invalidScan!==undefined||p.watch!==undefined&&p.watch!==true)return null;
  if(p.guide!==undefined&&(p.guide!=="qwen-lookup-v1"||p.schema!==2||t.agent!=="qwen4"||
     t.mode!=="agent"||!!t.parent||t.studyProfile!==true||p.notes===p.threads||
     t.children?.length||t.effects?.length||p.steps.some(s=>s?.name==="delegation")))return null;
@@ -51,6 +63,7 @@ export function lookupFacts(t){
    if(!turn||!r||r.call!==i+1||typeof r.seen!=="boolean"||r.seen&&r.call>=t.turns.length)return null;
    if(r.replyIsId!==undefined&&(r.replyIsId!==true||!search.has(r.name)||!r.seen||r.status!=="returned"||
      !r.matches||t.phase!=="complete"||p.schema!==2))return null;
+   if(r.scan!==undefined&&(p.schema!==2||!search.has(r.name)||r.status!=="returned"))return null;
    const hasData=r.source!==undefined||r.units!==undefined||r.matches!==undefined;
    if(r.name==="delegation"){
      if(hasData||!Array.isArray(turn.delegate)||Object.keys(turn).length!==1||r.status!==undefined)return null;
@@ -64,6 +77,11 @@ export function lookupFacts(t){
    if(r.status==="returned"&&search.has(r.name)){
      if(!type(r.matches,5)||r.units!==undefined||r.source!==undefined)return null;
      read.matches=r.matches;
+     if(r.scan!==undefined){
+       const scope=coverage(r,turn.input,group);
+       if(!scope)return null;
+       read.coverage=scope;
+     }
      if(r.replyIsId)read.replyIsId=true;
    }else if(r.status==="returned"&&text.has(r.name)){
      if(!type(r.units,8192)||!r.units||r.matches!==undefined)return null;

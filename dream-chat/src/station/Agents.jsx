@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
-import {ReadEvidence,CycleNotice} from "./ReadEvidence.jsx";
+import {ReadEvidence,CycleNotice,onlyEmptySearches} from "./ReadEvidence.jsx";
 import {Evidence,Cost,History} from "./TaskEvidence.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
@@ -181,7 +181,7 @@ function Branch({t,jobs,req,open,child=false}){
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
   {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
   {guided&&reply&&<div className="lookup-reply">
-   <strong>{t.phase==="complete"?"Qwen’s reply":"Incomplete reply"}{result.lookup.delivered?"":" · No source text included"}</strong>
+   <strong>{t.phase==="complete"?"Qwen’s reply":"Incomplete reply"}{result.lookup.delivered||onlyEmptySearches(result.lookup)?"":" · No source text included"}</strong>
    {reply}
   </div>}
   {active&&<CycleNotice r={result} t={t}/>}

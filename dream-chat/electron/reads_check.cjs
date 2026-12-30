@@ -18,6 +18,7 @@ module.exports=async({open,key,wait,insert,js,elem,focus,tabTo,activate,ok,state
  a.equal(calls.length,4);a(calls[3].at(-1).content.includes(text.slice(11)));
  const inspect=id=>state.action({command:"threads.result",input:{id}},{agent:"liquid3",permissions:["readThreads"]}).value;
  a.deepEqual(inspect(ids[0]).flags,["noLookup"]);a.equal(inspect(ids[1]).lookup.delivered,1);
+ a.equal(inspect(ids[1]).lookup.reads[0].coverage,"all");
  a.doesNotMatch(JSON.stringify(inspect(ids[1])),/Thrush|Birds|east|offset|stamp/);
  ok("bounded thread metadata");
  await open("Threads","threads");
@@ -34,6 +35,19 @@ module.exports=async({open,key,wait,insert,js,elem,focus,tabTo,activate,ok,state
  ok("a promise is not an observed lookup");
  await activate(row+">summary","Which way");
  await wait(elem(check)+'.innerText.includes("Included in call 3")',"delivery");
+ await wait(elem(check)+'.innerText.includes("1 match · full search")',"scope");
+ await activate(check+" button","Check search");
+ const term=elem(check+" .search-check code");
+ await wait(term+'?.textContent===\'"Thrush"\'',"literal term after recheck");
+ await activate(check+" button","Open note");
+ const hit=elem(".is-active .notebook [data-highlight=true] mark");
+ await wait(hit+'?.textContent==="Thrush"&&'+focus+'.dataset.note==="1"',"focused note with exact match");
+ await open("Threads","threads");
+ await wait(term+'?.textContent===\'"Thrush"\'',"previously checked term");
+ ok("a rechecked search opens the highlighted original note by keyboard");
+ await activate(check+" button","Hide search");
+ await wait("!"+term,"hide term");
+ ok("full search and exact phrase without exposing it to the reviewing agent");
  await activate(check+" button","Check passage");
  const pre=elem(check+" pre");
  await wait(pre+"?.textContent==="+JSON.stringify(text.slice(11)),"matched quote");
@@ -47,6 +61,8 @@ module.exports=async({open,key,wait,insert,js,elem,focus,tabTo,activate,ok,state
  state.data.notes[0].body="The source now differs.";
  await activate(check+" button","Check passage");
  await wait(elem(check)+'.innerText.includes("Passage unavailable")&& !'+pre+"&&!"+elem(".toast"),"unavailable inline");
+ await activate(check+" button","Check search");
+ await wait(elem(check)+'.innerText.includes("original search")&&!' +term+"&&!"+elem(".toast"),"changed collection");
  a.equal(calls.length,4);a.equal(moves.length,0);
  ok("changed source hides stale text without a new call");
  const quoted={id:"saved-boat",agent:"maple",mode:"chat",phase:"complete",fixture:true,
@@ -65,5 +81,16 @@ module.exports=async({open,key,wait,insert,js,elem,focus,tabTo,activate,ok,state
  a.equal(await js(section+'.textContent.includes("outsidepreview")'),false);
  a.equal(calls.length,6);a.equal(moves.length,0);
  ok("the saved request and clipped reply stay distinct");
+ moves.push({command:"threads.search",input:{query:"outsidepreview"}},{final:"I found it."});
+ const latest=state.pool.start({agent:"qwen4",mode:"agent",task:"Find outsidepreview in history",permissions:["readThreads"]});
+ await poll(()=>state.archive.some(t=>t.id===latest),"saved search");
+ await activate(row+">summary","Find outsidepreview");
+ await activate(check+" button","Check search");
+ await wait(elem(check+" .search-check")+'?.innerText.includes("Excluded 1 newer item")',"earlier search scope");
+ await activate(check+" button","Open thread");
+ await wait(focus+'.matches(".thread-row .answer mark")&&'+focus+'.textContent==="outsidepreview"',"original thread match");
+ a.equal(await js(focus+'.closest("details").querySelector("summary strong").textContent'),"Which dock?");
+ a.equal(calls.length,8);a.equal(moves.length,0);
+ ok("open the original reply beyond a preview without matching the new question");
  return {authorizations:0,requests:calls.length};
 };

@@ -76,7 +76,7 @@ class Station{
    this.restore=null;this.pair=null;
    this.data=newSession({notes:restored.notes||[],disabled:restored.disabled||[],records:restored.records||EXAMPLES});
    this.data.experiments=restored.experiments||[];this.data.events=restored.actions||[];
-   this.archive=(restored.archive||[]).slice(-40).map(t=>({...t,sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
+   this.archive=(restored.archive||[]).slice(-40).map(t=>({...lookup.checked(t),sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
    this.events=restored.events||[];this.pinned=restored.pinned||[];
    need(validDrafts(restored.drafts??[]),"Unexpected draft format. Original file left intact.");
    this.recovery=new DraftRecovery(this.file,restored);

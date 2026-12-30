@@ -55,7 +55,10 @@ try{
  }else if(flags[0]==='--reads'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==0||
-     row.requests!==6||row.checks?.length!==6||!row.checks.includes('checked passage at 200 percent')||!row.checks.includes('the saved request and clipped reply stay distinct'))throw Error('Incomplete read check');
+     row.requests!==8||row.checks?.length!==9||!row.checks.includes('full search and exact phrase without exposing it to the reviewing agent')||
+     !row.checks.includes('open the original reply beyond a preview without matching the new question')||
+     !row.checks.includes('a rechecked search opens the highlighted original note by keyboard')||
+     !row.checks.includes('checked passage at 200 percent')||!row.checks.includes('the saved request and clipped reply stay distinct'))throw Error('Incomplete read check');
  }else if(flags[0]==='--search'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==0||

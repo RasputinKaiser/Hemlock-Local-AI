@@ -46,3 +46,19 @@
 .read-proof .read-cycle {margin-top:0}
 .read-cycle code {font:13px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .high-contrast .read-cycle {color:var(--ink);background:var(--paper);border:2px solid currentColor}
+.read-proof .search-check{margin-block:9px}
+.read-proof .search-check code{
+ display:block;
+ color:var(--ink);
+ background:var(--paper);
+ border-radius:5px;
+ margin-block:6px;
+ padding:9px 10px;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ user-select:text;
+ unicode-bidi:isolate;
+ font:14px/1.5 var(--mono);
+}
+.read-proof .search-check .actions {margin-block-start:9px;gap:7px}
+.high-contrast .search-check code{outline:1px solid currentColor}
