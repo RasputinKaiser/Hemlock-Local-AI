@@ -20,6 +20,7 @@
     "smoke:os": "node scripts/smoke-os.cjs",
     "smoke:access": "node scripts/smoke-access.cjs",
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
+    "smoke:agent-drafts": "node scripts/smoke-access.cjs --agent-drafts",
     "smoke:unsent": "node scripts/smoke-access.cjs --unsent",
     "smoke:replies": "node scripts/smoke-access.cjs --replies",
     "smoke:lookup": "node scripts/smoke-access.cjs --lookup",

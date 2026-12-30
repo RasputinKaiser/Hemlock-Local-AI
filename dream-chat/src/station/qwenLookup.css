@@ -41,3 +41,15 @@
 }
 .task-history[hidden]{display:none}
 .thread-title>.set-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.45;font-weight:400;margin-top:6px}
+
+.draft-guard{
+ display:grid;gap:9px;min-width:0;flex:1 1 100%;
+ border-inline-start:3px solid var(--forest, currentColor);
+ padding:7px 12px;margin-block:4px;
+ font-size:14px;line-height:1.45;overflow-wrap:anywhere
+}
+.draft-guard .actions {gap:8px}
+.lookup-mode button {flex-wrap:wrap}
+.lookup-mode .has-draft {font-weight:400;color:inherit}
+.draft-hint {font-size:13px;line-height:1.5;margin-bottom:8px;overflow-wrap:anywhere}
+@media(forced-colors:active){.draft-guard{border-inline-start-color:CanvasText}}

@@ -9,6 +9,8 @@ import {Icon} from "../components/Icons.jsx";
 import {AgentGroups} from "./QuestionSet.jsx";
 import {hasQwen,WorkMode,LookupComposer,sources} from "./QwenLookup.jsx";
 import {Availability} from "./Availability.jsx";
+import {DraftGuard} from "./DraftGuard.jsx";
+import {countDrafts,useAgentDrafts} from "./useAgentDrafts.js";
 import {ChangeView} from "./Revision.jsx";
 import {replacement} from "./fileText.js";
 import {validKeeper,literalCounts} from "./changeImpact.js";
@@ -17,8 +19,8 @@ const reviewSets={readExperimentBrief:"Limited summary",readMendedTrials:"Mended
 const writerGrants={readWritingMilestones:"Requirement check",readWritingIncident:"Private assessment",keepMended0:"Mended · Now",keepMended1:"Mended · But",keepMended2:"Mended · Then"};
 const reviewGrants={...reviewSets,...writerGrants,readLetterPlan:"Plan only",readLetterPilots:"Three pilots",readLetterPick:"Qwen’s selection",readLetterReplay:"Verified replay",readLetterRows:"Investigator rows",readCellarDraft:"Cellar draft"};
 export const scopes={readEditStudy:"Compare recorded Maple edits",prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read all saved files",readHistory:"Read earlier file versions",writeFiles:"Save file versions",readThreads:"Read archived requests and replies",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
-function ModelChoice({s,agent,setAgent}){
- return <div className="model-picks">{s.catalog.map(m=><button key={m.id} disabled={!m.staged} aria-pressed={m.id===agent} title={m.flavor} onClick={()=>setAgent(m.id)}>
+function ModelChoice({s,agent,setAgent,disabled=false}){
+ return <div className="model-picks">{s.catalog.map(m=><button key={m.id} disabled={disabled||!m.staged} aria-pressed={m.id===agent} title={m.flavor} onClick={()=>setAgent(m.id)}>
    <ModelIcon id={m.id}/>{m.name}{!m.staged&&" · Missing"}</button>)}</div>;
 }
 // Keep all proposal text literal, including normally invisible directional controls.
@@ -203,9 +205,10 @@ function Branch({t,jobs,req,open,child=false}){
   </details>
  </article>;
 }
-export function Agents({s,req,open,jump,consumed}){
- const [agent,choose]=useState("qwen4"),[task,setTask]=useState(""),[permissions,setPermissions]=useState(["apps","plugins","delegate"]);
- const [sending,setSending]=useState(false);
+export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
+ const {agent,choose,task,setTask,custom,restored,counts,lookup,setLookup,form,setForm,sending,waiting}=
+   useAgentDrafts(store,s.suggestion);
+ const [permissions,setPermissions]=useState(()=>custom?[]:["apps","plugins","delegate"]);
  const [fileFocus,selectFile]=useState(null);
  const taskBox=useRef(null);
  const editReview=permissions.includes("readEditStudy");
@@ -234,28 +237,32 @@ export function Agents({s,req,open,jump,consumed}){
  const children=permissions.includes("delegate");
  const pane=useRef(null);
  const lookupBox=useRef(null);
- const [lookup,setLookup]=useState("");
  const [collapsed,collapse]=useState(false);
  function selectLookup(key){
    setLookup(key);collapse(false);
  }
- const [lookups,setLookups]=useState({});
- const [waiting,setWaiting]=useState(false);
- const available=hasQwen(s),source=available&&lookup;
- const form=lookups[lookup]||{questions:[""],watch:false};
- const change=(key,value)=>setLookups(prev=>({...prev,[key]:value}));
- const done=(id,key,sent)=>{
-   setLookups(prev=>prev[key]===sent?{...prev,[key]:undefined}:prev);
+ const available=hasQwen(s)||!!counts.readNotes||!!counts.readThreads,source=available&&lookup;
+ const done=id=>{
    collapse(true);
    focusTask({id});
  };
+ const focusEditor=()=>requestAnimationFrame(()=>{
+   const field=lookupBox.current||taskBox.current;
+   field?.focus({preventScroll:true});field?.scrollIntoView({block:"center"});
+ });
  useLayoutEffect(()=>{
-   if(!jump?.lookup)return;
+   if(!jump?.lookup&&!jump?.compose&&!jump?.unsent)return;
    consumed(jump);
-   if(!available||waiting||sending||!Object.hasOwn(sources,jump.lookup))return;
-   selectLookup(jump.lookup);
-   requestAnimationFrame(()=>lookupBox.current?.focus());
- },[available,jump,consumed,waiting,sending]);
+   if(waiting||sending)return;
+   if(jump.unsent){
+     const recent=store.snapshot().find(countDrafts);
+     selectLookup(available&&recent?.questions?recent.key:"");
+   }else if(jump.lookup){
+     if(!available||!Object.hasOwn(sources,jump.lookup))return;
+     selectLookup(jump.lookup);
+   }else collapse(false);
+   focusEditor();
+ },[available,jump,consumed,waiting,sending,store]);
  const [target,focusTask]=useState(null);
  useLayoutEffect(()=>{
    if(jump?.job){focusTask(jump.job);consumed(jump)}
@@ -270,46 +277,86 @@ export function Agents({s,req,open,jump,consumed}){
    focusTask(null);
  },[s.focus,target,s.agentPool]);
  const running=s.agentPool.filter(t=>!t.parent&&live(t));
+ const blocked=!!outOfDate||!!incomplete||!task.trim()||sending||waiting||running.length>=3||s.mode==="panel"||
+   !s.catalog.some(m=>m.id===agent&&m.staged);
  async function start(e){
-   e.preventDefault();setSending(true);
-   const id=await req("start",{mode:"agent",agent,task,permissions,studyProfile,...(canWatch&&watch?{pauseReads:true}:{}),reviewTrial,reviewExercise,...(limited?{fileFocus:limited}:{}),cooperation:children?childMode:undefined});
-   setSending(false);if(id){setWatch(false);if(limited||editReview){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
+   e.preventDefault();
+   if(blocked)return;
+   const id=await store.review(custom,()=>req("start",{
+     mode:"agent",agent,task,permissions,studyProfile,...(canWatch&&watch?{pauseReads:true}:{}),
+     reviewTrial,reviewExercise,...(limited?{fileFocus:limited}:{}),cooperation:children?childMode:undefined
+   }));
+   if(!id){focusEditor();return}
+   setWatch(false);
+   if(limited||editReview){selectFile(null);setPermissions([])}
+   setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));
  }
+ function replaceTask(value,access,file=null){
+   if(sending||waiting)return;
+   setTask(value);selectFile(file);setPermissions(access);
+   setStudyProfile(false);setReview("");setExercise("");setWatch(false);
+   setChildMode({sameModel:false,readOnly:true,shareRequest:false,quoted:false});
+   focusEditor();
+ }
+ useEffect(()=>{
+   if(s.focus!=="crew"||!available||waiting||sending)return;
+   function taskKeys(e){
+     if(e.defaultPrevented||e.isComposing||e.keyCode===229||pane.current?.closest("[inert]")||
+       !e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^[1-3]$/.test(e.key))return;
+     e.preventDefault();
+     if(!e.repeat){
+       selectLookup(["","readNotes","readThreads"][Number(e.key)-1]);
+       focusEditor();
+     }
+   }
+   window.addEventListener("keydown",taskKeys);
+   return ()=>window.removeEventListener("keydown",taskKeys);
+ },[s.focus,available,waiting,sending]);
  return <div className="page" ref={pane}>
    <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>{source?"Ask Qwen":"Delegate work"}</h1></div>
      <button onClick={()=>open("plugins")}>Plugins <Icon name="apps" size={14}/></button></div>
    <ReviewInbox {...{s,req,jump,consumed}}/>
-   {available&&<WorkMode source={source} select={selectLookup} busy={waiting||sending}/>}
+   {available&&<WorkMode source={source} select={selectLookup} busy={waiting||sending} counts={counts}/>}
    {source&&s.suggestion&&<button className="as-link" onClick={()=>selectLookup("")} disabled={waiting}>View suggested task</button>}
    {source?collapsed?<button className="as-link next-question" onClick={()=>{
      collapse(false);requestAnimationFrame(()=>lookupBox.current?.focus());
    }}>Ask another question <Icon name="plus" size={15}/></button>:<><Availability s={s} req={req}/>
-    <LookupComposer source={source} form={form} setForm={v=>change(source,v)} input={lookupBox}
-      busy={waiting} setBusy={setWaiting} full={running.length>=3} sent={done} {...{s,req,open}}/>
+    <LookupComposer source={source} input={lookupBox} busy={waiting||sending}
+      full={running.length>=3} sent={done} {...{s,req,open,form,setForm,store}}/>
    </>:<>
    {s.suggestion&&<div className="sheet">
      <strong>Suggested by {s.suggestion.source}</strong><p>{s.suggestion.task}</p>
-     {s.suggestion.fileFocus&&<p className="quiet">This suggestion shares only {s.suggestion.fileFocus.name} after your confirmation. You can change the task first.</p>}<div className="actions">
-     <button className="primary" onClick={()=>{requestAnimationFrame(()=>taskBox.current?.focus());setTask(s.suggestion.task);selectFile(s.suggestion.fileFocus||null);setReview("");setExercise("");setPermissions(s.suggestion.permissions);if(s.suggestion.permissions.some(p=>Object.hasOwn(reviewSets,p)||Object.hasOwn(writerGrants,p)))setStudyProfile(false);if(s.suggestion.permissions.some(p=>Object.hasOwn(reviewGrants,p)))setChildMode({sameModel:false,readOnly:true,shareRequest:false,quoted:false});req("dismiss-suggestion");}}>{task?"Replace draft":"Use this task"}</button>
+     {s.suggestion.fileFocus&&<p className="quiet">This suggestion shares only {s.suggestion.fileFocus.name} after your confirmation. You can change the task first.</p>}<div className="actions flex">
+     <DraftGuard className="primary" entry={custom} identity={JSON.stringify(s.suggestion)} disabled={sending}
+       ask="Replace your draft and access choices with this suggestion?" confirm="Replace draft"
+       onAccept={()=>{
+         replaceTask(s.suggestion.task,s.suggestion.permissions,s.suggestion.fileFocus);
+         req("dismiss-suggestion");
+       }}>{task?"Replace draft":"Use this task"}</DraftGuard>
      <button onClick={()=>req("dismiss-suggestion")}>Dismiss</button></div></div>}
-   <ModelChoice {...{s,agent,setAgent:choose}}/>
+   <ModelChoice {...{s,agent,setAgent:choose}} disabled={sending}/>
    <Availability s={s} req={req}/>
    <form onSubmit={start} className="composer">
-    <textarea ref={taskBox} readOnly={!!writer} aria-keyshortcuts="Control+Enter"
-      onKeyDown={e=>{if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key==="Enter"&&!e.nativeEvent.isComposing){
+    {restored&&<p className="draft-hint" role="status">Only your task and model were restored. Choose access below. To share a specific file or study, select it again in its app.</p>}
+    <textarea ref={taskBox} readOnly={!!writer||sending} dir="auto" aria-keyshortcuts="Control+Enter Control+L"
+      onKeyDown={e=>{if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey&&e.key==="Enter"&&!e.nativeEvent.isComposing){
         e.preventDefault();const form=e.currentTarget.form;
         const submit=form.querySelector(".start-agent");
         if(submit&&!submit.disabled)form.requestSubmit(submit);
       }}} maxLength={1200} rows={3} aria-label="Task for agent" placeholder="Give a goal, or ask the parent to delegate two independent questions…" value={task} onChange={e=>setTask(e.target.value)}/>
-    <div className="actions flex"><button type="button" className="as-link" onClick={()=>{
-      setTask("Use calculator.subtract with 37 and 16. File the result as digits in a note titled Free space. Confirm the saved value.");
-      setPermissions(["apps","plugins","writeNotes"]);
-    }}>Try a plugin task</button>
-    <button type="button" className="as-link" onClick={()=>{
-      setChildMode(c=>({...c,sameModel:false,readOnly:true,shareRequest:false}));
-      setTask("Delegate to two children. Ask liquid3 to use calculator.subtract on 37 and 16. Ask maple to read library record T8 and extract its approved code. Report the two results and any failure.");
-      setPermissions(["plugins","delegate"]);
-    }}>Try two subagents</button></div>
+    <div className="actions flex draft-actions">
+      <DraftGuard entry={custom} disabled={sending}
+        ask="Replace your draft with a calculator task and allow note proposals?" confirm="Use plugin task"
+        onAccept={()=>replaceTask("Use calculator.subtract with 37 and 16. File the result as digits in a note titled Free space. Confirm the saved value.",
+          ["apps","plugins","writeNotes"])}>Try a plugin task</DraftGuard>
+      <DraftGuard entry={custom} disabled={sending}
+        ask="Replace your draft with a task for two read-only subagents?" confirm="Use example"
+        onAccept={()=>replaceTask("Delegate to two children. Ask liquid3 to use calculator.subtract on 37 and 16. Ask maple to read library record T8 and extract its approved code. Report the two results and any failure.",
+          ["plugins","delegate"])}>Try two subagents</DraftGuard>
+      {custom&&<DraftGuard entry={custom} disabled={sending}
+        ask="Clear this task and its access choices?" confirm="Clear task"
+        onAccept={()=>replaceTask("",[])}>Clear draft</DraftGuard>}
+    </div>
     {editReview&&<div className="response-option file-access">
        <strong>Recorded Maple edits only</strong>
        <p>Compare six recorded runs and their drafts. No access to workspace files, trials, model changes or delegation.</p>
@@ -358,7 +405,7 @@ export function Agents({s,req,open,jump,consumed}){
       <small>{childMode.shareRequest?"The full task text will accompany each assignment for this request. This option resets after sending.":"Children receive the parent’s assignment. They don’t automatically inherit the original request."} Read-only children may look up information but cannot change apps. Mixed models share a single inference queue.</small>
     </details>}
     <div className="section-line"><small>One local model at a time · approve each change</small>
-      <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={!!outOfDate||!!incomplete||!task.trim()||sending||running.length>=3||s.mode==="panel"}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
+      <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={blocked}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
    </form></>}
    <div className="section-line"><h2 className="section-label">Task trees</h2>{s.agentPool.some(t=>live(t)&&t.review)&&<button className="as-link" onClick={()=>open("crew",{review:true})}>Review changes · Ctrl + Shift + R</button>}<button className="as-link" onClick={()=>open("threads")}>View history</button></div>
    {s.agentPool.length>0&&<small>Reported is the agent’s own conclusion. Check the actions confirmed by the host.</small>}

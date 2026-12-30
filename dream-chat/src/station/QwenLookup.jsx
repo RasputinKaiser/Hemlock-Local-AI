@@ -1,5 +1,6 @@
 import React,{useId,useRef} from "react";
 import {Icon} from "../components/Icons.jsx";
+import {DraftGuard} from "./DraftGuard.jsx";
 import {ModelIcon} from "./Kit.jsx";
 import "./qwenLookup.css";
 
@@ -16,18 +17,19 @@ export function AskQwen({s,open,source}){
    <ModelIcon id="qwen4"/>Ask Qwen
  </button>;
 }
-export function WorkMode({source,select,busy}){
+export function WorkMode({source,select,busy,counts}){
+ const badge=key=>counts[key]>0?<span className="has-draft"> · {counts[key]} unsent</span>:null;
  return <div className="lookup-mode" role="group" aria-label="Agent task type">
-   <button type="button" aria-pressed={!source} disabled={busy} onClick={()=>select("")}>Custom task</button>
-   {Object.entries(sources).map(([key,item])=>
-    <button type="button" key={key} data-lookup={key} aria-pressed={source===key} disabled={busy}
-      onClick={()=>select(key)}><Icon name="search" size={14}/>{item.tab}</button>)}
+   <button type="button" title="Alt + 1" aria-keyshortcuts="Alt+1" aria-pressed={!source} disabled={busy} onClick={()=>select("")}>Custom task{badge("custom")}</button>
+   {Object.entries(sources).map(([key,item],i)=>
+    <button type="button" key={key} title={"Alt + "+(i+2)} aria-keyshortcuts={"Alt+"+(i+2)} data-lookup={key} aria-pressed={source===key} disabled={busy}
+      onClick={()=>select(key)}><Icon name="search" size={14}/>{item.tab}{badge(key)}</button>)}
  </div>;
 }
-export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,open,full,sent}){
+export function LookupComposer({source,form,setForm,input,busy,store,s,req,open,full,sent}){
  const {unit,title,scope,hint}=sources[source],notes=source==="readNotes";
  const count=notes?s.notes.length:s.archive.length;
- const description=useId(),sending=useRef(false);
+ const description=useId();
  const questions=form.questions;
  const multiple=questions.length>1;
  const duplicate=new Set(questions.map(q=>q.trim()).filter(Boolean)).size!==questions.filter(q=>q.trim()).length;
@@ -41,16 +43,12 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
  const remove=index=>set(questions.filter((_,i)=>index!==i),Math.min(index,questions.length-2));
  async function submit(e){
    e.preventDefault();
-   if(blocked||sending.current)return;
-   sending.current=true;
-   setBusy(true);
-   try{
-     const id=multiple?await req("lookup-set",{questions,source,pauseReads:form.watch}):
-       await req("start",{mode:"agent",task:questions[0],agent:"qwen4",permissions:[source],lookupGuide:true,
-       studyProfile:true,...(form.watch?{pauseReads:true}:{})});
-     if(id)sent(id,source,form);
-     else input.current?.focus();
-   }finally{sending.current=false;setBusy(false)}
+   if(blocked)return;
+   const id=await store.review(form,()=>multiple?req("lookup-set",{questions,source,pauseReads:form.watch}):
+     req("start",{mode:"agent",task:questions[0],agent:"qwen4",permissions:[source],lookupGuide:true,
+       studyProfile:true,...(form.watch?{pauseReads:true}:{})}));
+   if(id)sent(id);
+   else input.current?.focus();
  }
  return <form onSubmit={submit} aria-label="Qwen lookup" className="composer quick-lookup">
    <div className="section-line lookup-title"><div><ModelIcon id="qwen4"/><strong>Qwen · {title}</strong></div>
@@ -59,11 +57,11 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
    {multiple&&<p className="question-policy" role="status">These questions use the same saved {unit}s at approval. Each starts fresh. Their replies stay out of one another’s searches. Qwen can share one load.</p>}
    {questions.map((value,i)=><div key={source+i} className="lookup-question">
      {multiple&&<div className="section-line"><label htmlFor={description+"-"+i}>Question {i+1}</label>
-       <button type="button" className="as-link" onClick={()=>remove(i)} disabled={busy}
-         aria-label={"Remove question "+(i+1)}>Remove</button></div>}
+       <DraftGuard entry={value&&form} disabled={busy} label={"Remove question "+(i+1)}
+         ask={"Remove question "+(i+1)+"?"} keep="Keep question" confirm="Remove question" onAccept={()=>remove(i)}>Remove</DraftGuard></div>}
      <textarea ref={el=>{fields.current[i]=el;if(i===0)input.current=el}} id={description+"-"+i}
        aria-label={"Question "+(multiple?(i+1)+" ":"")+"about "+title.toLowerCase()} aria-describedby={description}
-       aria-keyshortcuts="Control+Enter" readOnly={busy} rows={multiple?2:3} maxLength={1200} dir="auto" placeholder={hint}
+       aria-keyshortcuts="Control+Enter Control+L" readOnly={busy} rows={multiple?2:3} maxLength={1200} dir="auto" placeholder={hint}
        value={value} onChange={e=>set(questions.map((v,j)=>j===i?e.target.value:v))} onKeyDown={e=>{
        if(e.key==="Enter"&&e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey&&!e.nativeEvent.isComposing){
          e.preventDefault();if(!blocked)e.currentTarget.form.requestSubmit();
@@ -74,6 +72,10 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
    <div className="section-line question-add">
      {questions.length<3?<button type="button" className="add-question" disabled={busy} onClick={()=>set([...questions,""],questions.length)}>
        <Icon name="plus" size={14}/>Add question</button>:<small>Three questions selected</small>}
+     {questions.some(Boolean)&&<DraftGuard entry={form} disabled={busy}
+       ask={multiple?"Clear all questions in this lookup?":"Clear this question?"} confirm="Clear text"
+       onAccept={()=>{store.drop(form);requestAnimationFrame(()=>input.current?.focus())}}>
+       {multiple?"Clear questions":"Clear question"}</DraftGuard>}
      <button type="button" className="as-link" aria-haspopup="dialog" onClick={()=>open(notes?"notebook":"threads",{findSaved:true})}>
        Find {notes?"a note":"a thread"} yourself</button>
    </div>
@@ -85,6 +87,7 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
        onChange={e=>setForm({...form,watch:e.target.checked})}/>Pause on repeated reads</label>
      <small>Pause once {multiple?"per question ":""}after the same read or pair of reads returns identical results three times.</small>
    </div>
+   {!hasQwen(s)&&<p role="status">Qwen is unavailable. You can still read or edit your drafts.</p>}
    {!count&&<p role="status">No saved {unit}s yet. {notes?"Save a note":"Finish a task or chat"} before asking Qwen.</p>}
    {active&&<p role="status">Wait for local tasks to finish before starting a question set.</p>}
    {full&&!multiple&&<p role="status">Three tasks are active. Wait for one to finish before starting a lookup.</p>}
