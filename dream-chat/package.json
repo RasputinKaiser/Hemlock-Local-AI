@@ -26,6 +26,7 @@
     "smoke:agent-drafts": "node scripts/smoke-access.cjs --agent-drafts",
     "smoke:unsent": "node scripts/smoke-access.cjs --unsent",
     "smoke:replies": "node scripts/smoke-access.cjs --replies",
+    "smoke:focused": "node scripts/smoke-access.cjs --focused",
     "smoke:lookup": "node scripts/smoke-access.cjs --lookup",
     "smoke:cycles": "node scripts/smoke-access.cjs --cycles",
     "smoke:reads": "node scripts/smoke-access.cjs --reads",

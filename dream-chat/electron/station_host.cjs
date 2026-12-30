@@ -131,7 +131,8 @@ class Station{
  captureResults(){
      for(const t of this.pool.snapshot()){
        if(terminal(t)&&!this.saved.has(t.id)){
-         lookupSet.release(t);
+         // snapshot() clones rows. Release the actual job that owns the approved collection.
+         lookupSet.release(this.pool.jobs.get(t.id));
        if(t.reading)t.reading.quotes=quotes.summary(this,t);
          this.saved.add(t.id);this.archive.push(cleanT(t));this.archive=this.archive.slice(-40);
          this.record(t.agent,"task."+t.phase,t.task,t.phase);

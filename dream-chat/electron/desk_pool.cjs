@@ -8,6 +8,7 @@ const direct=require("./direct_file.cjs");
 const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
 const guide=require("./lookup_guide.cjs");
+const focus=require("./focused_lookup.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
 const defaults={sameModel:false,shareRequest:false,readOnly:false,quoted:false};
 const noWrites=["prepareExperiment","apps","writeNotes","writeFiles","editWeights","selectWeights","proposeVectors","proposeClinic"];
@@ -41,7 +42,7 @@ class DeskPool extends ReviewPool{
    super({...options,infer:(agent,messages,limit,id)=>{
      const t=this.jobs.get(id),root=this.jobs.get(t.root);
      this.checkReading(t);
-     const request=guide.apply(t,root,instruction(t,root,messages));
+     const request=focus.active(t)?focus.request(t,messages):guide.apply(t,root,instruction(t,root,messages));
      return options.infer(agent,request,root.studyProfile?Math.min(128,limit):limit,id);
    }});
    // A comparison is restricted to changes successfully applied by this tree.
@@ -52,7 +53,12 @@ class DeskPool extends ReviewPool{
  checkReading(t){
    if(t.reading&&!this.current?.(t))throw Error("The saved file changed. Review the latest version again.");
  }
+ event(t,phase,detail){
+   if(phase==="observed"&&focus.active(t))detail=t.lookupProof.steps.at(-1).name+" · Focused lookup";
+   return super.event(t,phase,detail);
+ }
  async inferOne(t){
+   if(focus.active(t)&&t.turns.length>=4)throw Error("Qwen reached the four-call limit. Review the reads or try a narrower question.");
    const reply=await super.inferOne(t);
    direct.observed(t);
    // Retain the actual turn, but never treat a late answer as current.
@@ -137,6 +143,7 @@ class DeskPool extends ReviewPool{
    return id;
  }
  async delegate(t,children){
+   if(focus.active(t))throw Error("Focused lookup cannot delegate.");
    const c=t.cooperation||defaults;
    if(Array.isArray(children)&&t.depth===0){
      if(c.sameModel&&children.some(child=>child?.agent!==t.agent))throw Error("This task is limited to the parent's model");
@@ -149,6 +156,7 @@ class DeskPool extends ReviewPool{
    return super.delegate(t,children);
  }
  async command(t,a){
+   if(focus.active(t))return focus.command(t,a);
    if(exact(a,"final"))rejectReply(t,typeof a.final!=="string"?"finalType":"finalText");
    const readOnly=!!(t.parent&&this.jobs.get(t.root)?.cooperation?.readOnly);
    if(readOnly&&(mutable.has(a?.command)||require("./lab_workspace.cjs").writes.has(a?.command)))rejectReply(t,"childWrite");
