@@ -4,6 +4,7 @@
 const {digest,exact}=require("./desktop_actions.cjs");
 const {lookupFacts,category}=require("../src/station/lookupFacts.js");
 const searches=require("./saved_search.cjs");
+const focus=require("./focused_lookup.cjs");
 const pending=new WeakMap();
 
 // A checksum for local corruption, never proof of a trustworthy machine.
@@ -20,6 +21,7 @@ function seal(t,row){
 }
 function checked(t){
  const proof=t?.lookupProof;
+ if(t&&proof&&focus.active(t))return focus.checked(t);
  if(!Array.isArray(proof?.steps)||!proof.steps.some(r=>r?.scan!==undefined))return t;
  try{
    if(proof.steps.every(r=>r?.scan===undefined||r.scan&&r.scan.seal===seal(t,r)))return t;
@@ -36,8 +38,9 @@ function describe(t,command,content,input,reply){
  if(!p)return;
  const name=category(command);
  const call=t.turns.length;
- const row={call,name,seen:false};
- if(name!=="delegation"){
+ const compact=focus.active(t);
+ const row=compact?focus.describe(t,content,reply):{call,name,seen:false};
+ if(!compact&&name!=="delegation"){
    const prefix="Hemlock tool result\n";
    let sent;
    try{if(content.startsWith(prefix))sent=JSON.parse(content.slice(prefix.length))}catch{}
@@ -87,12 +90,14 @@ function observed(t){
  pending.delete(t);
  if(item?.answered&&item.row.call===t.turns.length){
    item.row.seen=true;
+   if(focus.active(t))item.row.seal=focus.seal(t,item.row);
    if(item.row.scan)item.row.scan.seal=seal(t,item.row);
  }
 }
 // An ID may be exactly what the user asked for. Report raw equality only,
 // without copying the result list or guessing whether the answer was useful.
 function finish(t){
+ if(focus.active(t))return;
  for(const row of t.lookupProof.steps){
    if(!row.seen||!row.matches||!["notebook.search","threads.search"].includes(row.name))continue;
    const m=t.messages[2*row.call],prefix="Hemlock tool result\n";
@@ -111,6 +116,7 @@ function inspect(h,v){
  if((!search&&!exact(v,"id","call"))||typeof v.id!=="string"||!Number.isSafeInteger(v.call))throw Error("Select a saved read.");
  const tasks=h.archive.filter(t=>t.id===v.id),t=tasks[0];
  const p=tasks.length===1&&lookupFacts(checked(t));
+ if(p&&focus.active(t))return focus.inspect(h,t,v);
  if(search){
    if(p?.reads?.some(r=>r.call===v.call&&r.coverage)){
      const term=JSON.parse(t.turns[v.call-1].text).input.query;

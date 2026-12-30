@@ -3,7 +3,7 @@ import {useState,useSyncExternalStore} from "react";
 export function countDrafts(row){
  return row?.questions?row.questions.filter(Boolean).length:row?.text?1:0;
 }
-const empty=Object.freeze({questions:Object.freeze([""]),watch:false});
+const empty=Object.freeze({questions:Object.freeze([""]),watch:false,focused:false});
 
 export function useAgentDrafts(store,suggestion){
  const entries=useSyncExternalStore(store.subscribe,store.snapshot);
@@ -25,11 +25,11 @@ export function useAgentDrafts(store,suggestion){
    if(text)store.put("custom",{text,agent},custom);
    else store.drop(custom);
  }
- function setForm({questions,watch}){
+ function setForm({questions,watch,focused}){
    if(!lookup)return;
    const previous=form===empty?undefined:form;
-   if(questions.length===1&&!questions[0]&&!watch)store.drop(previous);
-   else store.put(lookup,{questions:Object.freeze([...questions]),watch:watch===true},previous);
+   if(questions.length===1&&!questions[0]&&!watch&&!focused)store.drop(previous);
+   else store.put(lookup,{questions:Object.freeze([...questions]),watch:watch===true,focused:focused===true},previous);
  }
  const counts=Object.fromEntries(entries.map(r=>[r.key,countDrafts(r)]));
  return {

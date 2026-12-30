@@ -23,13 +23,16 @@ function searchSummary(s){
 }
 function sameSearch(v,s){
  const bound=s.name==="notebook.search"?100:40;
+ const expired=v?.expired??0;
+ if(!Number.isSafeInteger(expired)||expired<0||expired>0&&
+   (bound!==40||s.excerpts===undefined||expired>=v.items||v.items+v.appended-expired!==40))return false;
  if(v?.field!=="search"||typeof v.term!=="string"||!v.term.trim()||v.term.length>140||
     ![v.from,v.until,v.items,v.appended].every(n=>Number.isSafeInteger(n)&&n>=0)||
-    v.items+v.appended>bound||v.until>v.items||v.until-v.from<s.matches)return false;
+    v.items+v.appended-expired>bound||v.until>v.items||v.until-v.from<s.matches)return false;
  return s.coverage==="empty"?v.items===0:
    v.until>v.from&&s.coverage===(v.from===0&&v.until===v.items?"all":"partial");
 }
-function SearchCheck({value:v,notes,count,locate,busy,call}){
+function SearchCheck({value:v,notes,count,locate,busy,call,answer}){
  const records=notes?"notes":"threads";
  const span=v.items===0?"No saved "+records+" to search.":
    v.items===1?"Searched the only saved "+(notes?"note.":"thread."):
@@ -39,8 +42,13 @@ function SearchCheck({value:v,notes,count,locate,busy,call}){
  return <div className="search-check">
   <strong>Search phrase</strong>
   <code dir="auto">{term}</code>
-  <small>{span} {v.appended>0&&<>Excluded {v.appended} newer {v.appended===1?"item":"items"}. </>}
+  <small>{v.expired?"Original search · ":""}{span} {v.appended>0&&<>Excluded {v.appended} newer {v.appended===1?"item":"items"}. </>}
     Case ignored.</small>
+  {!!v.expired&&<small>Rechecked {v.items-v.expired} of {v.items} original threads. The oldest {v.expired===1?"thread has":v.expired+" threads have"} expired.
+    {" "}{count?"Every displayed match was still available.":"The expired text can’t be checked for matches."}</small>}
+  {v.matches?.map(m=>m.excerpt&&<Passage key={m.hit}
+    title={"Excerpt "+m.hit+" · "+({title:"Note title",body:"Note text",task:"Request",output:"Reply"})[m.field]}
+    text={m.excerpt} answer={answer}/>)}
   {count>0&&<div className="actions flex">
    {Array.from({length:count},(_,i)=>{
      const label=count===1?(notes?"Open note":"Open thread"):"Open match "+(i+1);
@@ -55,7 +63,7 @@ function ReadStep({step:s,id,req,answer,open}){
  const [busy,setBusy]=useState(false);
  const anchor=useId(),trigger=useRef(null);
  const notes=s.name==="notebook.search";
- const kind=names[s.name]||(s.field==="task"?"Read saved request":s.field==="output"?"Read saved reply":"Read thread passage");
+ const kind=s.field==="note"?"Open note":names[s.name]||(s.field==="task"?"Read saved request":s.field==="output"?"Read saved reply":"Read thread passage");
  const preview=s.field==="preview",search=!!s.coverage,canCheck=search||s.hasSource;
  const state=s.status==="failed"?"Tool failed":s.status==="preview"?"Truncated result":
    s.matches!=null?searchSummary(s):
@@ -67,7 +75,11 @@ function ReadStep({step:s,id,req,answer,open}){
    setBusy(true);
    try{
      const v=await req("lookup-source",{id,call:s.call,...(search?{kind:"search"}:{})},{inline:true});
-     const matches=search?sameSearch(v,s):v?.field===s.field&&(preview?
+     const matches=search?sameSearch(v,s)&&(s.excerpts===undefined||
+       Array.isArray(v.matches)&&v.matches.length===s.matches&&v.matches.every((m,i)=>m.hit===i+1&&
+        (notes?["title","body"]:["task","output"]).includes(m.field)&&
+        (s.excerpts?typeof m.excerpt==="string"&&m.excerpt.length>0:m.excerpt===undefined))):
+       v?.field===s.field&&(s.field==="note"?typeof v.title==="string"&&typeof v.text==="string"&&v.title.length+v.text.length===s.units:preview?
        typeof v.request==="string"&&typeof v.reply==="string"&&v.request.length===s.requestUnits&&
        v.reply.length===s.replyUnits&&typeof v.more==="boolean":typeof v.text==="string"&&v.text.length===s.units);
      show(matches?v:false);
@@ -90,7 +102,8 @@ function ReadStep({step:s,id,req,answer,open}){
  return <li>
    <div className="read-line">
     <span className="read-number" aria-label={"Call "+s.call} role="img">{s.call}</span>
-    <div className="read-label"><strong>{kind}</strong> · {state}
+    <div className="read-label"><strong>{kind}{s.hit?" · match "+s.hit:""}</strong> · {state}
+      {!!s.excerpts&&<small>{s.excerpts===1?"1 excerpt":s.excerpts+" excerpts"} returned</small>}
       <small>{s.seen?"Included in call "+(s.call+1):"No later call verified"}</small>
       {s.replyIsId&&<small>The agent’s whole reply equals one of the result IDs.</small>}
     </div>
@@ -99,15 +112,19 @@ function ReadStep({step:s,id,req,answer,open}){
    </div>
    {canCheck&&<div className="read-check" id={anchor}>
      <div role="status">{busy?"Checking saved text…":found?
-       search?"Rechecked against the original items.":preview?"Preview matched when checked.":"Matched the saved text at offset "+found.offset:
+       search?found.expired?"Only the remaining threads could be rechecked.":"Rechecked against the original items.":preview?"Preview matched when checked.":"Matched the saved text at offset "+found.offset:
        found===false?search?"The original search can’t be checked. Saved items may have changed.":"Passage unavailable or changed. No comparison shown.":""}</div>
-     {found&&(search?<SearchCheck value={found} notes={notes} count={s.matches} call={s.call} locate={locate} busy={busy}/>:preview?<div className="passage-preview">
+     {found&&(search?<SearchCheck value={found} notes={notes} count={s.matches} call={s.call} locate={locate} busy={busy} answer={answer}/>:
+       s.field==="note"?<div className="passage-preview">
+         <Passage title="Note title" text={found.title} answer={answer}/>
+         <Passage title="Note text" text={found.text} answer={answer}/>
+       </div>:preview?<div className="passage-preview">
        <Passage title={"Saved request · call "+s.call} text={found.request} answer={answer}/>
        {found.reply?<Passage title={"Saved reply preview · call "+s.call} text={found.reply} answer={answer}/>:
          <small>No reply text was included.</small>}
        {found.more&&<small>The saved reply continues beyond the first 1,000 UTF-16 units. This tool returned only the preview.</small>}
      </div>:<Passage title={"Saved passage from call "+s.call} text={found.text} answer={answer}/>)}
-     {found&&!search&&answer&&<small>This compares the exact wording only. A match can be a coincidence, and a paraphrase can be right.</small>}
+     {found&&(!search||!!s.excerpts)&&answer&&<small>This compares the exact wording only. A match can be a coincidence, and a paraphrase can be right.</small>}
    </div>}
  </li>;
 }
@@ -145,7 +162,7 @@ export function ReadEvidence({t,r,req,open}){
    indexOnly?"Search matches without a text page":p.reads.length?"No text page returned":"Read record";
  return <div role="group" aria-label="Note and thread reads" className={"read-proof"+(none?" read-empty":"")}>
    <CycleNotice r={r} t={t}/>
-   {p.guide&&<small>Qwen lookup · {p.notes?"Notes":"History"} · experimental</small>}
+   {p.guide&&<small>{p.guide==="qwen-focused-v1"?"Focused lookup":"Qwen lookup"} · {p.notes?"Notes":"History"} · experimental</small>}
    <div className="read-heading"><Icon name={none?"warning":"search"} size={17}/><strong>{label}</strong></div>
    {p.reads.length>0&&<ol>{p.reads.map(s=><ReadStep key={t.id+":"+s.call} step={s} id={t.id} req={req} open={open}
       answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>}

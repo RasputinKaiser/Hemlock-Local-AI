@@ -53,3 +53,19 @@
 .lookup-mode .has-draft {font-weight:400;color:inherit}
 .draft-hint {font-size:13px;line-height:1.5;margin-bottom:8px;overflow-wrap:anywhere}
 @media(forced-colors:active){.draft-guard{border-inline-start-color:CanvasText}}
+
+.lookup-access,.lookup-access [role=radiogroup],.lookup-access label{
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0
+}
+.lookup-access{font-size:14px;gap:6px 12px;margin-block:12px 6px}
+.lookup-access>span{font-weight:600}
+.lookup-access label{font-weight:500;min-height:36px;cursor:pointer;padding:5px 10px;border:1px solid var(--line);border-radius:6px}
+.lookup-access label:has(:checked){border-color:var(--forest);font-weight:650;background:var(--paper)}
+.lookup-access input[type=radio]{width:16px;height:16px;accent-color:var(--forest);margin:0;flex-shrink:0}
+.lookup-access label:has(:focus-visible){outline:2px solid var(--forest);outline-offset:2px}
+.lookup-access label:has(:disabled){cursor:default}
+.high-contrast .lookup-access label{border-color:currentColor}
+@media(forced-colors:active){
+ .lookup-access label:has(:focus-visible){outline-color:Highlight}
+ .lookup-access label:has(:checked){border-color:Highlight}
+}

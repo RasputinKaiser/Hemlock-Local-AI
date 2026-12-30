@@ -179,7 +179,7 @@ function Branch({t,jobs,req,open,child=false}){
   </div>
   <p className="goal">{result.lookup?.set&&<strong>Question {result.lookup.set.index} · </strong>}{t.task}</p>
   {t.cooperation&&t.permissions.includes("delegate")&&<small>{t.cooperation.sameModel?"Same model":"Mixed models allowed"} · {t.cooperation.readOnly?"Read-only children":"Inherited grants"} · {t.cooperation.shareRequest?"Original request shared":"Assignment only"}</small>}
-  {t.studyProfile&&(active||!result.lookup?.guide)&&<small>{t.lookupProof?.guide==="qwen-lookup-v1"?
+  {t.studyProfile&&(active||!result.lookup?.guide)&&<small>{t.lookupProof?.guide==="qwen-focused-v1"?"Focused lookup · 4 calls · 128 tokens per call":t.lookupProof?.guide==="qwen-lookup-v1"?
     "Qwen lookup · "+(t.lookupProof.notes?"Notes":"History")+" · 128 tokens per call":
     "JSON study settings · 128 tokens per call · includes children"}</small>}
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}

@@ -12,7 +12,7 @@ export function questionStats(tasks){
  const positions=new Set(),jobs=new Set();
  for(const {t,r} of rows){
    const s=r.lookup?.set;
-   if(!s||t.lookupProof.set.id!==first.t.lookupProof.set.id||s.total!==record.total||
+   if(!s||r.lookup.guide!==first.r.lookup.guide||t.lookupProof.set.id!==first.t.lookupProof.set.id||s.total!==record.total||
      s.items!==record.items||r.lookup.notes!==first.r.lookup.notes||jobs.has(t.id)||positions.has(s.index))return null;
    positions.add(s.index);jobs.add(t.id);
  }

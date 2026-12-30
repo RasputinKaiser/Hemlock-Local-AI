@@ -1,3 +1,4 @@
+import {focused,focusedFacts} from "./focusedFacts.js";
 import {readCycle} from "./readCycles.js";
 
 // Same projection in Threads and threads.result. Keep source identifiers,
@@ -38,6 +39,7 @@ function stopped(turn){
 }
 export function lookupFacts(t){
  const p=t?.lookupProof;
+ if(p?.schema===3||p?.guide===focused)return focusedFacts(t);
  if(![1,2].includes(p?.schema)||typeof p.notes!=="boolean"||typeof p.threads!=="boolean"||!p.notes&&!p.threads||
     !Array.isArray(t.turns)||!Array.isArray(p.steps)||t.turns.length>8||p.steps.length>t.turns.length||
     t.turns.length>p.steps.length+1||t.turns.some(v=>!v||typeof v.text!=="string")||
