@@ -138,6 +138,7 @@ const filters={
  tools:["Tool access",(_,r)=>["scope","unknownTool","delegate","assignment","childWrite"].includes(r.failure?.code)],
  cut:["Incomplete replies",(_,r)=>["limit","interrupted","turns","empty"].includes(r.failure?.code)],
  files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
+ revisits:["Revisited requests",(_,r)=>r.lookup?.reads.some(s=>s.again)],
  guided:["Qwen lookups",(_,r)=>!!r.lookup?.guide],
  cycles:["Repeated reads",(_,r)=>!!r.lookup?.cycle],
  reads:["Note and thread reads",(_,r)=>!!r.lookup||r.flags.includes("lookupUnknown")],

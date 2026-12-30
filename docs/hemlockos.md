@@ -264,6 +264,26 @@ With the option on, the first match pauses before the next call if there is stil
 
 **Repeated reads** in Threads also works when the pause was off. Agents can check `lookup.cycle` in `threads.result` for one-based `first` and `last` calls, `tools` in order and whether the host paused the task once. The record describes a pattern. Repeated checks can be intentional, and different arguments can still lead to an unproductive search.
 
+### Compare requests between calls
+
+In **Threads**, choose **Revisited requests** and open a result. Under **Compare repeated requests** choose a pair, then use the source checks on either call. **Show all reads** restores the list. An earlier search can recur after one or several different actions. This view is available independently of the three-cycle pause. It never starts, pauses or resumes a task.
+
+For `threads.result`, each `lookup.reads` entry may have `again` with the earlier one-based `call` number and `result`. A repeat means the same exact emitted request text as the nearest earlier successful read in that task. Formatting matters. Focused opens also require the same preceding search and returned list. Failed actions and truncated tool messages are excluded.
+
+- `same` means the full returned tool message matched, including whitespace. `changed` means it differed. The result can still be just an excerpt.
+- `unknown` means the response comparison was unavailable, as in older records. Read the two `seen` fields separately. A repeated return can be the last action with no subsequent answer.
+- This is a consistency check on local records. A recheck can be useful. A changed response need not contain useful information. Host comparison for ordinary lookups keeps transient hashes scoped to a task and stores a link and equality result with a local checksum. Focused lookup uses its existing checked result digests. The agent summary omits the request, response, identifiers and digests.
+
+#### Compare supplied strings offline
+
+From `dream-chat`, send one JSON object on stdin. Put each exact request in a string, plus its returned response string or `null` if unavailable. An empty response string is an observed value. An optional `context` string of up to 128 UTF-16 units groups requests with the same meaning. For example, give a numbered open a new context when its list changes. Use a separate trace per task.
+
+```powershell
+'{"calls":[{"request":"find oak","response":"one"},{"request":"look up item 1","response":"oak"},{"request":"find oak","response":null}]}' | node scripts/compare-calls.cjs
+```
+
+The `hemlock.calls.v1` report lists a nonconsecutive repeat on call 3, `first` and `previous` both 1, and an unknown response comparison. `previous` always identifies the nearest earlier match. This tool compares literal strings within the supplied context. It does not determine whether a request is valid or executed. It accepts 1–64 calls with up to 8,192 UTF-16 units per request or response and up to 256 KiB of UTF-8 input in all. It returns counts and links only. Errors use exit code 2. To verify the desktop behavior run `npm.cmd run smoke:cycles`.
+
 ## Inspect and reuse a reply
 
 In **Chat** or an expanded **Threads** result, open **Check the reply**. You can inspect the final visible text without asking a model again. A call can generate tokens yet return no visible answer. Open **Raw replies** in Threads to check a particular call. The displayed length counts UTF-16 units.
@@ -463,7 +483,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:focused` | Checks the access selector, declined approval, exact excerpts and whole-note comparison, expired history and keyboard navigation at 200% with scripted replies. |
 | `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer, a reply without a lookup and navigation back from a question set. |
-| `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and checks the archive with only the keyboard. |
+| `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and compares nonconsecutive calls from the archive by keyboard at 200% scale. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, search and keyboard navigation to the original note or reply, and refusal of a changed source at 200%. |
 | `npm.cmd run smoke:passages` | Checks ranked term search, source selection, updated collections, keyboard cycling and 200% reflow against the agent reader. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |

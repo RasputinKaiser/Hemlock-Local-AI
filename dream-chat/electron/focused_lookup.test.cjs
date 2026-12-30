@@ -247,3 +247,15 @@ test("permission or prompt drift between calls never exposes another observation
    a.equal(r.phase,"failed");a.equal(calls.length,1);a.equal(r.output,null);
  }
 });
+
+test("the same hit number under a different search cannot establish a repeat",async t=>{
+ const {run}=setup(t,[start,open,{search:"Friday"},open]);
+ const p=taskOutcome(await run()).lookup;
+ a.equal(p.reads.length,4);a(p.reads.every(r=>r.again===undefined));
+});
+test("a focused search and open identify prior identical requests within one task",async t=>{
+ const {run}=setup(t,[start,open,start,open]);
+ const p=taskOutcome(await run()).lookup;
+ a.deepEqual(p.reads.map(r=>r.again),[undefined,undefined,{call:1,result:"same"},{call:2,result:"same"}]);
+ a.equal(p.reads[3].seen,false);
+});

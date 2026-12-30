@@ -5,7 +5,32 @@ const {digest,exact}=require("./desktop_actions.cjs");
 const {lookupFacts,category}=require("../src/station/lookupFacts.js");
 const searches=require("./saved_search.cjs");
 const focus=require("./focused_lookup.cjs");
-const pending=new WeakMap();
+const {previousRead}=require("../src/station/readReturns.js");
+const pending=new WeakMap(),returns=new WeakMap();
+
+// Retain comparison facts only. The response hashes stay in the live task.
+// Focused calls already have a checked digest of the complete tool message.
+function returnSeal(t,row,call,same){
+ const prior=t.lookupProof.steps[call-1];
+ const facts=r=>[r.call,r.name,r.status,t.turns[r.call-1].text,r.matches??null,r.units??null,r.source?.stamp??null];
+ return digest(["read-return-v1",t.id,t.task,facts(prior),facts(row),same]);
+}
+function compare(t,row,content){
+ if(t.lookupProof.schema!==2||row.status!=="returned"||row.name==="other")return;
+ const seen=returns.get(t)||new Map(),hash=digest(content),call=previousRead(t,row.call-1);
+ if(call&&seen.has(call)){
+   const same=seen.get(call)===hash;
+   row.returnCheck={call,same,seal:returnSeal(t,row,call,same)};
+ }
+ seen.set(row.call,hash);returns.set(t,seen);
+}
+function validReturn(t,row,i){
+ if(row?.returnCheck===undefined)return true;
+ const v=row.returnCheck;
+ return t.lookupProof.schema===2&&exact(v,"call","same","seal")&&typeof v.same==="boolean"&&
+   Number.isSafeInteger(v.call)&&v.call>0&&row.call===i+1&&v.call===previousRead(t,i)&&
+   v.seal===returnSeal(t,row,v.call,v.same);
+}
 
 // A checksum for local corruption, never proof of a trustworthy machine.
 // Consistency can still be checked after a source ages out of the archive.
@@ -21,10 +46,12 @@ function seal(t,row){
 }
 function checked(t){
  const proof=t?.lookupProof;
- if(t&&proof&&focus.active(t))return focus.checked(t);
- if(!Array.isArray(proof?.steps)||!proof.steps.some(r=>r?.scan!==undefined))return t;
+ if(!Array.isArray(proof?.steps))return t;
  try{
-   if(proof.steps.every(r=>r?.scan===undefined||r.scan&&r.scan.seal===seal(t,r)))return t;
+   if(proof.steps.length<=8&&proof.steps.every((r,i)=>validReturn(t,r,i))){
+     if(focus.active(t))return focus.checked(t);
+     if(proof.steps.every(r=>r?.scan===undefined||r.scan&&r.scan.seal===seal(t,r)))return t;
+   }
  }catch{}
  return {...t,lookupProof:{...proof,invalidScan:true}};
 }
@@ -72,6 +99,7 @@ function describe(t,command,content,input,reply){
    }
  }
  p.steps.push(row);
+ compare(t,row,content);
  pending.set(t,{row,at:t.messages.length+2,hash:digest([t.turns.at(-1).text,content])});
 }
 // The real dispatch is downstream of the desk's instruction transforms.

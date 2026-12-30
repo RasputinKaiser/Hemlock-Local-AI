@@ -329,3 +329,58 @@ test("a brace query cannot reuse same-count evidence from the old pattern matche
  a.equal(require("./lookup_proof.cjs").checked(row).lookupProof.invalidScan,true);
  await a.rejects(h.command("lookup-source",ask),/available/);
 });
+
+test("a return to an older read is visible without a pause or a third copy",async t=>{
+ const {run,project}=make(t);
+ const row=await run([find,read,read,find,done]),out=project(row.id),p=out.value.lookup;
+ a.deepEqual(p.reads.map(r=>r.again),[undefined,undefined,{call:2,result:"same"},{call:1,result:"same"}]);
+ a.equal(p.cycle,undefined);
+ a.deepEqual(taskOutcome(row),out.value);
+ a.doesNotMatch(JSON.stringify(out),/railing|oars|stamp|seal|quiet|[0-9a-f]{64}/i);
+ const legacy=structuredClone(row);
+ for(const v of legacy.lookupProof.steps)delete v.returnCheck;
+ a.deepEqual(taskOutcome(legacy).lookup.reads[3].again,{call:1,result:"unknown"});
+});
+test("changed full tool text is distinct even for equally many results with equal length",async t=>{
+ const {run,h,project}=make(t);
+ const row=await run([read,find,read,read,done],["readNotes"],i=>{
+   if(i===2)h.data.notes[0].body=raw.replace("oars","keys");
+ });
+ const {reads}=project(row.id).value.lookup;
+ a.equal(reads[0].units,reads[2].units);
+ a.deepEqual(reads[2].again,{call:1,result:"changed"});
+ a.deepEqual(reads[3].again,{call:3,result:"same"});
+});
+test("rechecks compare exact request text, exclude failures and retain delivery separately",async t=>{
+ const {run}=make(t);
+ const line={...answer(read),text:JSON.stringify(read,null,1)};
+ const bad={...read,input:{id:99}};
+ const row=await run([read,line,bad,bad,read,done],["readNotes"],(i,m)=>{
+   if(i===1)m.at(-1).content+=" ";
+ });
+ const p=taskOutcome(row).lookup;
+ a.equal(p.reads[0].seen,false);
+ a.deepEqual(p.reads.filter(r=>r.again).map(r=>[r.call,r.again]),[[5,{call:1,result:"same"}]]);
+});
+test("restored comparisons refuse a substituted response bit, request or linked call",async t=>{
+ const {run}=make(t),{checked}=require("./lookup_proof.cjs");
+ const row=await run([find,read,find,done]);
+ a.equal(taskOutcome(checked(row)).lookup.reads[2].again.result,"same");
+ for(const edit of [
+  x=>x.lookupProof.steps[2].returnCheck.same=false,
+  x=>x.lookupProof.steps[2].returnCheck.call=2,
+  x=>x.turns[0].text+=" ",
+  x=>x.lookupProof.steps[0].returnCheck=x.lookupProof.steps[2].returnCheck,
+  x=>x.lookupProof.steps[2].returnCheck=null,
+  x=>x.id+="x"
+ ]){
+   const bad=structuredClone(row);edit(bad);
+   a.equal(taskOutcome(checked(bad)).lookup,undefined);
+ }
+});
+test("eight identical read calls fit the agent wire budget including the undelivered result",async t=>{
+ const {run,project}=make(t),row=await run(Array(8).fill({command:"threads.read",input:{id:"berth-5"}}),["readThreads"]);
+ const out=project(row.id);a.equal(out.value.lookup.reads[7].seen,false);
+ a.equal(out.value.lookup.reads[7].again.call,7);
+ a.deepEqual(JSON.parse(wire(out)),out);a(wire(out).length<=LIMIT);
+});
