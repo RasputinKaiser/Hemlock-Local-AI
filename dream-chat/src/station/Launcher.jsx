@@ -81,6 +81,7 @@ const SearchSheet=React.memo(Sheet,(a,b)=>a.mode===b.mode&&a.setMode===b.setMode
 
 function Sheet({s,mode,setMode,open,dismiss}){
  const [query,setQuery]=useState(""),[focus,setFocus]=useState(null);
+ const [wholeWords,setWholeWords]=useState(false);
  const [kind,setKind]=useState("phrase"),[position,setPosition]=useState(0);
  const [required,setRequired]=useState([]),[expanded,setExpanded]=useState(false);
  const grid=useRef(null),field=useRef(null);
@@ -88,10 +89,10 @@ function Sheet({s,mode,setMode,open,dismiss}){
  const saved=mode==="workspace"||mode==="threads",terms=kind==="terms";
  const lookup=useMemo(localFinder,[s]);
  const {search,stats,raw}=useMemo(()=>{
-   const search=saved?lookup(query,kind,required):null;
+   const search=saved?lookup(query,kind,required,wholeWords):null;
    const stats=terms?search?.summary():null;
    return {search,stats,raw:results(s,mode,query.trim(),search,stats)};
- },[s,mode,query,kind,required,saved,terms,lookup]);
+ },[s,mode,query,kind,required,saved,terms,lookup,wholeWords]);
  const filters=stats?.length>1;
  const count=raw.length+(raw.length===1?" result":" results");
  // Preserve the chosen item when a background job adds a newer match.
@@ -122,12 +123,18 @@ function Sheet({s,mode,setMode,open,dismiss}){
    setKind(k);requirements([]);setExpanded(false);
    field.current?.focus();
  }
+ function boundaries(restore=true){
+   setWholeWords(v=>!v);
+   requirements(required);
+   if(restore)field.current?.focus();
+ }
  function change(value){
    setQuery(value);requirements([]);setExpanded(false);
  }
  function clear(){change("");field.current?.focus()}
  function switchTo(key,focusField=true){
    const saved=k=>k==="workspace"||k==="threads";
+   if(!saved(key))setWholeWords(false);
    setMode(key);change(saved(mode)&&saved(key)?query:"");if(focusField)field.current?.focus();
  }
  function keys(e){
@@ -138,6 +145,9 @@ function Sheet({s,mode,setMode,open,dismiss}){
      e.preventDefault();nodes[(nodes.indexOf(e.target)+(e.shiftKey?-1:1)+nodes.length)%nodes.length].focus();return;
    }
    if(saved&&e.key==="F3"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();move(e.shiftKey?-1:1);return}
+   if(saved&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.key.toLowerCase()==="b"){
+     e.preventDefault();if(!e.repeat)boundaries();return;
+   }
    if(saved&&e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="w"){e.preventDefault();method(terms?"phrase":"terms");return}
    if(filters&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^[1-8]$/.test(e.key)){
      const slot=stats[Number(e.key)-1];
@@ -166,7 +176,11 @@ function Sheet({s,mode,setMode,open,dismiss}){
    items[next].scrollIntoView({block:"nearest",inline:"nearest"});
  }
  const apps=mode==="apps",hasQuery=!!query.trim();
- const missing=required.length?"No items contain all the required terms.":saved&&hasQuery&&!search?"Use up to "+TERM_LIMIT+" different terms or switch to phrase search.":hasQuery?"No matches. Try a shorter search.":mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
+ const missing=required.length?"No items contain all the required terms.":
+   saved&&hasQuery&&!search?"Use up to "+TERM_LIMIT+" different terms or switch to phrase search.":
+   saved&&wholeWords&&hasQuery?"No whole-word matches.":
+   hasQuery?"No matches. Try a shorter search.":
+   mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
  return <div className="shade" onPointerDown={dismiss}>
   <section className="launcher" role="dialog" aria-modal="true" aria-label="Desktop search" onPointerDown={e=>e.stopPropagation()} onKeyDown={keys}>
    <div className="search-box"><Icon name="search" size={19}/>
@@ -183,7 +197,9 @@ function Sheet({s,mode,setMode,open,dismiss}){
     <select aria-label="Match text" value={kind} onChange={e=>method(e.target.value)} title="Change matching · Alt + W" aria-keyshortcuts="Alt+W">
       <option value="phrase">Phrase</option><option value="terms">Any term</option>
     </select>
-    <small className="find-scope">{terms&&search?count+" · Most terms first":terms?"Most terms first":"Exact text · Ignore case"}</small>
+    <button type="button" aria-pressed={wholeWords} className="find-whole" title="Match whole words · Alt + B"
+      aria-keyshortcuts="Alt+B" onClick={()=>boundaries(false)}><span aria-hidden="true">{wholeWords?"✓":""}</span>Whole words</button>
+    <small className="find-scope">{terms&&search?count+" · Most terms first":terms?"Most terms first":"Ignore case"}</small>
     {hits.length>0&&<div role="group" aria-label="Matches in the selected result" className="find-count">
       <span>{place}</span>
       {hits.length>1&&<>
@@ -220,12 +236,13 @@ function Sheet({s,mode,setMode,open,dismiss}){
       </span><small>{meta}</small>
     </button>)}</div>
     :<div className="launcher-empty"><p>{missing}</p>
+      {saved&&wholeWords&&hasQuery&&search&&<button onClick={()=>boundaries()}>Include partial words</button>}
       {saved&&hasQuery&&!terms&&/\s/u.test(query.trim())&&finder(query,"terms")&&<button onClick={()=>method("terms")}>Match any term</button>}
       {required.length>0&&<button onClick={()=>{requirements([]);field.current?.focus()}}>Clear requirements</button>}
       {hasQuery?<button onClick={clear}>Clear search</button>:mode!=="threads"&&<button onClick={()=>open("artifact",{newFile:true})}>New file</button>}</div>}
-   <span id="app-result" role="status" className="launcher-read" aria-atomic="true">{required.length?"Required terms "+required.join(", ")+". ":""}{selected?
+   <span id="app-result" role="status" className="launcher-read" aria-atomic="true">{saved&&wholeWords?"Whole words. ":""}{required.length?"Required terms "+required.join(", ")+". ":""}{selected?
       selected.label+" "+selected.meta+(place?" · "+partNames[selected.jump.hit.field]+" · "+place:"")+(selected.line?" · "+selected.line.before+selected.line.match+selected.line.after:"")+" · "+(current+1)+" of "+shown.length+". Use arrow keys. Press Enter to open.":missing}</span>
-   <footer className="launcher-hint">{filters?"Alt + 1–"+stats.length+" Require term · Counts show items · F3 Next match · Enter Open":saved&&hasQuery?"↑ ↓ Choose item · F3 Next match · Alt + W Change matching · Enter Open":mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
+   <footer className="launcher-hint">{filters?"Alt + 1–"+stats.length+" Require term · Counts show items · F3 Next match · Enter Open":saved&&hasQuery?"F3 Next match · Alt + W Phrase or terms · Alt + B Whole words · Enter Open":mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
   </section>
  </div>;
 }

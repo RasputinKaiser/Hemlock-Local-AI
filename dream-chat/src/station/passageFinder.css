@@ -20,7 +20,9 @@
 .find-count button:hover {background:#e1ebde}
 .high-contrast .find-options,.high-contrast .find-options .find-scope {color:#102516}
 .high-contrast .find-options :is(select,button) {background:white;color:#102516;border-color:currentColor}
-.station .launcher-empty button+button {margin-inline-start:7px}
+.station .launcher-empty {display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.station .launcher-empty p {width:100%;margin:0 0 4px}
+.station .launcher-empty button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 @container finder (max-width:480px) {
  .find-options .find-scope {display:none}
  .find-options {gap:5px;padding:5px 0}
@@ -91,4 +93,30 @@
 @media (forced-colors:active) {
  .find-terms button {color:ButtonText;border-color:ButtonText;background:ButtonFace}
  .find-terms button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px;font-weight:700}
+}
+
+.launcher .find-whole {
+ display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;
+ min-height:32px;max-width:100%;padding:4px 9px;border:1px solid #738976;
+ background:#fafcf7;color:#203f30;border-radius:7px;
+ font:600 13px/1.25 "DM Sans",Segoe UI,sans-serif;
+}
+.launcher .find-whole span {
+ display:grid;place-content:center;width:14px;height:14px;flex:none;
+ border-radius:3px;border:1px solid currentColor;font-size:12px;
+}
+.launcher .find-whole:hover {background:#e1ebde}
+.launcher .find-whole[aria-pressed=true] {background:#185340;color:#fff;border-color:#185340}
+.high-contrast .launcher .find-whole[aria-pressed=true] {background:#102516;color:white;border-color:#102516}
+@container finder (max-width:570px){
+ .find-options .find-scope {display:none}
+}
+@container finder (max-width:480px) {
+ .launcher .find-whole {font-size:12px;padding-inline:6px}
+}
+@container finder (max-height:350px){
+ .launcher .find-whole {min-height:27px;padding-block:2px}
+}
+@media (forced-colors:active){
+ .launcher .find-whole[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
 }
