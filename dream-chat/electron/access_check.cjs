@@ -113,8 +113,9 @@ async function main(){
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
    return;
  }
- if(process.argv.includes('--lookup')||process.argv.includes('--cycles')||process.argv.includes('--reads')||process.argv.includes('--search')||process.argv.includes('--answers')||process.argv.includes('--reviews')||process.argv.includes('--replies')||process.argv.includes('--direct')){
-   const check=process.argv.includes('--lookup')?require('./lookup_check.cjs'):
+ if(process.argv.includes('--unsent')||process.argv.includes('--lookup')||process.argv.includes('--cycles')||process.argv.includes('--reads')||process.argv.includes('--search')||process.argv.includes('--answers')||process.argv.includes('--reviews')||process.argv.includes('--replies')||process.argv.includes('--direct')){
+   const check=process.argv.includes('--unsent')?require('./unsent_check.cjs'):
+     process.argv.includes('--lookup')?require('./lookup_check.cjs'):
      process.argv.includes('--cycles')?require('./cycles_check.cjs'):
      process.argv.includes('--reads')?require('./reads_check.cjs'):
      process.argv.includes('--search')?require('./search_check.cjs'):

@@ -228,9 +228,13 @@ For an agent, `threads.result` and the matching entry in `threads.reviews` can i
 | `unknownTool`, `scope`, `childWrite`, `delegate`, `assignment` | Check the registered tools, parent and child roles, and the explicit grants. Never infer permission from a prior task. |
 | `empty`, `limit`, `interrupted`, `turns` | Check the finish condition and earlier effects. An incomplete report can follow a real write. |
 
-**Chat** keeps unsent text separate for each conversation while open. A completed exchange is included by default. Clear the checkbox to ask the next question with fresh context. An incomplete reply starts unchecked. **Revise question** puts the previous request in the empty message box with fresh context. Sending still requires confirmation. Threads shows which context was used. The agent summary exposes only the `chatContext` category of `fresh`, `previous` or `partial`.
+**Chat** keeps a separate unsent message for each model and conversation while the desktop is running. A new follow-up includes the last completed exchange by default. Clear the checkbox to ask the next question with fresh context. An incomplete reply starts unchecked. **Revise question** puts the previous request in the empty message box with fresh context. Sending still requires confirmation. Threads shows which context was used. The agent summary exposes only the `chatContext` category of `fresh`, `previous` or `partial`.
 
 ## Recover a draft
+
+**Unsent messages** survives closing the Chat window. Open it from Chat, Command Center or **Ctrl + Shift + M**. Use Down or Up to choose a resumable draft, then press Enter. Escape leaves the list or cancels a discard. **Ctrl + L** focuses the message box while Chat is active. After you close and reopen Chat, check the context box again if you want to include an earlier reply with a recovered message.
+
+An expired conversation can leave a follow-up draft behind. Choose **Move to new chat** to keep just the text for the same model. If that model already has a new message in progress, finish or discard that message first. These drafts live in the current desktop session only. Quitting or reloading clears them. The workspace profile, search and agent tools do not receive unsent chat text.
 
 File and note drafts stay in the local profile. When only draft text changes, the host checkpoints the drafts separately instead of rewriting every document, model report and task history. After an interrupted session, **Review drafts** opens **Command Center**. Choose the draft to continue. **Save file** or **Save note** is still required to add it to your saved work. Recovery does not grant an agent any access.
 
@@ -381,6 +385,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:unsent` | Restores chats by keyboard, checks confirmation cancellation, fresh context and draft isolation, and moves a draft out of expired history at 200% scale. |
 | `npm.cmd run smoke:replies` | Drives Chat and Threads by keyboard. Checks draft isolation, fresh and partial context, format errors and the original reply at 200% scale with a scripted provider. |
 | `npm.cmd run smoke:direct` | Checks the complete message preview, refusal, retained question, single-reader call and source lookup by keyboard at 200% with a scripted reviewer. |
 | `npm.cmd run smoke:reviews` | Tests both set modes, source lookup and quote focus, missing pages, keyboard reflow and agent-visible facts. Uses five scripted reviews in a disposable profile. |

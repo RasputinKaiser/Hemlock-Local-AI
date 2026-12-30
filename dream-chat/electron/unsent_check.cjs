@@ -1,0 +1,85 @@
+"use strict";
+const a=require("node:assert/strict"),fs=require("node:fs");
+module.exports=async({open,key,activate,wait,poll,elem,focus,js,insert,state,win,ok,setting})=>{
+ const reviews=[],requests=[];
+ state.confirm=async(title,detail)=>{reviews.push(detail);return reviews.length!==1};
+ state.provider=async(agent,msgs)=>{
+   requests.push({agent,msgs:structuredClone(msgs)});
+   return {text:"Over by the east rail.",finish:"stop",outputTokens:7,promptTokens:28,elapsedMs:2};
+ };
+ const closed=async()=>{
+   await key("W","control","alt");
+   await wait("!"+elem(".window-chat"),"close chat");
+ };
+ const box=elem(".is-active .chat-page textarea"),choice=elem(".chat-memory input");
+ const compose=async()=>{
+   if(await js(focus+"!=="+box))await key("L","control");
+   await wait(focus+"==="+box,"focus message");
+ };
+ const text=async(value)=>{await compose();await insert(value);await wait(box+".value==="+JSON.stringify(value),"draft text")};
+ const review=async()=>{await compose();await key("Enter","control")};
+ const shelf=".is-active .chat-drafts ";
+ const first="Private note 🌿 for Maple.",sent="Where is the boat?",follow="Check the blue boat.",lost="Unsent after a follow-up.";
+ const clean=()=>{
+   state.save();
+   for(const view of [JSON.stringify(state.snapshot()),fs.readFileSync(state.file,"utf8"),JSON.stringify(requests)])
+     for(const s of [first,lost])a(!view.includes(s));
+ };
+ await open("Chat","chat");
+ await activate(".chat-page .model-picks button","Maple");await poll(()=>state.chat.agent==="maple","Maple");
+ await text(first);await closed();await open("Chat","chat");
+ await wait(box+".value==="+JSON.stringify(first),"message restored");
+ await activate(".chat-page .model-picks button","Liquid");
+ await wait("!"+box+".value","separate model");
+ await text(sent);await review();await poll(()=>reviews.length===1,"cancelled request");
+ await wait("!"+box+".readOnly&&"+box+".value==="+JSON.stringify(sent),"retained cancelled message");
+ a.equal(requests.length,0);
+ ok("close and cancellation retain separate drafts");
+ await review();await poll(()=>state.archive.length===1,"first reply");
+ await wait(choice+"?.checked&&!"+box+".value","sent draft cleared");
+ await text(follow);await closed();await open("Chat","chat");
+ await wait(choice+"&&!"+choice+".checked&&"+box+".value==="+JSON.stringify(follow),"fresh on reopen");
+ await review();await poll(()=>state.archive.length===2,"fresh reply");
+ a.equal(requests.length,2);a.match(reviews[2],/Fresh context/);
+ a.deepEqual(requests[1].msgs.slice(1),[{role:"user",content:follow}]);
+ await wait("!"+box+".value","second draft cleared");await text(lost);
+ clean();ok("unsent text stays out of the profile and model");
+ await closed();await key("H","control","shift");
+ await activate(".is-active .work-link","2 unsent messages");
+ await wait(focus+'.matches(".chat-drafts h1")',"draft list focus");
+ await key("End");await wait(focus+'.matches(".chat-drafts li:nth-child(2) button.primary")',"last unsent message");
+ await activate(shelf+"li:nth-child(2) button","Discard");
+ await wait(focus+'.textContent==="Keep draft"',"safe discard default");
+ await key("Escape");await wait(focus+'.textContent==="Discard"',"cancel and restore focus");
+ await activate(shelf+"li:nth-child(2) button","Resume");
+ await wait(focus+"==="+box+"&&"+box+".value==="+JSON.stringify(first),"restore other model");
+ a.equal(state.chat.agent,"maple");a.equal(state.chat.thread,null);
+ ok("only counts on the desktop, escape keeps the draft");
+ const show=async()=>{
+   await key("M","control","shift");await wait(focus+'.matches(".chat-drafts h1")',"unsent shortcut");
+ };
+ await show();await key("Down");await wait(focus+'.matches(".chat-drafts li:first-child .primary")',"most recent draft");
+ await activate(shelf+"li:first-child button","Resume");
+ await wait(focus+"==="+box+"&&"+box+".value==="+JSON.stringify(lost),"restore follow-up");
+ await activate(".is-active .chat-nav button","New chat");
+ await wait("!"+box+".value","independent fresh draft");
+ await text("Save this one too.");
+ state.archive=[];await setting("contrast",true);win.setContentSize(400,660);await setting("scale",200);
+ await show();
+ const move=elem(shelf+"li:nth-child(2) .primary");
+ await wait(move+'?.disabled&&'+move+'.innerText.includes("Move")',"expired conversation blocked");
+ a(await js('['+elem(".is-active .window-body")+','+elem(shelf.trim())+'].every(x=>x.clientWidth+1>=x.scrollWidth)'));
+ ok("stale context and overwrite blocked at 200 percent");
+ await activate(shelf+"li:first-child button","Discard");
+ await activate(shelf+"[role=group] button","Discard draft");
+ await activate(shelf+"li:first-child button","Move to new chat");
+ await wait(focus+"==="+box+"&&"+box+".value==="+JSON.stringify(lost),"move text only");
+ a.equal(state.chat.thread,null);a.equal(state.chat.agent,"liquid3");
+ a.equal(await js("!!"+choice),false);
+ ok("an expired draft can move to fresh context only with space");
+ await show();await key("Escape");
+ await wait(focus+'?.matches(".unsent-link")',"return to draft link");
+ clean();a.equal(reviews.length,3);a.equal(requests.length,2);
+ ok("reviewing and moving drafts never sends a request");
+ return {authorizations:reviews.length,requests:requests.length};
+};
