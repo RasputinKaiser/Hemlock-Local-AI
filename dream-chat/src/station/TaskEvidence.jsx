@@ -12,6 +12,7 @@ const flags={
  labelConflict:"Report and save disagree",
  inconsistent:"File evidence is incomplete",
  checkSaved:"Check the saved text",
+ noAttachment:"No verified attachment call",
  noSourcePage:"No source page in a follow-up",
  failed:"Task failed",
  cancelledAfterChange:"Cancelled after a change",
@@ -19,7 +20,7 @@ const flags={
 };
 const summary=r=>r.file?.saved?"Saved v"+r.file.saved.version:
   r.file?.kind==="edit"?"No save by this task":
-  r.file?"Read-only review":r.changes?r.changes+(r.changes===1?" recorded action":" recorded actions"):
+  r.file?.kind==="direct"?"Direct review":r.file?"Read-only review":r.changes?r.changes+(r.changes===1?" recorded action":" recorded actions"):
   r.phase==="complete"?"Replied":r.phase==="failed"?"Failed":r.phase==="cancelled"?"Cancelled":"In progress";
 const coverage={none:"None",partial:"Partial text",complete:"Full text"};
 const time=n=>n==null?"Unavailable":duration(n);
@@ -40,6 +41,12 @@ export function Evidence({r}){
  const p=r.file;
  if(!p&&!r.flags.includes("inconsistent"))return null;
  if(!p)return <p className="proof-alert">File evidence is incomplete. Check the host actions and saved versions.</p>;
+ if(p.kind==="direct")return <section aria-label="Attached file evidence" className="file-proof">
+   <strong>Direct review · v{p.source.version}</strong>
+   {p.source.inPrompt==="complete"?<p>One message included the full file and question ({p.source.bytes.toLocaleString("en-US")} UTF-8 bytes).</p>:
+    <p className="proof-alert">No call with a verified attachment and response was recorded.</p>}
+   <small>No tools or prior chat. Check the reply against the saved text.</small>
+ </section>;
  const title=summary(r);
  return <section aria-label="Selected file evidence" className="file-proof">
    <div className="file-outcome">
@@ -71,7 +78,7 @@ function Record({t,r,open,req,Effects,inSet=false}){
    <summary>
      <ModelIcon id={t.agent}/>
      <span className="thread-title"><strong dir="auto">{label.slice(0,90)}{label.length>90?"…":""}</strong>
-       <small>{who} · {t.parent?"Subagent":t.mode==="chat"?"Chat":"Task"} · {shortDate(t.ended)} · {clock(t.ended)}</small></span>
+       <small>{who} · {t.parent?"Subagent":t.mode==="direct"?"Direct review":t.mode==="chat"?"Chat":"Task"} · {shortDate(t.ended)} · {clock(t.ended)}</small></span>
      <span className={r.flags.length?"thread-state caution":"thread-state"}>{status}</span>
      <Icon name="chevronRight" size={15}/>
    </summary>
@@ -82,11 +89,11 @@ function Record({t,r,open,req,Effects,inSet=false}){
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
-     {t.output&&<><strong>{who}’s reply</strong><pre className="answer" dir="auto">{t.output}</pre></>}
+     {t.output&&<><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong><pre className="answer" dir="auto">{t.output}</pre></>}
      <FailureNote {...{t,r}}/>
      {!t.output&&!t.error&&<p>No response recorded.</p>}
      {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
-     <details><summary>Original request</summary><pre dir="auto">{t.task}</pre></details>
+     <details><summary>{t.mode==="direct"?"Review question":"Original request"}</summary><pre dir="auto">{t.task}</pre></details>
      <Cost r={r}/>
      {t.sessions?.map(v=><details key={v.id}>
        <summary className={v.status==="unconfirmed"?"fail":""}>{v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"}</summary>

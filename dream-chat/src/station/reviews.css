@@ -65,3 +65,9 @@
 .quoted-source small,.quoted-source p {color:var(--muted);font-size:13px;font-weight:400}
 .quoted-source p {margin:7px 0}
 @media (forced-colors:active){.quoted-source mark {background:Highlight;color:HighlightText}}
+.attachment-preview {margin:10px 0 0}
+.attachment-preview p {max-width:62ch;font-size:13px;color:var(--muted);line-height:1.55;margin:6px 0}
+.attachment-preview summary {cursor:pointer;line-height:1.5;font-size:13px;padding:7px 0;overflow-wrap:anywhere;color:var(--forest)}
+.attachment-preview summary span {display:block;margin-left:15px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.attachment-preview pre {font:14px/1.55 "DM Sans",Segoe UI,sans-serif;min-width:0;max-height:245px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:10px;background:#edf2e9;border-left:3px solid #628876}
+.high-contrast .attachment-preview pre {border-color:currentColor}

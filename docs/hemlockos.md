@@ -101,6 +101,16 @@ The standard profile allows 192 generated tokens per call. The optional JSON stu
 
 With the ordinary `readThreads` grant, use `threads.reviews` with a completed **task ID** from `threads.list` to see the group, archived members, missing count, per-task coverage and any quote counts. It returns no file names or text. `threads.read` on an individual task returns the request and up to 1,000 reply characters. A one-file reader has no thread-history grant.
 
+### Attach a short draft directly
+
+In **Files**, save the latest version, press **Alt+4**, then choose **Read directly**. Pick one to three readers for one draft or one reader for two or three drafts. Expand **Preview message** to inspect the exact user message. **Review access** opens the local confirmation. Declining preserves the question.
+
+Each reader gets one fresh call with the question, file name, version and full text. There are no tools, child tasks or previous messages. JSON in a reply stays text. Standard settings allow up to 192 generated tokens. This route has no JSON study profile. The complete user message must fit in 2,800 UTF-8 bytes. A character may take several bytes. Longer drafts need **File tools**. No automatic fallback or partial attachment.
+
+**Threads** separates a completed reply from a fragment. **Check source** opens the exact saved version, with **Full user message** after a verified call. Coverage means the application sent that text and recorded a response. It says nothing about comprehension. A new version invalidates reviews still in progress.
+
+Agents can use `threads.reviews` with the same task ID and `readThreads` grant. Direct groups include `"delivery":"direct"`. In `threads.result`, `file.kind` is `direct`, `file.source.bytes` counts the entire user message and `file.source.inPrompt` is `complete` or `none`. There is no tool page count. A limit or interruption can coexist with complete input coverage. Inspect the phase and any failure code separately.
+
 ## Check what an agent did
 
 Open **Threads** from Search. Search recent tasks, replies and IDs, or filter by model and choose **Needs attention**. Use Tab to reach a result, Enter to expand it, then inspect the original request, recorded actions and raw replies. **Reset** clears the search and returns focus to the search box. A new workspace has no history.
@@ -280,6 +290,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
 | `npm.cmd run smoke:replies` | Drives Chat and Threads by keyboard. Checks draft isolation, fresh and partial context, format errors and the original reply at 200% scale with a scripted provider. |
+| `npm.cmd run smoke:direct` | Checks the complete message preview, refusal, retained question, single-reader call and source lookup by keyboard at 200% with a scripted reviewer. |
 | `npm.cmd run smoke:reviews` | Tests both set modes, source lookup and quote focus, missing pages, keyboard reflow and agent-visible facts. Uses five scripted reviews in a disposable profile. |
 | `npm.cmd run smoke:results` | Checks a misleading EDIT reply and an honest KEEP, the typed agent summary, filters, literal replies and keyboard reset at 200% in a disposable profile. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |

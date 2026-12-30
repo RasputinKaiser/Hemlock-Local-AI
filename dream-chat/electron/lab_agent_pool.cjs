@@ -12,6 +12,8 @@ const incidents=require("./private_grants.cjs");
 const clinic=require("./clinic_access.cjs");
 const fileTools=require("./file_tools.cjs");
 const fileProof=require("./file_proof.cjs");
+const direct=require("./direct_file.cjs");
+const plain=t=>t.mode==="chat"||direct.has(t);
 const STATES=["complete","cancelled","failed"];
 const terminal=t=>STATES.includes(t.phase);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -84,6 +86,7 @@ class AgentPool{
    this.onChange();
  }
  start({agent,task,permissions=defaults,mode="agent",history=[],studyProfile=false,incident,fileBinding}){
+   need(mode==="agent"||mode==="chat","Invalid task mode");
    const roots=[...this.jobs.values()].filter(t=>!t.parent&&!terminal(t));
    need(roots.length<this.limits.roots,"Three active tasks already");
    const recording=Array.isArray(permissions)&&permissions.includes("readEditStudy");
@@ -166,7 +169,7 @@ class AgentPool{
      this.active++;b.calls++;b.reserved+=limit;
      const begin=Date.now();
      this.event(t,"running","Waiting for "+t.agent);
-     const sent=[{role:"system",content:t.mode==="chat"?"You are a private local assistant in HemlockOS. Answer the user directly. No tools or external access.":instruction(t,this.allowedChildren)},...t.messages];
+     const sent=[{role:"system",content:plain(t)?direct.header:instruction(t,this.allowedChildren)},...t.messages];
      Promise.resolve().then(()=>this.infer(t.agent,structuredClone(sent),limit,t.id))
        .then(reply=>{
          need(Number.isSafeInteger(reply.outputTokens)&&reply.outputTokens>=0&&reply.outputTokens<=limit&&typeof reply.text==="string"&&reply.text.length<=8192,"Invalid inference evidence");
@@ -241,9 +244,9 @@ class AgentPool{
      while(t.turns.length<this.limits.turns){
        const reply=await this.inferOne(t);
        await this.resumePoint(t);
-       if(t.mode==="chat"&&reply.text.trim())t.output=reply.text;
+       if(plain(t)&&reply.text.trim())t.output=reply.text;
        if(reply.finish!=="stop")rejectReply(t,reply.finish==="length"?"limit":"interrupted");
-       if(t.mode==="chat"){
+       if(plain(t)){
          if(!reply.text.trim())rejectReply(t,"empty");
          this.event(t,"complete","Reply received");
          return;
