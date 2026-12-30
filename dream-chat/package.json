@@ -42,6 +42,7 @@
     "smoke:changes": "node scripts/smoke-access.cjs --changes",
     "smoke:ledger": "node scripts/smoke-access.cjs --ledger",
     "smoke:recovery": "node scripts/smoke-recovery.cjs",
+    "bench:search": "node scripts/smoke-access.cjs --bench-search",
     "bench:drafts": "node scripts/bench-drafts.cjs",
     "test:os": "node scripts/test-os.cjs",
     "test:os:lab": "node scripts/test-os.cjs --prepared",

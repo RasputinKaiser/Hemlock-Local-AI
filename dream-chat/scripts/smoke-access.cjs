@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reader','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reader, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--bench-search','--reader','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --bench-search, --reader, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -35,7 +35,12 @@ try{
  if(r.error)throw r.error;
  if(r.status!==0)throw Error('Accessibility workflow failed. '+String(r.stderr||r.stdout).slice(-1000));
  const lines=r.stdout.split(/\r?\n/).filter(x=>x.startsWith('{"ok":')).map(s=>JSON.parse(s));
- if(flags[0]==='--pairs'){
+ if(flags[0]==='--bench-search'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.profile!=="disposable"||row.inference!==false||row.approvals!==0||row.agent!=="none"||
+      row.schema!=="hemlock.search-bench.v1"||!row.unchangedAndChangedChecked||row.files!==62||row.notes!==100||
+      row.samples?.rare?.count!==18||row.samples?.many?.count!==18||row.samples?.typing?.count!==40)throw Error("Incomplete search benchmark");
+ }else if(flags[0]==='--pairs'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
       row.checks?.length!==4||!row.checks.includes('restore layout and reopen draft through shortcuts'))throw Error('Incomplete pair check');

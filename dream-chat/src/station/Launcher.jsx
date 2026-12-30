@@ -2,8 +2,9 @@ import React,{useMemo,useRef,useState} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {appPairs,pairLabel} from "./appPairs.js";
 import {META,Glyph,models,clock,shortDate} from "./Kit.jsx";
+import {searchArea,sameArea} from "./searchArea.js";
 import {excerpt} from "./searchText.js";
-import {finder,orderResults,partNames,TERM_LIMIT} from "./passageFinder.js";
+import {finder,localFinder,orderResults,partNames,TERM_LIMIT} from "./passageFinder.js";
 import "./passageFinder.css";
 import "./savedSearch.css";
 
@@ -48,10 +49,10 @@ function results(s,mode,phrase,search,stats){
        key:"t:"+t.id,meta:(t.fixture?"Scripted · ":"")+t.phase,jump:{record:t.id},at:t.ended});
    }
  }else{
-   for(const d of s.documents){
-     const v=d.versions.at(-1);
-     add({name:d.name,text:v.text},["text","name"],{id:"artifact",label:d.name,key:"f:"+d.name,
-       meta:"File · v"+d.versions.length,jump:{name:d.name,version:d.versions.length},at:v.at});
+   for(const file of s.files){
+     const {name,at,version}=file;
+     add(file,["text","name"],{id:"artifact",label:name,key:"f:"+name,
+       meta:"File · v"+version,jump:{name,version},at});
    }
    for(const n of s.notes.slice().reverse()){
      add(n,["body","title"],{id:"notebook",label:n.title,key:"n:"+n.id,at:n.at,
@@ -68,17 +69,29 @@ function withPreview(item,hit,terms){
  return {...item,line,jump:{...item.jump,hit},meta:detail+item.meta};
 }
 export function Launcher({s,open,dismiss,initial}){
- const [mode,setMode]=useState(initial),[query,setQuery]=useState(""),[focus,setFocus]=useState(null);
+ const [mode,setMode]=useState(initial);
+ const area=useMemo(()=>searchArea(mode,s),[s,mode]);
+ return <SearchSheet s={area} {...{mode,setMode,open,dismiss}}/>;
+}
+
+// Keep the sheet mounted when changing scopes. Only skip a render for
+// identical saved content and callbacks. Menus show live window state.
+const SearchSheet=React.memo(Sheet,(a,b)=>a.mode===b.mode&&a.setMode===b.setMode&&
+ a.open===b.open&&a.dismiss===b.dismiss&&sameArea(a.s,b.s));
+
+function Sheet({s,mode,setMode,open,dismiss}){
+ const [query,setQuery]=useState(""),[focus,setFocus]=useState(null);
  const [kind,setKind]=useState("phrase"),[position,setPosition]=useState(0);
  const [required,setRequired]=useState([]),[expanded,setExpanded]=useState(false);
  const grid=useRef(null),field=useRef(null);
  const label=mode==="threads"?"Search saved tasks and replies":prompts[mode];
  const saved=mode==="workspace"||mode==="threads",terms=kind==="terms";
+ const lookup=useMemo(localFinder,[s]);
  const {search,stats,raw}=useMemo(()=>{
-   const search=saved?finder(query,kind,required):null;
+   const search=saved?lookup(query,kind,required):null;
    const stats=terms?search?.summary():null;
    return {search,stats,raw:results(s,mode,query.trim(),search,stats)};
- },[s,mode,query,kind,required,saved,terms]);
+ },[s,mode,query,kind,required,saved,terms,lookup]);
  const filters=stats?.length>1;
  const count=raw.length+(raw.length===1?" result":" results");
  // Preserve the chosen item when a background job adds a newer match.
@@ -137,8 +150,13 @@ export function Launcher({s,open,dismiss,initial}){
    if(typed&&e.key==="Enter"&&selected){e.preventDefault();open(selected.id,selected.jump);return}
    if(!shown.length||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
    if(typed&&query&&["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+   if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
    const items=Array.from(grid.current.children);
-   const cols=items.filter(x=>x.offsetTop===items[0].offsetTop).length;
+   let cols=1;
+   if(mode==="apps"&&(e.key==="ArrowUp"||e.key==="ArrowDown")){
+     const top=items[0].offsetTop;
+     while(cols<items.length&&items[cols].offsetTop===top)cols++;
+   }
    const at=typed?current:items.indexOf(e.target);
    const offset={ArrowRight:1,ArrowLeft:-1,ArrowUp:-cols,ArrowDown:cols,Home:-at,End:items.length-1-at}[e.key];
    if(!Number.isInteger(offset)||at<0)return;

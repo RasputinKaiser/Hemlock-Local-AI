@@ -42,6 +42,8 @@ Choose **Reader** at the top of a note, in the Files editor or alongside a reply
 
 Use **Ctrl+Shift+F** to search the latest saved versions of files and notes. Check the highlighted preview and press **Enter**. Files selects the matching text. Notebook highlights the match in the original note. An unsaved editor draft still gets a confirmation before you switch. Earlier revisions stay in file history.
 
+Search stays open as work finishes in the background. A new note, saved revision or completed task can change the results. Hemlock compares the actual visible text, order, labels and source information on each workspace update. It can reuse matches while you type. These shortcuts live in the open search sheet only. Closing the sheet drops them.
+
 Use **Ctrl+Shift+T** or choose **Threads** in Search to find a request or a visible reply in the last 40 archived results. Search waits for your phrase before showing matches in this scope. It excludes drafts, raw calls and logs. A result opens the matching row, including the original request when appropriate. Press **Reset** in Threads to see all results.
 
 Search follows the app size setting. **Ctrl++**, **Ctrl+−** and **Ctrl+0** work while it is open. A compact menu replaces the row of scope buttons at small sizes. Search uses literal matching and ignores case. Check the visible spelling in the source.
@@ -488,6 +490,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:results` | Checks a misleading EDIT reply and an honest KEEP, the typed agent summary, filters, literal replies and keyboard reset at 200% in a disposable profile. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
+| `npm.cmd run bench:search` | Uses a hidden desktop with 62 fictional files and 100 notes. Checks query results after replacing text and removing a note. Prints median and p95 milliseconds for 18 updates each with two or 162 hits, and 40 synthetic input events. Timing through layout excludes display, saving and inference. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:focused` | Checks the access selector, declined approval, exact excerpts and whole-note comparison, expired history and keyboard navigation at 200% with scripted replies. |

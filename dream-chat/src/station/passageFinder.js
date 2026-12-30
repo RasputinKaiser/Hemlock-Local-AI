@@ -5,6 +5,34 @@ import {literalPattern} from "./searchText.js";
 export const TERM_LIMIT=8;
 
 export function finder(query,mode="phrase",required=[]){
+ return compile(query,mode,required);
+}
+
+// One desktop search area only. Keep the last first-hit (or miss) per
+// row, field and term slot. No history of queries or global text index.
+// The one-shot CLI and verifier keep using finder() without this cache.
+export function localFinder(){
+ const rows=new WeakMap();
+ function read(row,field,value,t){
+   let fields=rows.get(row);
+   if(!fields){fields=new Map();rows.set(row,fields)}
+   let slots=fields.get(field);
+   if(!slots){slots=[];fields.set(field,slots)}
+   const old=slots[t.index];
+   if(old&&old.value===value){
+     if(old.term===t.term)return old.match;
+     // A longer literal must include its well-formed prefix. Only a miss
+     // carries over. A longer hit may start later in the same field.
+     if(!old.match&&t.term.startsWith(old.term))return null;
+   }
+   const match=t.first.exec(value);
+   slots[t.index]={term:t.term,value,match};
+   return match;
+ }
+ return (query,mode="phrase",required=[])=>compile(query,mode,required,read);
+}
+
+function compile(query,mode,required,read){
  if(typeof query!=="string"||!query.isWellFormed()||query.length>240||!query.trim()||
     !["phrase","terms"].includes(mode))return null;
  const terms=[];
@@ -34,7 +62,7 @@ export function finder(query,mode="phrase",required=[]){
      if(typeof value!=="string"||!value)continue;
      let width=0,first;
      for(const t of terms){
-       const m=t.first.exec(value);
+       const m=read?read(row,field,value,t):t.first.exec(value);
        if(!m)continue;
        covered.add(t);
        if(!visible(t))continue;
