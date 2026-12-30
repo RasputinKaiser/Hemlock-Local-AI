@@ -485,6 +485,7 @@ class Station{
      if(reviewTrial!==undefined)need(validReview(),"Select the current Model Lab trial with read-only access");
      const cooperation=rules(x.cooperation,x.permissions);
      const studyProfile=profileSettings.config(x.mode,x.studyProfile);
+     const pauseReads=require("./read_watch.cjs").enabled(x);
      const children=x.permissions.includes("delegate")?"\nChild models · "+(cooperation.sameModel?"same as parent":"any staged model")+
        ". Child access · "+(cooperation.readOnly?"read only":"same or narrower grants")+
        ". Share original task text · "+(cooperation.shareRequest?"yes":"no")+".":"";
@@ -509,6 +510,7 @@ class Station{
          (reviewTrial?"\nShare Model Lab trial "+reviewTrial+" read-only with this task and authorized children. They can read edits, observations and sample prose.":"")+
          (x.permissions.includes("editWeights")?"\nModel Lab permits up to 12 saved FP16 trial edits on disposable copies. Original models are unaffected.":"")+
          (x.permissions.includes("selectWeights")?"\nSelecting or rolling back a branch requires another approval.":"")+
+         (pauseReads?"\nPause this task or each eligible child once if the same read or pair of reads returns identical results three times.":"")+
          (studyProfile?"\n"+profileSettings.text:"")+chatContext.explain(context)+"\n\n"+(cooperation.shareRequest||context?x.task:x.task.slice(0,200)));
        if(!ok||!this.enabled||(privateReview&&ok!==true))return null;
        chatContext.verify(this,x,context);
@@ -522,7 +524,7 @@ class Station{
        if(privateReview)incidents.ask(this,x,privateReview);
        if(storyRequest)stories.ask(this,x,storyRequest.current);
        if(choiceAccess)stories.close(this);
-       const id=this.pool.start({agent:x.agent,task:x.task,permissions:x.permissions,mode:x.mode,history,cooperation,studyProfile,fileBinding,incident:privateReview});
+       const id=this.pool.start({agent:x.agent,task:x.task,permissions:x.permissions,mode:x.mode,history,cooperation,studyProfile,pauseReads,fileBinding,incident:privateReview});
        if(reviewTrial)(this.labScopes??=new Map()).set(id,reviewTrial);
        if(reviewExercise)(this.vectorScopes??=new Map()).set(id,reviewExercise);
        if(x.mode==="chat"){

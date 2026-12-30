@@ -1,3 +1,5 @@
+import {readCycle} from "./readCycles.js";
+
 // Same projection in Threads and threads.result. Keep source identifiers,
 // queries, arguments, excerpts and local fingerprints out of this summary.
 const lookups=["notebook.search","notebook.list","notebook.read","threads.list","threads.search","threads.passage","threads.read"];
@@ -33,10 +35,12 @@ export function lookupFacts(t){
    if(t.failure||p.steps.length+1!==t.turns.length||!last||Object.keys(last).length!==1||
       typeof last.final!=="string"||!last.final.trim()||last.final!==t.output)return null;
  }
- const reads=[];
+ if(p.watch!==undefined&&p.watch!==true)return null;
+ const turns=[],reads=[];
  let bodies=0,delivered=0,other=0,delegations=0;
  for(const [i,r] of p.steps.entries()){
    const turn=stopped(t.turns[i]);
+   turns.push(turn);
    if(!turn||!r||r.call!==i+1||typeof r.seen!=="boolean"||r.seen&&r.call>=t.turns.length)return null;
    if(r.replyIsId!==undefined&&(r.replyIsId!==true||!search.has(r.name)||!r.seen||r.status!=="returned"||
      !r.matches||t.phase!=="complete"||p.schema!==2))return null;
@@ -73,5 +77,8 @@ export function lookupFacts(t){
    }else if(hasData)return null;
    reads.push(read);
  }
- return {notes:p.notes,threads:p.threads,other,delegations,bodies,delivered,reads};
+ const cycle=readCycle(t,turns);
+ if(p.cycle!==undefined&&!cycle)return null;
+ return {notes:p.notes,threads:p.threads,other,delegations,bodies,delivered,reads,
+    ...(cycle?{cycle}:{}),...(p.watch?{pauseEnabled:true}:{})};
 }

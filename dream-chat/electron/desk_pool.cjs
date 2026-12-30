@@ -108,9 +108,11 @@ class DeskPool extends ReviewPool{
    const cooperation=rules(config.cooperation,config.permissions||[]);
    if(config.mode==="chat"&&Object.values(cooperation).some(Boolean))throw Error("Chat has no delegation");
    const enabled=profile.config(config.mode||"agent",config.studyProfile);
+   const watch=require("./read_watch.cjs").enabled(config);
    const id=super.start(config);
    this.jobs.get(id).cooperation=cooperation;
    this.jobs.get(id).studyProfile=enabled;
+   if(watch)this.jobs.get(id).lookupProof.watch=true;
    return id;
  }
  async delegate(t,children){

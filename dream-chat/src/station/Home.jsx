@@ -85,7 +85,7 @@ export function Home({s,req,open}){
      <button onClick={()=>open("center",{pair:{action:"undo"}})}>Undo pair <kbd>Shift F8</kbd></button>
    </div>}
    {current.map(t=><Entry key={t.id} icon={<ModelIcon id={t.agent}/>} title={models[t.agent]+(t.parent?" · subagent":"")}
-      detail={t.review?"Review "+t.review.action.command:t.phase} action={()=>open("crew",t.review?{review:true}:undefined)}/>)}
+      detail={t.review?"Review "+t.review.action.command:t.phase} action={()=>open("crew",t.review?{review:true}:{job:t.id})}/>)}
    <div className="home-sections"><Continue {...{s,open}}/><PairMenu {...{s,open}}/></div>
    <footer>
      <details className="home-models">

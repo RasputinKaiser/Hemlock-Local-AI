@@ -164,6 +164,16 @@ Agents with **readThreads** can inspect the same counts in the optional `lookup`
 - Newer combined previews split `units` into `requestUnits` and `replyUnits`. A value of 1,000 for the latter may indicate a clipped preview. Use `threads.passage` with the correct field and search offset for later text. A search step with `replyIsId: true` means the final text was identical to a result ID. That alone says nothing about whether the body was read.
 - `noLookup` flags a completed reply with no tool exchange. `undelivered` flags returned text without a verified follow-up. `lookupUnknown` means an inconsistent record. Older tasks without a record provide no evidence either way.
 
+## Pause repeated reads
+
+In **Agents**, select note or thread access and optionally enable **Pause on repeated reads** for that task. It starts off. The desktop shows whether a model is paused. Select the task in **Command Center** to land directly on its controls.
+
+The host checks consecutive calls from the same task. It recognizes three identical reads or three copies of the same two-read sequence. The tools, argument values and complete returned messages must match. A new offset, a changed result or an intervening action breaks the sequence. This also catches identical rejected window inspections. It covers note and thread lookup, list and read tools plus `desktop.list` and `desktop.inspect`. It ignores cut-off transport previews, writes and the wording of the agent’s answer.
+
+With the option on, the first match pauses before the next call if there is still room in the task budget. **Resume** continues with the same message history. **Cancel** ends the task and retains its recorded actions. Each eligible child has a separate pause. A paused task on its own does not request compute. Other work may still be running.
+
+**Repeated reads** in Threads also works when the pause was off. Agents can check `lookup.cycle` in `threads.result` for one-based `first` and `last` calls, `tools` in order and whether the host paused the task once. The record describes a pattern. Repeated checks can be intentional, and different arguments can still lead to an unproductive search.
+
 ## Inspect and reuse a reply
 
 In **Chat** or an expanded **Threads** result, open **Check the reply**. You can inspect the final visible text without asking a model again. A call can generate tokens yet return no visible answer. Open **Raw replies** in Threads to check a particular call. The displayed length counts UTF-16 units.
@@ -350,6 +360,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
+| `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and checks the archive with only the keyboard. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, keyboard search and rejection of a changed passage at 200%. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
