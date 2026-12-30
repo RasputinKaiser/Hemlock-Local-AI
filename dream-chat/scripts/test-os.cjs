@@ -15,7 +15,7 @@ const dedicated = new Set((
   'agent_panel agent_pool boundary cedar_rack_receipt cedar_training_monitor clinic clinic_inbox ' +
   'change_preview clinic_request clinic_review command_guide desk_pool direct_file draft_recovery edit_evidence event_monitor file_proof file_tools review_set forecast_reader headroom intake_review model_lab ' +
   'model_research operator_gate passage_review phrase_review repair_feedback repeat_note reply_check reply_failures response_profile result_pages review_pool ' +
-  'lookup_guide lookup_set lookup_proof read_watch saved_search session session_drafts session_receipt station_host station_pair studio study_file vector_practice vector_team windows_cedar_lab ' +
+  'lookup_guide lookup_set lookup_proof read_watch saved_search session session_drafts session_receipt station_host station_pair studio study_file task_access vector_practice vector_team windows_cedar_lab ' +
   'windows_local_chat windows_model_hub release'
 ).split(' '));
 const prepared = new Set(['model_lab', 'model_research']);

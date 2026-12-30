@@ -10,6 +10,8 @@ import {AgentGroups} from "./QuestionSet.jsx";
 import {hasQwen,WorkMode,LookupComposer,sources} from "./QwenLookup.jsx";
 import {Availability} from "./Availability.jsx";
 import {DraftGuard} from "./DraftGuard.jsx";
+import {TaskAccess} from "./TaskAccess.jsx";
+import {invalidAccess,toggleAccess} from "./taskAccess.js";
 import {countDrafts,useAgentDrafts} from "./useAgentDrafts.js";
 import {ChangeView} from "./Revision.jsx";
 import {replacement} from "./fileText.js";
@@ -235,6 +237,9 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
  const canWatch=permissions.includes("readNotes")||permissions.includes("readThreads");
  useEffect(()=>{if(!canWatch)setWatch(false)},[canWatch]);
  const children=permissions.includes("delegate");
+ useEffect(()=>{
+   if(!children)setChildMode(c=>c.shareRequest?{...c,shareRequest:false}:c);
+ },[children]);
  const pane=useRef(null);
  const lookupBox=useRef(null);
  const [collapsed,collapse]=useState(false);
@@ -277,7 +282,8 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
    focusTask(null);
  },[s.focus,target,s.agentPool]);
  const running=s.agentPool.filter(t=>!t.parent&&live(t));
- const blocked=!!outOfDate||!!incomplete||!task.trim()||sending||waiting||running.length>=3||s.mode==="panel"||
+ const ordinary=!limited&&!editReview&&!book;
+ const blocked=!!outOfDate||!!incomplete||(ordinary&&!!invalidAccess(permissions))||!task.trim()||sending||waiting||running.length>=3||s.mode==="panel"||
    !s.catalog.some(m=>m.id===agent&&m.staged);
  async function start(e){
    e.preventDefault();
@@ -373,10 +379,13 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
     {book&&<div className="response-option lw-agent"><b>{book==="readExperimentBrief"?"Experiments":incident?"Check a draft":writer?"Story desk":draftSet?"Draft review":"Workshop review"} · {reviewGrants[book]}</b>
      {book==="readExperimentBrief"?<small>One limited result, shown before approval. This agent sees no draft, filenames or quotes. One recommendation in Experiments only. No edits, training or delegation.</small>:checklist?<small>One selected draft, request, requirements and local measurements. Review one reply in Model Lab → Check a draft. No edits, other files, delegation or automatic follow-up.</small>:incident?<small>One request and draft. No access to other files, editing or delegation. Return to Model Lab → Check a draft to read the assessment.</small>:writer?<small>One fixed draft. This agent can request a copy in Files or skip it. Review the exact contents before approval. No other files, delegation or edits.</small>:draftSet?<small>One reviewer gets three drafts and their measurements. It may choose, abstain or fail. One format correction is allowed. No access to outcomes, other apps or editing. Return to Model Lab → Draft review to compare decisions.</small>:<small>This task can read only the selected archive stage. Subagents inherit the same boundary. No edits, trials or access to other apps.</small>}
      <button className="as-link" type="button" onClick={()=>setPermissions([])}>Remove {book==="readExperimentBrief"?"summary":incident?"private":writer?"story":draftSet?"draft":"workshop"} access</button></div>}
-    <div className="permissions">{Object.entries(scopes).filter(([k])=>!limited&&!editReview&&k!=="readEditStudy"&&(!book||(!draftSet&&k==="delegate"))).map(([key,label])=>
-      <label key={key}><input type="checkbox" data-scope={key} checked={permissions.includes(key)} onChange={()=>setPermissions(xs=>xs.includes(key)?xs.filter(a=>a!==key&&!(key==="readFiles"&&a==="readHistory")&&!(key==="readVectors"&&a==="proposeVectors")&&!(key==="readWeights"&&a==="editWeights")&&!(["readWeights","editWeights"].includes(key)&&a==="selectWeights")):Array.from(new Set([...xs,...(key==="readHistory"?["readFiles"]:key==="proposeVectors"?["readVectors"]:key==="selectWeights"?["readWeights","editWeights"]:key==="editWeights"?["readWeights"]:[]),key])))}/>{label}</label>)}</div>
+    {ordinary?<TaskAccess {...{s,req,open,permissions,setPermissions,scopes}} busy={sending} readOnly={childMode.readOnly}/>:
+     book&&!draftSet&&<div className="permissions"><label>
+       <input type="checkbox" data-scope="delegate" checked={children} onChange={()=>setPermissions(xs=>toggleAccess(xs,"delegate"))}/>
+       {scopes.delegate}
+     </label></div>}
     {permissions.includes("prepareExperiment")&&<div className="response-option">
-      <strong>One proposal for Experiments</strong><small>Choose Read files or Read notes. The root can propose a plan for a saved version or selected note. Only you can accept it and start a separate private review.</small>
+      <strong>One proposal for Experiments</strong><small>The parent can propose a plan for a saved version or a selected note. Only you can accept it and start a separate private review.</small>
       {(!permissions.includes("readFiles")&&!permissions.includes("readNotes"))&&<small role="alert">Choose a source permission before starting.</small>}
     </div>}
     {permissions.includes("readVectors")&&<div className="response-option">
@@ -404,7 +413,7 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
         <label key={key}><input type="checkbox" checked={childMode[key]} onChange={e=>{const val=e.target.checked;setChildMode(c=>({...c,[key]:val}));}}/>{label}</label>)}</div>
       <small>{childMode.shareRequest?"The full task text will accompany each assignment for this request. This option resets after sending.":"Children receive the parent’s assignment. They don’t automatically inherit the original request."} Read-only children may look up information but cannot change apps. Mixed models share a single inference queue.</small>
     </details>}
-    <div className="section-line"><small>One local model at a time · approve each change</small>
+    <div className="section-line"><small>One local model at a time · review access before starting</small>
       <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={blocked}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
    </form></>}
    <div className="section-line"><h2 className="section-label">Task trees</h2>{s.agentPool.some(t=>live(t)&&t.review)&&<button className="as-link" onClick={()=>open("crew",{review:true})}>Review changes · Ctrl + Shift + R</button>}<button className="as-link" onClick={()=>open("threads")}>View history</button></div>

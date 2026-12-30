@@ -20,6 +20,8 @@
     "smoke:os": "node scripts/smoke-os.cjs",
     "smoke:access": "node scripts/smoke-access.cjs",
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
+    "plan:access": "node scripts/plan-access.cjs",
+    "smoke:task-access": "node scripts/smoke-access.cjs --task-access",
     "smoke:agent-drafts": "node scripts/smoke-access.cjs --agent-drafts",
     "smoke:unsent": "node scripts/smoke-access.cjs --unsent",
     "smoke:replies": "node scripts/smoke-access.cjs --replies",

@@ -133,6 +133,27 @@ Each reader gets one fresh call with the question, file name, version and full t
 
 Agents can use `threads.reviews` with the same task ID and `readThreads` grant. Direct groups include `"delivery":"direct"`. In `threads.result`, `file.kind` is `direct`, `file.source.bytes` counts the entire user message and `file.source.inPrompt` is `complete` or `none`. There is no tool page count. A limit or interruption can coexist with complete input coverage. Inspect the phase and any failure code separately.
 
+## Preview task access
+
+In **Agents → Custom task**, choose optional permissions by area. **Clear optional access** leaves the 12 standard commands for workspace status, recent activity codes, test results and similar summaries. To share a specific file, start from Files. **Read all saved files** covers all current saved versions. For an experiment proposal, choose either notes or files yourself.
+
+Expand **Review command list** to search tools by name or input. **Show input formats** displays the signatures supplied to the model. Inspect what children can inherit, which operations require a separate approval and which plugins are off. A parent can narrow each assignment. Read-only children cannot run simulations or make changes. The command list may include disabled plugins that the runtime omits from `desktop.list`.
+
+### Check a plan from the terminal
+
+From `dream-chat`, send one JSON object on standard input. Use only the proposed configuration. No profile, source content, file path or task text is needed.
+
+```powershell
+'{"permissions":["delegate","plugins","readFiles"],"readOnlyChildren":true,"disabledPlugins":[],"check":[{"by":"child","command":"tables.stats"},{"by":"parent","command":"files.read"}]}' | node scripts/plan-access.cjs
+```
+
+This local planner checks the command catalog without opening an app, loading a model, running a tool or granting access. Supply the known disabled plugin list yourself. There is no inspection of the active profile. Each child result describes the broadest permitted assignment. Individual children may get fewer commands.
+
+- `permissions` accepts standard task keys only. Use `apps`, `plugins`, `delegate`, `readNotes`, `writeNotes`, `readThreads`, `readFiles`, `readHistory`, `writeFiles`, `prepareExperiment`, `readWeights`, `editWeights`, `selectWeights`, `readVectors` or `proposeVectors`. Keep private reviews and dedicated scopes in their own apps.
+- `readOnlyChildren` is a Boolean. Set it to false when delegation is off. `disabledPlugins` accepts plugin IDs from `calculator`, `library`, `tables` and `physics`. `check` accepts at most 32 parent or child entries. Use an empty array to list commands only.
+- `listed` covers the parent, the child ceiling and overlapping subsets for disabled plugins, separate approvals and trials. `results` gives a code per requested tool. Each array under `missingAnyOf` is one possible set of missing permissions. Do not grant them automatically.
+- Exit 0 means the requested command names were in scope, or the check list was empty. Exit 3 means one or more were unavailable. Exit 2 means the request or configuration was invalid. `ok` describes the planning operation. Check `allInScope` separately. It is null for list-only requests. Even `IN_SCOPE` still requires a live grant, valid arguments, available sources and any separate approval.
+
 ## Check what an agent did
 
 Open **Threads** from Search. Search recent tasks, replies and IDs, or filter by model and choose **Needs attention**. Use Tab to reach a result, Enter to expand it, then inspect the original request, recorded actions and raw replies. **Reset** clears the search and returns focus to the search box. A new workspace has no history.
@@ -389,6 +410,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:task-access` | Checks the command list, source selection, inherited permissions and dependency removal with a keyboard. Starts no jobs. |
 | `npm.cmd run smoke:agent-drafts` | Checks that custom task and question drafts stay separate through a close, a decline and an accepted task. Checks removal and restored permissions at 200% scale. |
 | `npm.cmd run smoke:unsent` | Restores chats by keyboard, checks confirmation cancellation, fresh context and draft isolation, and moves a draft out of expired history at 200% scale. |
 | `npm.cmd run smoke:replies` | Drives Chat and Threads by keyboard. Checks draft isolation, fresh and partial context, format errors and the original reply at 200% scale with a scripted provider. |

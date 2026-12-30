@@ -1,0 +1,46 @@
+.task-access{
+ margin-block:18px;padding-block:16px;
+ border-block:1px solid var(--line);overflow-wrap:anywhere;min-width:0;
+ font-size:14px;line-height:1.5;
+}
+.task-access h2{margin:0;font:600 17px/1.3 "DM Sans",sans-serif;color:var(--ink)}
+.task-access p{margin:5px 0 10px;color:var(--muted);max-width:80ch;font-size:13px}
+.task-access p[role=alert]{color:#7c3609;font-weight:600}
+.task-access .scope-groups{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-items:start;
+ gap:14px 22px;margin-block:16px;
+}
+.scope-groups fieldset{min-width:0;padding:0;border:0;margin:0}
+.scope-groups legend{padding:0;margin-block-end:4px;font-size:14px;font-weight:700;color:var(--ink)}
+.task-access .scope-groups label{
+ align-items:flex-start;gap:9px;min-height:34px;cursor:pointer;
+ padding:6px 4px;margin-inline:-4px;font-size:13px;line-height:1.45;
+}
+.scope-groups input[type=checkbox]{margin:1px 0 0;flex:none}
+.scope-groups label:has(:checked) span{font-weight:600}
+.scope-groups label:hover{background:var(--paper)}
+.scope-groups label:has(input:focus-visible){outline:2px solid var(--forest);outline-offset:1px}
+.scope-groups label:has(input:focus-visible) input{outline:none}
+.access-summary{
+ display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;padding-block:12px 5px;
+ border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums
+}
+.access-summary strong{font-size:14px}
+.access-summary span{color:var(--muted)}
+.task-access .access-commands{margin:0;min-width:0}
+.task-access .access-commands summary{padding-block:7px;font-size:14px;font-weight:600;color:var(--forest)}
+.access-filter{display:flex;flex-wrap:wrap;gap:8px}
+.access-filter :is(input,select){flex:1 1 210px;min-width:0;max-width:100%;width:100%;font-size:14px}
+.access-commands ul{padding:0;list-style:none;overflow:auto;max-height:min(300px,40vh);margin:8px 2px}
+.access-commands li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;justify-content:space-between;padding:9px 4px;border-top:1px solid var(--line)}
+.access-commands code{font:13px/1.5 var(--mono);min-width:0}
+.access-commands li span{font-size:13px;color:var(--muted)}
+.high-contrast .task-access p[role=alert]{color:var(--ink);border-left:4px solid;padding-left:9px}
+@media(forced-colors:active){
+ .scope-groups label:has(input:focus-visible){outline-color:Highlight}
+ .task-access p[role=alert]{color:CanvasText}
+}
+.access-commands .access-inputs{display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;font-size:13px}
+.task-access .as-link[aria-disabled=true]{color:var(--muted);cursor:default}
+.access-commands .section-line{flex-wrap:wrap}
+.access-commands li code{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--lookup','--cycles','--replies','--unsent','--agent-drafts','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --lookup, --cycles, --replies, --unsent, --agent-drafts, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -39,6 +39,11 @@ try{
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
       row.checks?.length!==4||!row.checks.includes('restore layout and reopen draft through shortcuts'))throw Error('Incomplete pair check');
+ }else if(flags[0]==='--task-access'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==0||
+     row.requests!==0||row.checks?.length!==6||!row.checks.includes('read-only child loses trial and branch commands')||
+     !row.checks.includes('clearing access retains the standard list and focus'))throw Error('Incomplete command access workflow');
  }else if(flags[0]==='--agent-drafts'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==2||
