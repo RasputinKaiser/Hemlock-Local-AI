@@ -131,3 +131,19 @@ button.work-link+.actions {margin-top:14px}
 @media (forced-colors:active) {
  .station :is(input,textarea)::placeholder {color:GrayText}
 }
+.workspace-messages {position:relative;min-width:0}
+.workspace-messages>div {
+ display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 12px;
+ font-size:14px;line-height:1.35;flex-wrap:wrap;overflow-wrap:anywhere;
+}
+.workspace-messages span {flex:0 1 auto;min-width:min(150px,100%)}
+.workspace-messages .draft-restored {background:#e0efdf;color:#113527}
+.workspace-messages .save-warning {background:#fff0cf;color:#622e0f}
+.workspace-messages button {min-height:32px;padding:5px 10px}
+@media (max-width:600px) {
+ .workspace-messages span {flex:1}
+ .workspace-messages>div {font-size:13px;gap:5px;padding-inline:8px}
+}
+@media (forced-colors:active) {
+ .workspace-messages>div {border-block:1px solid CanvasText}
+}

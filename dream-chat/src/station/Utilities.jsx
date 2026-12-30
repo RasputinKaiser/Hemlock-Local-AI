@@ -175,7 +175,7 @@ function WorkQueue({s,req,open}){
  const current=s.agentPool.filter(live);
  const pending=current.filter(t=>t.review);
  const drafts=s.drafts.filter(d=>d.id==="artifact"?d.value?.dirty:
-   ["notebook","memory"].includes(d.id)&&(d.value?.title||d.value?.body));
+   ["notebook","memory","dream"].includes(d.id)&&(d.value?.title||d.value?.body));
  const files=s.documents.slice().sort((a,b)=>b.versions.at(-1).at-a.versions.at(-1).at).slice(0,4);
  return <>
   <div className="work-summary">

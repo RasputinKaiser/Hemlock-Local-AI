@@ -1,6 +1,8 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path");
-const {readJsonFile,writeJsonAtomic}=require("./durable_io.cjs");
+const {performance}=require("node:perf_hooks");
+const {readJsonFile}=require("./durable_io.cjs");
+const {DraftRecovery,validDraft,validDrafts}=require("./draft_recovery.cjs");
 const workshop=require("./workshop/access.cjs");
 const drafts=require("./selection/review.cjs");
 const stories=require("./story/keep.cjs");
@@ -40,14 +42,14 @@ function panelHistory(){
    return entries;
 }
 class Station{
- constructor({profile,operatorReady=false,notify=()=>{},confirm=async()=>false,provider=null,training=()=>trainingSnapshot(ROOT)}){
-   this.profile=profile;this.operatorReady=operatorReady===true;this.notify=notify;this.confirm=confirm;this.training=training;
+ constructor({profile,operatorReady=false,notify=()=>{},notifyDraft=null,confirm=async()=>false,provider=null,training=()=>trainingSnapshot(ROOT)}){
+   this.profile=profile;this.operatorReady=operatorReady===true;this.notify=notify;this.notifyDraft=notifyDraft;this.confirm=confirm;this.training=training;
    this.file=path.join(profile,"workspace.json");
    if(fs.existsSync(this.file)){
      const st=fs.lstatSync(this.file);
      need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=20*1024*1024,"Unsafe workspace file");
    }
-   const loaded=readJsonFile(this.file,null,{onIntegrity:()=>{this.notice="Workspace unreadable. The damaged copy was preserved.";}});
+   const loaded=readJsonFile(this.file,null,{quarantine:false,onIntegrity:()=>{this.notice="Workspace unreadable. The damaged copy was preserved.";}});
    const restored=loaded||{};
    if(loaded==null&&fs.existsSync(this.file))throw Error("Cannot read the existing workspace. No changes saved.");
    need(typeof restored==="object"&&!Array.isArray(restored)&&
@@ -68,7 +70,11 @@ class Station{
    this.data.experiments=restored.experiments||[];this.data.events=restored.actions||[];
    this.archive=(restored.archive||[]).slice(-40).map(t=>({...t,sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
    this.events=restored.events||[];this.pinned=restored.pinned||[];
-   this.drafts=restored.drafts||[];this.reviewed=restored.reviewed||[];
+   need(validDrafts(restored.drafts??[]),"Unexpected draft format. Original file left intact.");
+   this.recovery=new DraftRecovery(this.file,restored);
+   this.drafts=this.recovery.recovered??restored.drafts??[];this.reviewed=restored.reviewed||[];
+   this.recoveredDrafts=this.recovery.recovered?.filter(d=>d.id==="artifact"?d.value.dirty:d.value.title||d.value.body).map(d=>d.id)||[];
+   this.saveFault=null;this.fullPending=false;
    labDesk.init(this,restored.research);labDesk.invalidate(this);
    this.catalog=inventory();this.reports=panelHistory();
    this.selected=null;this.report=null;
@@ -102,13 +108,12 @@ class Station{
      crew:{inference:"serial",model:this.running?.agent||null}};
  }
  save(){
-   if(fs.existsSync(this.file)){
-     const st=fs.lstatSync(this.file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,"Invalid local profile file");
-   }
+   need(this.file===this.recovery.file,"Invalid local profile file");
    labDesk.invalidate(this);
-   writeJsonAtomic(this.file,{research:this.research,writingReceipts:this.writingReceipts,documents:this.documents,windows:this.windows,settings:this.settings,notes:this.data.notes,disabled:this.data.disabled,
+   this.recovery.commit({research:this.research,writingReceipts:this.writingReceipts,documents:this.documents,windows:this.windows,settings:this.settings,notes:this.data.notes,disabled:this.data.disabled,
      records:this.data.records,experiments:this.data.experiments.slice(-30),events:this.events.slice(-150),
      archive:this.archive.slice(-40),actions:this.data.events.slice(-50),drafts:this.drafts,pinned:this.pinned,reviewed:this.reviewed});
+   this.saveFault=null;
  }
 
  record(source,action,detail,result="OK"){
@@ -134,21 +139,41 @@ class Station{
      }
      for(const id of this.saved)if(!this.pool.jobs.has(id))this.saved.delete(id);
  }
- touch(){
+ touch(kind){
    if(!this.enabled)return;
-   this.version++;
+   const base=this.version++;
+   if(kind!=="draft")this.fullPending=true;
+   const now=performance.now();
+   const idle=this.lastChange===undefined||now-this.lastChange>=65;
+   this.lastChange=now;
    if(this.flush)return;
-   this.flush=setTimeout(()=>{
+   // A single edit after a quiet interval should not wait another whole
+   // timer period. Continuous input still shares the 30 ms batch window.
+   const publish=()=>{
      this.flush=null;
-     this.captureResults();
-     this.refreshSummary();
-     try{this.save();}catch{this.notice="Could not save workspace changes. Keep this window open.";}
-     if(this.enabled)this.notify(this.snapshot());
-   },30);
+     if(!this.enabled)return;
+     const small=!this.fullPending&&!this.saveFault;
+     this.fullPending=false;
+     let savedDrafts=false;
+     try{
+       savedDrafts=small&&this.recovery.writeDrafts(this.drafts);
+       if(!savedDrafts){
+         this.captureResults();
+         this.refreshSummary();
+         this.save();
+       }
+     }catch{this.saveFault="Changes have not been saved. Keep this window open and check your local storage.";}
+     if(!this.enabled)return;
+     if(savedDrafts&&this.notifyDraft){
+       this.notifyDraft({kind:"drafts",base,version:this.version,drafts:this.drafts});
+     }else this.notify(this.snapshot());
+   };
+   this.immediate=kind==="draft"&&idle&&!!this.recovery.anchor&&!this.saveFault;
+   this.flush=this.immediate?setImmediate(publish):setTimeout(publish,30);
  }
  snapshot(){
    return {operatorReady:this.operatorReady,vectorLab:this.vectorStatus||null,modelLab:this.labStatus||null,suggestedFile:this.suggestedFile||null,capacity:this.capacity||null,suggestion:this.suggestion||null,fixture:!!this.provider,apps:APPS,plugins:PLUGINS,actions:ACTIONS,chat:this.chat,agentPool:this.pool.snapshot(),archive:this.archive,events:this.events,
-     settings:this.settings,windows:this.windows,focus:active(this.windows),settingsNotice:this.notice||null,
+     settings:this.settings,windows:this.windows,focus:active(this.windows),settingsNotice:this.notice||null,saveFault:this.saveFault,recoveredDrafts:this.recoveredDrafts,
      pinned:this.pinned,reviewed:this.reviewed,experiments:this.data.experiments.slice(-20),records:this.data.records,
      disabled:this.data.disabled,notes:this.data.notes,catalog:this.catalog,reports:this.reports,mode:this.mode,
      progress:this.running,version:this.version,canRestore:!!this.restore,training:this.trainSnap||null,
@@ -270,7 +295,10 @@ class Station{
    if(op==="draft-review")return ["story-save","story-open"].includes(x?.op)?stories.desktop(this,x):drafts.desktop(this,x);
    if(op==="workshop")return workshop.desktop(x);
    if(op==="clinic-request")return require("./clinic_request.cjs").prepare(x);
-   need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<15000,"Bad workspace request");
+   // A valid 12,000-unit text can be much longer on the wire. Only these
+   // two paths accept it, and both validate exact fields and text bounds.
+   const carryingText=op==="draft"||op==="tool"&&x?.command==="files.write";
+   need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<(carryingText?76000:15000),"Bad workspace request");
    if(op==="archive")return this.archiveRead();
    if(op==="clinic-plan")return require("./clinic_access.cjs").makePlan(x);
    if(op==="clinic-review"){
@@ -474,16 +502,12 @@ class Station{
      else need(["contrast","reduced"].includes(x.name)&&typeof x.value==="boolean","Unknown preference");
      this.settings[x.name]=x.value;
    }else if(op==="draft"){
-     const {id,value}=x;
-     need(value&&typeof value==="object","Missing draft");
-     if(id==="artifact"){
-       need(typeof value.name==="string"&&value.name.length<=60&&typeof value.text==="string"&&value.text.length<=12000&&
-         Number.isSafeInteger(value.base)&&value.base>=0&&typeof value.dirty==="boolean","Invalid file draft");
-     }else{
-       need(["notebook","memory","dream"].includes(id)&&typeof value.title==="string"&&value.title.length<=90&&
-          typeof value.body==="string"&&value.body.length<=1800&&typeof value.draft==="boolean","Invalid note draft");
-     }
-     this.drafts=this.drafts.filter(x=>x.id!==id);this.drafts.push({id,value});
+     need(validDraft(x),"Invalid draft");
+     const prior=this.drafts.find(d=>d.id===x.id)?.value;
+     if(prior&&Object.keys(x.value).every(k=>prior[k]===x.value[k]))return true;
+     this.drafts=this.drafts.filter(d=>d.id!==x.id);
+     this.drafts.push(structuredClone(x));
+     this.touch("draft");return true;
    }else if(op==="record"){
      need(typeof x.name==="string"&&/^[A-Za-z0-9._-]{1,32}$/.test(x.name)&&!Object.hasOwn(this.data.records,x.name)&&
        !["__proto__","prototype","constructor"].includes(x.name)&&Object.keys(this.data.records).length<100&&safeText(x.body,1200),"Use a new short record ID and text");
@@ -506,16 +530,28 @@ class Station{
        this.data.summaries.training=this.trainSnap.runs.map(r=>({title:r.title,state:r.observed,step:r.current?.step??null}));
      }catch{this.trainSnap={runs:[],degraded:true};delete this.data.summaries.training;}
      if(op==="training")return this.trainSnap;
-   }else if(op==="dismiss")this.notice=null;
+   }else if(op==="retry-save"){
+     need(this.saveFault,"There are no pending save errors.");
+     this.touch();return true;
+   }else if(op==="dismiss-recovery")this.recoveredDrafts=[];
+   else if(op==="dismiss")this.notice=null;
    else throw Error("Unknown workspace action");
    this.refreshSummary();this.touch();return true;
  }
  async shutdown(){
-   this.enabled=false;clearTimeout(this.flush);this.flush=null;this.control?.abort();
-   for(const t of this.pool.snapshot().filter(t=>!terminal(t)&&!t.parent))this.pool.control(t.id,"cancel");
-   if(this.backend)await this.backend.stop();
-   if(this.panelJob)await this.panelJob;
-   this.captureResults();this.save();
+   this.enabled=false;
+   if(this.immediate)clearImmediate(this.flush);else clearTimeout(this.flush);
+   this.flush=null;this.fullPending=false;
+   try{
+     this.control?.abort();
+     for(const t of this.pool.snapshot().filter(t=>!terminal(t)&&!t.parent))this.pool.control(t.id,"cancel");
+     if(this.backend)await this.backend.stop();
+     if(this.panelJob)await this.panelJob;
+     this.captureResults();this.save();
+   }catch(error){
+     this.enabled=true;this.saveFault="Could not save on exit. Your changes are still in this window.";
+     this.version++;this.notify(this.snapshot());throw error;
+   }
  }
 }
 module.exports={Station};

@@ -12,15 +12,16 @@ function createStation({profile,show=true,confirm,provider,training,qaClipboard,
     title:"HemlockOS",backgroundColor:"#102c29",autoHideMenuBar:true,
     webPreferences:{offscreen:!show,backgroundThrottling:show,sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:!show,
       webviewTag:false,preload:path.join(__dirname,"station_preload.cjs")}});
-  let closing=false;
+  let closing=false,deciding=false;
   const wc=win.webContents;
   const writing=require("./writing_window.cjs").writingWindow(win,show);
   const operator=require("./operator_gate.cjs").operatorGate({win,dialog,show,qaOperator});
   const operatorReady=(!show&&typeof qaOperator==="function")||(()=>{
     try {return !!require("./operator_gate.cjs").installed();} catch {return false;}
   })();
+  const send=s=>{if(!wc.isDestroyed())wc.send("station:changed",s);};
   const state=new Station({profile,provider,training,operatorReady,
-    notify:s=>{if(!wc.isDestroyed())wc.send("station:changed",s);},
+    notify:send,notifyDraft:send,
     confirm:confirm||((message,detail,scope)=>dialog.showMessageBox(win,{type:"question",title:"HemlockOS · Local access",
       buttons:["Cancel",scope==="story"?"Create file":scope==="diagnosis"?"Save decision":scope==="experiment"?"Keep limited result":scope==="link"?"Keep unverified link":scope==="revoke"?"Revoke":"Run locally"],defaultId:0,cancelId:0,message,detail}).then(x=>x.response===1))});
   session.defaultSession.setPermissionRequestHandler((w,p,cb)=>cb(false));
@@ -44,8 +45,12 @@ function createStation({profile,show=true,confirm,provider,training,qaClipboard,
     catch(error){return {ok:false,reason:error.message.slice(0,320)};}
   });
   win.on("close",async e=>{
-    if(closing)return;
     e.preventDefault();
+    if(closing||deciding)return;
+    deciding=true;
+    try{await closeDesk()}finally{deciding=false}
+  });
+  async function closeDesk(){
     if(show&&operator.busy()){
       await dialog.showMessageBox(win,{type:"info",title:"HemlockOS",message:"Close the native operator first.",detail:"Any confirmed trial continues under workstation control."});
       return;
@@ -57,8 +62,20 @@ function createStation({profile,show=true,confirm,provider,training,qaClipboard,
       if(q.response!==1)return;
     }
     closing=true;
-    try{await state.shutdown();}finally{win.destroy();}
-  });
+    try{
+      await state.shutdown();
+      win.destroy();
+    }catch{
+      if(win.isDestroyed())return;
+      closing=false;
+      if(!show)return;
+      const answer=await dialog.showMessageBox(win,{type:"warning",title:"HemlockOS",
+        message:"Changes could not be saved",
+        detail:"Keep the window open to copy your work or retry saving. Closing now may discard unsaved changes.",
+        buttons:["Keep open","Close without saving"],defaultId:0,cancelId:0});
+      if(answer.response===1&&!win.isDestroyed()){closing=true;win.destroy();}
+    }
+  }
   win.once("closed",()=>ipcMain.removeHandler("station:request"));
   if(show)win.once("ready-to-show",()=>win.show());
   Menu.setApplicationMenu(null);

@@ -8,6 +8,7 @@ import "@fontsource/dm-mono/latin-400.css";
 import "@fontsource/newsreader/latin-500.css";
 import {WindowFrame} from "./Frame.jsx";
 import {coveredByFront} from "./exposure.js";
+import {stationFeed} from "../stationFeed.js";
 import {WindowBoundary} from "../components/WindowBoundary.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {resizeWindow,moveWindow} from "../windowManager.js";
@@ -60,11 +61,11 @@ function Desktop(){
    }
  },[]);
  useEffect(()=>{
-   let live=true;
    if(!api){warn("Open HemlockOS from the local desktop launcher.");return;}
-   const show=state=>{if(live&&state)update(old=>old&&old.version>state.version?old:state);};
-   const off=api.subscribe(show);req("snapshot").then(show);
-   return()=>{live=false;off();};
+   const feed=stationFeed(()=>req("snapshot"),update,()=>warn("Workspace updates interrupted. Reopen the app to refresh."));
+   const off=api.subscribe(feed.accept);
+   feed.refresh();
+   return()=>{feed.close();off();};
  },[req]);
  const ready=!!s;
  useLayoutEffect(()=>{
@@ -247,6 +248,15 @@ function Desktop(){
    <button className="show" aria-label={s.canRestore?"Restore windows":"Show desktop"} title="Show desktop · Ctrl + Alt + D" onClick={()=>req("desktop")}><Icon name={s.canRestore?"windows":"desktop"} size={16}/></button>
    <button className="tray" aria-label="Open settings" onClick={()=>open("settings")}><Icon name="settings" size={16}/></button>
    <Clock/>
+  </div>
+  <div className="workspace-messages" inert={blocked}>
+    {s.saveFault?<div className="save-warning" role="alert">
+       <span>{s.saveFault}</span><button onClick={()=>req("retry-save")}>Retry save</button>
+    </div>:s.recoveredDrafts?.length>0&&<div className="draft-restored" role="status">
+       <span>Recovered {s.recoveredDrafts.length===1?"one draft":s.recoveredDrafts.length+" drafts"} after the last session.</span>
+       <button onClick={()=>{open("center");req("dismiss-recovery")}}>Review drafts</button>
+       <button onClick={()=>req("dismiss-recovery")} aria-label="Dismiss recovery message" title="Dismiss"><Icon name="close" size={14}/></button>
+    </div>}
   </div>
   <section ref={canvas} inert={blocked} onFocusCapture={e=>{
      const frame=e.target.closest(".os-window");

@@ -56,6 +56,14 @@ In **Plugins**, search for a command such as `files.replace`. Check the input ex
 
 **Esc** dismisses the launcher and returns to the previous control. To resize a window with the keyboard, focus its resize control, choose an edge with Enter and use the arrow keys. Hold Shift for larger steps.
 
+## Recover a draft
+
+File and note drafts stay in the local profile. When only draft text changes, the host checkpoints the drafts separately instead of rewriting every document, model report and task history. After an interrupted session, **Review drafts** opens **Command Center**. Choose the draft to continue. **Save file** or **Save note** is still required to add it to your saved work. Recovery does not grant an agent any access.
+
+If saving fails, keep the window open. Copy any unsaved text somewhere safe, check local space and write access, and choose **Retry save**. If a write fails on exit, **Keep open** lets you recover the work before closing. **Close without saving** can lose unsaved changes.
+
+Keep `workspace.json` and `drafts.pending.json` together if you back up a profile after an interruption. Both can contain private text. A completed full save includes all drafts and normally retires the pending file. The host checks the pending record against the saved workspace. It leaves invalid or mismatched files intact and refuses to combine them. Preserve both before restoring a known matching backup. Older builds do not read the recovery file.
+
 ## Inspect a repeating phrase
 
 Choose **Model Lab → Check a draft**, paste a request and a draft, then choose **Inspect locally**. In **Repetition**, choose a phrase under **What repeats** to jump to its first copy. The underline marks the original span and the shading covers the later copies. The count includes the first copy. **Reset** clears the highlight. **Clear & start over** removes the active draft from this review.
@@ -149,6 +157,8 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |
+| `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
 | `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, checks phrase highlighting and clearing, opens a blind request and confirms the host rejects an unregistered action. |
