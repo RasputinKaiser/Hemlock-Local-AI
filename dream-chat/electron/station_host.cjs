@@ -2,6 +2,7 @@
 const fs=require("node:fs"),path=require("node:path");
 const {performance}=require("node:perf_hooks");
 const {readJsonFile}=require("./durable_io.cjs");
+const lookup=require("./lookup_proof.cjs");
 const {DraftRecovery,validDraft,validDrafts}=require("./draft_recovery.cjs");
 const workshop=require("./workshop/access.cjs");
 const drafts=require("./selection/review.cjs");
@@ -32,7 +33,7 @@ const need=(x,why)=>{if(!x)throw Error(why);};
 const safeText=(s,n)=>typeof s==="string"&&s.trim().length>0&&s.length<=n;
 const stage=(s)=>({phase:s.stage,agent:s.agent||null,case:s.case||null,index:s.index??null});
 const cleanT=t=>({id:t.id,thread:t.thread,chatContext:t.chatContext,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
-  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,failure:t.failure,children:t.children,cooperation:t.cooperation});
+  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,...(t.lookupProof?{lookupProof:t.lookupProof}:{}),fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,failure:t.failure,children:t.children,cooperation:t.cooperation});
 const keepActive=t=>!terminal(t);
 const EXAMPLES={T8:"draft=G9 approved=H4",B6:"capacity=49 occupied=18",A4:"code=L6"};
 
@@ -252,7 +253,9 @@ class Station{
    direct.check(this,task,agent,msgs,limit);
    if(this.provider){
      if(task)task.fixture=true;
-     return this.provider(agent,msgs,limit,id);
+     const reply=await this.provider(agent,msgs,limit,id);
+     if(task?.lookupProof)lookup.answered(task,msgs);
+     return reply;
    }
    if(this.draining)need((await this.draining).ok,"Previous service release was not verified");
    const job=this.pool.jobs.get(id);
@@ -284,7 +287,11 @@ class Station{
      t.sessions??=[];
      if(!t.sessions.some(s=>s.id===backend.id))t.sessions.push({id:backend.id,status:"pending"});
    }
-   try{return await backend.ask(job,agent,msgs,limit);}
+   try{
+     const reply=await backend.ask(job,agent,msgs,limit);
+     if(job.lookupProof)lookup.answered(job,msgs);
+     return reply;
+   }
    finally{
      this.running=null;
      setTimeout(()=>{
@@ -325,6 +332,7 @@ class Station{
    need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<(carryingText?76000:15000),"Bad workspace request");
    if(op==="review-set")return reviewSet.start(this,x);
    if(op==="review-source")return quotes.inspect(this,x);
+   if(op==="lookup-source")return lookup.inspect(this,x);
    if(op==="stop-reviews")return reviewSet.stop(this,x);
    if(op==="archive")return this.archiveRead();
    if(op==="edit-recording")return require("./edit_evidence.cjs").desktop(x);

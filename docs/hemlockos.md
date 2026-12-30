@@ -146,6 +146,19 @@ If a one-file edit task asks for both uppercase labels **EDIT** and **KEEP**, Th
 
 An agent with **readThreads** can use `threads.list` for recent IDs, then request `{"command":"threads.result","input":{"id":"…"}}` with an exact ID. The response includes the phase, session status, action count, file coverage, warning codes, scripted status and available timings. It omits names, paths, prompts and replies. A missing summary is unknown. This permission is separate from the one-file grant.
 
+## Check a note or thread lookup
+
+On a finished task, **Agents** and **Threads** show what happened after you granted access to notes or history. Use the **Note and thread reads** filter in Threads. A reply saying “I'll look that up” can end a task without any tool call. **Find a note** or **Find a thread** lets you check directly without calling a model.
+
+**Check passage** compares the exact text returned by `notebook.read` or `threads.passage` to the saved field at the recorded offset. The desktop keeps a local fingerprint and location, without another copy of the passage in this record. If the source has changed, left the archive or become ambiguous, the comparison stays unavailable. Close and reopen it to check again. Matching text says nothing about what the agent understood or whether the reply is correct.
+
+Agents with **readThreads** can inspect the same counts in the optional `lookup` summary from `threads.result`. It excludes source IDs, queries, text, arguments and fingerprints.
+
+- `notes` and `threads` identify the types of access. `reads` covers searches, lists, note bodies, thread previews and passages for this task alone. `other` and `delegations` count separate completed exchanges. Check each child's result under its own ID.
+- Each read records a one-based `call`, tool `name`, `status` and `seen`. A returned search gives a match count for that page only. A search result alone does not supply the matching text. A failed tool or a truncated transport preview can reach another call without yielding a usable page.
+- `bodies` counts returned text results including the combined request and clipped reply in `threads.read`. `delivered` counts those with `seen` true. The read must appear unchanged in the immediately following request and that request must get a valid response. The response itself may still hit a token limit. A page on the final allowed call can remain undelivered. Lengths and offsets use UTF-16 units.
+- `noLookup` flags a completed reply with no tool exchange. `undelivered` flags returned text without a verified follow-up. `lookupUnknown` means an inconsistent record. Older tasks without a record provide no evidence either way.
+
 ## Inspect and reuse a reply
 
 In **Chat** or an expanded **Threads** result, open **Check the reply**. You can inspect the final visible text without asking a model again. A call can generate tokens yet return no visible answer. Open **Raw replies** in Threads to check a particular call. The displayed length counts UTF-16 units.
@@ -332,6 +345,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
+| `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, keyboard search and rejection of a changed passage at 200%. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
 | `npm.cmd run smoke:pairs` | Switches between two unsent drafts, tests 200% reflow, restores the original layout and opens preset and custom pairs by keyboard. No inference. |
