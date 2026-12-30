@@ -88,6 +88,19 @@ In **Plugins**, search for a command such as `files.replace`. Check the input ex
 
 **Esc** dismisses the launcher and returns to the previous control. To resize a window with the keyboard, focus its resize control, choose an edge with Enter and use the arrow keys. Hold Shift for larger steps.
 
+## Compare independent reviews
+
+In **Files**, select a saved draft and press **Alt+4**. Choose **Compare reviews**.
+
+1. Choose two or three staged models for the selected file, or one model for two or three saved files. A review gets one version and a fresh conversation. Put only shared instructions in the question. Every reviewer receives that question.
+2. Edit the question, then select **Review access**. Check the model and version list in the native dialog. Cancel leaves every review unstarted. Run locally reserves the whole set and runs each conversation in sequence. Local compute checks still apply. No reviewer can edit, delegate, see another file or read a prior opinion.
+3. In **Threads**, check each reply against its file coverage. Open **Check source** to see the version used at approval and locate a quoted passage. Exact comparisons use the first eight complete spans in straight or curly double quotes. Case, punctuation, line breaks and spaces count. Automatic quote counts require the entire version to have reached follow-up calls. An exact quote establishes that those words occur in the source. Check the reasoning separately.
+4. Use **Stop remaining reviews** for the set, or **Agents** to pause or cancel an individual task. A pause keeps later members of the same set waiting. A file change invalidates an in-flight answer for that version. Reopen **Threads → Review sets** to compare recent reviews. Missing members are marked when older history expires. Interrupted work does not resume on its own.
+
+The standard profile allows 192 generated tokens per call. The optional JSON study setting caps each call at 128 tokens and uses Maple's final-only template. Both allow at most eight calls per review. A staged model can still fail its runtime checks or produce an unusable reply. Reusing one local session can change latency and output. Treat different settings and different models as separate conditions.
+
+With the ordinary `readThreads` grant, use `threads.reviews` with a completed **task ID** from `threads.list` to see the group, archived members, missing count, per-task coverage and any quote counts. It returns no file names or text. `threads.read` on an individual task returns the request and up to 1,000 reply characters. A one-file reader has no thread-history grant.
+
 ## Check what an agent did
 
 Open **Threads** from Search. Search recent tasks, replies and IDs, or filter by model and choose **Needs attention**. Use Tab to reach a result, Enter to expand it, then inspect the original request, recorded actions and raw replies. **Reset** clears the search and returns focus to the search box. A new workspace has no history.
@@ -252,6 +265,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:reviews` | Tests both set modes, source lookup and quote focus, missing pages, keyboard reflow and agent-visible facts. Uses five scripted reviews in a disposable profile. |
 | `npm.cmd run smoke:results` | Checks a misleading EDIT reply and an honest KEEP, the typed agent summary, filters, literal replies and keyboard reset at 200% in a disposable profile. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |

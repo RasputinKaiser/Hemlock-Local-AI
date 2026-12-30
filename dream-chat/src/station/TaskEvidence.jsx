@@ -1,10 +1,12 @@
-import React,{useState,useRef} from "react";
+import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
+import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
 import "./evidence.css";
 
 const flags={
+ quoteMismatch:"Quote differs from source",
  labelConflict:"Report and save disagree",
  inconsistent:"File evidence is incomplete",
  checkSaved:"Check the saved text",
@@ -58,7 +60,7 @@ export function Evidence({r}){
  </section>;
 }
 
-function Record({t,r,open,req,Effects}){
+function Record({t,r,open,req,Effects,inSet=false}){
  const [expanded,set]=useState(false);
  const who=models[t.agent]||"Unknown model";
  const label=(t.task||"Untitled task").trim();
@@ -76,6 +78,7 @@ function Record({t,r,open,req,Effects}){
      <Evidence r={r}/>
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
+     {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
      {t.output&&<><strong>{who}’s reply</strong><pre className="answer" dir="auto">{t.output}</pre></>}
      {t.error&&<p className="fail" dir="auto">{t.error}</p>}
      {!t.output&&!t.error&&<p>No response recorded.</p>}
@@ -100,9 +103,23 @@ const filters={
  chat:["Chats",t=>t.mode==="chat"],
  child:["Subagents",t=>!!t.parent]
 };
-export function History({s,open,req,Effects}){
+export function History({s,open,req,Effects,jump,consumed}){
+ const [setsOnly,toggle]=useState(false),[id,chooseSet]=useState(null);
+ const returnTo=useRef(null),restoreFocus=useRef(false);
+ useEffect(()=>{
+   if(jump?.reviews){
+     toggle(true);chooseSet(jump.reviews);consumed(jump);
+   }
+ },[jump,consumed]);
+ useLayoutEffect(()=>{
+   if(!id&&restoreFocus.current){returnTo.current?.focus();restoreFocus.current=false}
+ },[id]);
+ const sets=groups(s);
+ const back=()=>{restoreFocus.current=true;chooseSet(null);toggle(true)};
+
  const [query,setQuery]=useState(""),[filter,select]=useState("all"),[model,choose]=useState("all");
  const search=useRef(null);
+ if(id)return <Comparison key={id} {...{id,sets,open,req,back,Record,Effects,s}}/>;
  const records=s.archive.map(t=>({t,r:taskOutcome(t)})).reverse();
  const term=query.toLowerCase().trim();
  const matched=records.filter(({t,r})=>(model==="all"||t.agent===model)&&filters[filter][1](t,r)&&
@@ -110,6 +127,11 @@ export function History({s,open,req,Effects}){
  const filtered=filter!=="all"||term!==""||model!=="all";
  return <div className="page task-history">
    <div className="page-head"><h1>Threads</h1><button onClick={()=>open("crew")}><Icon name="plus" size={15}/>New task</button></div>
+   <div className="history-modes" role="group" aria-label="Thread view">
+    <button aria-pressed={!setsOnly} onClick={()=>toggle(false)}>All threads</button>
+    <button ref={returnTo} aria-pressed={setsOnly} onClick={()=>toggle(true)}>Review sets · {sets.length}</button>
+   </div>
+   {setsOnly?<ReviewList sets={sets} choose={chooseSet}/>:<>
    <div className="history-search" role="search" aria-label="Thread history">
      <input ref={search} type="search" aria-label="Search threads" value={query} placeholder="Search tasks, replies and IDs" onChange={e=>setQuery(e.target.value)}/>
      <select aria-label="Filter by model" value={model} onChange={e=>choose(e.target.value)}>
@@ -123,5 +145,6 @@ export function History({s,open,req,Effects}){
    <p className="quiet" role="status">Showing {matched.length} of {records.length} · Up to 40 recent tasks and chats</p>
    {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}}/>)}
    {!matched.length&&(records.length?<p>No matching results. Try another filter or reset the search.</p>:<p>Finished tasks and chats appear here. Open Agents to follow active work.</p>)}
+   </>}
  </div>;
 }

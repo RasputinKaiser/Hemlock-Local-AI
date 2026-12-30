@@ -12,6 +12,7 @@ const incidents=require("./private_grants.cjs");
 const files=require("./file_tools.cjs");
 const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","desktop.pair","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
 const purpose={
+ "threads.reviews":"Give a completed thread ID from threads.list to check its read-only review set. Returns archived coverage, model IDs and any missing count. Use threads.read on each entry for text.",
  "threads.result":"Check task-local actions, selected-file pages, EDIT or KEEP label conflicts and call costs. Use an ID from threads.list. Missing evidence is unknown. No quality score.",
  "desktop.pair":"Ask to open two different apps together. Do not replace an active pair.",
  "desktop.inspect":"Inspect a window's current state.","desktop.tile":"Move the specified app only.",
@@ -126,7 +127,7 @@ class ReviewPool extends AgentPool{
  }
  // A person reading a proposal must not keep an idle model resident.
  needsCompute(){
-   return this.active>0||[...this.jobs.values()].some(t=>!terminal(t)&&!this.blocked(t)&&!["joining","review"].includes(t.phase));
+   return this.active>0||[...this.jobs.values()].some(t=>!terminal(t)&&!this.blocked(t)&&!["joining","review","scheduled"].includes(t.phase));
  }
  control(id,op){
    super.control(id,op);

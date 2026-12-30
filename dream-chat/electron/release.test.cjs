@@ -10,7 +10,7 @@ const {Station} = require('./station_host.cjs');
 
 test('Distribution identifies reviewed tools and rejects unknown or external asset names',()=>{
   const x = check();
-  assert.deepEqual([x.apps,x.actions,x.assets,x.inference],[18,81,24,false]);
+  assert.deepEqual([x.apps,x.actions,x.assets,x.inference],[18,82,24,false]);
   assert.deepEqual(x.plugins,['calculator','physics','library','tables']);
   for (const name of ['__proto__','../README.md','electron/studio/../clinic_evidence.json','/etc/hosts',null])
     assert.throws(()=>file(name),/UNKNOWN_STATIC_ASSET/);

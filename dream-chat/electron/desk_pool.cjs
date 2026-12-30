@@ -2,6 +2,7 @@
 // The interactive desktop may narrow a child roster and pass the original
 // user request with explicit permission. Frozen studies bypass this layer.
 const {ReviewPool,mutable}=require("./lab_review.cjs");
+const {terminal}=require("./lab_agent_pool.cjs");
 const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
@@ -36,11 +37,60 @@ class DeskPool extends ReviewPool{
  constructor(options){
    super({...options,infer:(agent,messages,limit,id)=>{
      const t=this.jobs.get(id),root=this.jobs.get(t.root);
+     this.checkReading(t);
      return options.infer(agent,instruction(t,root,messages),root.studyProfile?Math.min(128,limit):limit,id);
    }});
    // A comparison is restricted to changes successfully applied by this tree.
    // No search of other notes or jobs, even if the same model asks again.
    this.writtenNotes=new WeakMap();
+   this.current=options.current;
+ }
+ checkReading(t){
+   if(t.reading&&!this.current?.(t))throw Error("The saved file changed. Review the latest version again.");
+ }
+ async inferOne(t){
+   const reply=await super.inferOne(t);
+   // Retain the actual turn, but never treat a late answer as current.
+   this.checkReading(t);
+   return reply;
+ }
+ run(t){
+   // start() calls run synchronously. Reserve the complete group before
+   // dispatching the first request. No context is shared by these tasks.
+   if(this.reserving){this.reserving.push(t);return;}
+   return super.run(t);
+ }
+ readTogether(id,{rows,mode}){
+   if(this.reserving||this.busy())throw Error("Another review is starting.");
+   const planned=[];
+   this.reserving=planned;
+   try{
+     for(const [index,row] of rows.entries()){
+       this.start(row);
+       const t=planned[index],b=row.fileBinding;
+       t.reading={id,index:index+1,total:rows.length,mode,name:b.name,version:b.version,hash:b.hash};
+       this.checkReading(t);
+       t.phase="scheduled";
+     }
+   }catch(error){
+     for(const task of planned)this.jobs.delete(task.id);
+     throw error;
+   }finally{this.reserving=null;}
+   // Finish one conversation before switching profiles. The normal
+   // per-call queue, release guard, pause and cancellation still apply.
+   const proceed=async()=>{
+     for(const t of planned){
+       if(terminal(t))continue;
+       this.event(t,"starting","Starting read-only review");
+       await super.run(t);
+     }
+   };
+   proceed().catch(()=>{
+     for(const t of planned)if(!terminal(t)){
+       t.error="Review interrupted.";
+       this.event(t,"failed",t.error);
+     }
+   });
  }
  decide(ticket,allow,repeat=false){
    const item=this.pending.get(ticket);

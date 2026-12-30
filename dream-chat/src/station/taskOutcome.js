@@ -35,6 +35,18 @@ export function timings(turns){
  }
  return result;
 }
+function group(r,file){
+ if(!r||file?.kind!=="review"||r.version!==file.source.version||
+    typeof r.id!=="string"||!/^[a-f0-9]{32}$/.test(r.id)||!["models","files"].includes(r.mode)||
+    ![2,3].includes(r.total)||!Number.isInteger(r.index)||r.index<1||r.index>r.total)return null;
+ return {id:r.id,index:r.index,total:r.total,mode:r.mode,version:r.version};
+}
+function checkedQuotes(t,file){
+ const p=t.reading?.quotes;
+ if(t.phase!=="complete"||file?.source.inPrompt!=="complete"||!Number.isInteger(p?.checked)||p.checked<0||p.checked>8||
+    !Number.isInteger(p.matched)||p.matched<0||p.matched>p.checked||typeof p.incomplete!=="boolean")return null;
+ return {checked:p.checked,matched:p.matched,incomplete:p.incomplete};
+}
 export function taskOutcome(t){
  const terminal=ended.includes(t.phase),phase=terminal?t.phase:"pending";
  const file=fileFacts(t,t.effects);
@@ -46,9 +58,35 @@ export function taskOutcome(t){
  if(file?.conflict)flags.push("labelConflict");
  if(t.fileProof&&!file)flags.push("inconsistent");
  if(file?.saved&&terminal&&file.saved.inPrompt!=="complete")flags.push("checkSaved");
- if(file?.kind==="edit"&&terminal&&file.source.inPrompt==="none")flags.push("noSourcePage");
+ if((file?.kind==="edit"||file?.kind==="review")&&terminal&&file.source.inPrompt==="none")flags.push("noSourcePage");
  if(phase==="failed")flags.push("failed");
  if(phase==="cancelled"&&changes)flags.push("cancelledAfterChange");
  if(session==="unconfirmed")flags.push("unconfirmed");
- return {schema:1,phase,session,fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
+ const reading=group(t.reading,file),quotes=reading?checkedQuotes(t,file):null;
+ if(quotes&&quotes.matched<quotes.checked)flags.push("quoteMismatch");
+ return {schema:1,phase,session,...(reading?{reading,quotes}:{}),fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
+}
+
+// An agent can follow a completed task ID from threads.list. Return only
+// bounded metadata. A missing archive member is never a unanimous opinion.
+export function reviewFacts(archive,member){
+ const first=taskOutcome(member).reading;
+ if(!first||!Array.isArray(archive))return null;
+ const rows=archive.filter(t=>t.reading?.id===first.id);
+ if(!rows.length||rows.length>first.total)return null;
+ const entries=[],names=new Set(),agents=new Set(),positions=new Set(),ids=new Set();
+ for(const t of rows){
+   const r=taskOutcome(t),g=r.reading;
+   if(!g||g.mode!==first.mode||g.total!==first.total||r.phase==="pending"||positions.has(g.index)||
+      t.task!==member.task||t.studyProfile!==member.studyProfile||!["maple","liquid3","qwen4"].includes(t.agent)||
+      typeof t.id!=="string"||!/^[0-9a-f-]{36}$/.test(t.id)||ids.has(t.id)||
+      typeof t.reading.name!=="string"||!t.reading.name)return null;
+   agents.add(t.agent);names.add(t.reading.name);positions.add(g.index);ids.add(t.id);
+   if(g.mode==="models"&&g.version!==first.version)return null;
+   entries.push({id:t.id,index:g.index,version:g.version,agent:t.agent,phase:r.phase,session:r.session,
+     fixture:r.fixture,quotes:r.quotes,coverage:r.file.source.inPrompt,calls:r.timing?.calls??null});
+ }
+ if(first.mode==="models"?names.size!==1||agents.size!==rows.length:agents.size!==1||names.size!==rows.length)return null;
+ return {schema:1,id:first.id,mode:first.mode,total:first.total,missing:first.total-entries.length,
+   entries:entries.sort((a,b)=>a.index-b.index)};
 }

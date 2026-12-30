@@ -13,7 +13,7 @@ if (args.length > 1 || !['--host','--offline','--prepared','--archive'].includes
 
 const dedicated = new Set((
   'agent_panel agent_pool boundary cedar_rack_receipt cedar_training_monitor clinic clinic_inbox ' +
-  'change_preview clinic_request clinic_review command_guide desk_pool draft_recovery edit_evidence event_monitor file_proof file_tools forecast_reader headroom intake_review model_lab ' +
+  'change_preview clinic_request clinic_review command_guide desk_pool draft_recovery edit_evidence event_monitor file_proof file_tools review_set forecast_reader headroom intake_review model_lab ' +
   'model_research operator_gate passage_review phrase_review repair_feedback repeat_note response_profile result_pages review_pool ' +
   'session session_receipt station_host station_pair studio study_file vector_practice vector_team windows_cedar_lab ' +
   'windows_local_chat windows_model_hub release'

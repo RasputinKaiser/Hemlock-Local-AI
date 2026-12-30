@@ -3,6 +3,7 @@ import {StoryOrigin} from "./StoryDesk.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {clock,shortDate,models} from "./Kit.jsx";
 
+import {ReviewForm} from "./ReviewSet.jsx";
 import {RevisionDesk} from "./Revision.jsx";
 import {copyName} from "./fileText.js";
 import {FindBar,Repetition,revealText} from "./Passages.jsx";
@@ -38,7 +39,7 @@ export function Files({s,req,open,jump,consumed}){
  const focusRef=(ref,span=null)=>move({ref,span});
  const [copied,markCopy]=useState(null);
  const [entry,edit]=useState(()=>s.drafts.find(d=>d.id==="artifact")?.value||empty());
- const modes=useRef(null);
+ const modes=useRef(null),compareButton=useRef(null);
  const [query,filter]=useState(""),[saving,start]=useState(false),[choice,ask]=useState(null);
  useLayoutEffect(()=>{
    if(!intent)return;
@@ -154,19 +155,22 @@ export function Files({s,req,open,jump,consumed}){
        <button title="Alt + 1" aria-keyshortcuts="Alt+1" aria-pressed={panel==="write"} onClick={()=>view("write")}>Editor</button>
        <button title="Alt + 2" aria-keyshortcuts="Alt+2" aria-pressed={panel==="versions"} onClick={()=>view("versions")}>{compare?"Compare":"History"} · {doc.versions.length}</button>
        <button title="Alt + 3" aria-keyshortcuts="Alt+3" aria-pressed={panel==="check"} disabled={!clean} onClick={()=>view("check")}>Check repeats</button>
-       <button title="Alt + 4" aria-keyshortcuts="Alt+4" aria-pressed={panel==="agent"} disabled={!clean} onClick={()=>view("agent")}>Agent review</button>
+       <button title="Alt + 4" aria-keyshortcuts="Alt+4" aria-pressed={panel==="agent"||panel==="readers"} disabled={!clean} onClick={()=>view("agent")}>Agent review</button>
      </div>}
      {doc&&panel==="check"&&(clean?<Repetition req={req} doc={doc} select={showSpan}/>:<p role="status">Open the latest saved version before checking repeats.</p>)}
      {doc&&panel==="versions"&&<RevisionDesk key={doc.name+":"+doc.versions.length+":"+entry.base} doc={doc} entry={entry} blocked={saving||!!choice} restore={change}/>}
      {doc&&panel==="agent"&&<section className="file-review">
-       <h2>Review {doc.name}</h2>
-       {clean?<><p>Choose what to share. You can edit the task and choose a model in Agents before anything starts.</p>
+       <h2>Review {doc.name} · v{entry.base}</h2>
+       {clean?<><p>Choose a single task or compare independent reviews. You can adjust the question before you approve.</p>
        <div className="file-options">
         <button onClick={()=>suggest("review")}><strong>Check the writing</strong><span>Read v{entry.base} and look for repeated passages.</span></button>
         <button disabled={entry.base<2} onClick={()=>suggest("compare")}><strong>Compare versions</strong><span>{entry.base<2?"Save a second version first.":"Read this file’s history and explain the latest change."}</span></button>
         <button onClick={()=>suggest("edit")}><strong>Suggest one change</strong><span>Read v{entry.base}. Review the exact replacement before saving.</span></button>
-       </div><small>Only this file is shared. These tasks cannot delegate or open other apps.</small></>:<p role="status">Open the latest saved version before sharing.</p>}
+        <button ref={compareButton} onClick={()=>view("readers")}><strong>Compare reviews</strong><span>Ask two or three models about the same file, or one model about several files.</span></button>
+       </div><small>Each reviewer can read one file. No delegation or access to other apps.</small></>:<p role="status">Open the latest saved version before sharing.</p>}
      </section>}
+     {doc&&panel==="readers"&&(clean?<ReviewForm {...{s,doc,req,open}} back={()=>{view("agent");focusRef(compareButton)}}/>:
+       <p role="status">Open the latest saved version before starting reviews.</p>)}
      {search&&(panel==="write"||!doc)&&<FindBar search={search} entry={entry} box={text} busy={saving||!!choice} change={update} close={()=>{find(null);focusRef(text)}}/>}
      <form ref={form} hidden={panel!=="write"&&!!doc} onSubmit={save}>
       <div className="section-line file-find">
