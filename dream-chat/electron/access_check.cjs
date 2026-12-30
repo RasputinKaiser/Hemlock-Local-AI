@@ -24,7 +24,8 @@ const edited=original.replace('One lantern','A brass lantern');
 const pairs=process.argv.includes('--pairs');
 const changes=process.argv.includes('--changes');
 const results=process.argv.includes('--results');
-const steps=results?require('./result_check.cjs').script(name):changes?require('./changes_check.cjs').script(name):[
+const forecast=process.argv.includes('--forecast');
+const steps=forecast?require('./forecast_check.cjs').script():results?require('./result_check.cjs').script(name):changes?require('./changes_check.cjs').script(name):[
  {command:'files.locate',input:{name,version:1,query:'One lantern'}},
  {command:'files.read',input:{name,version:1}},
  {command:'files.replace',input:{name,base:1,find:'One lantern',replace:'A brass lantern'}},
@@ -38,6 +39,11 @@ async function main(){
  const h=createStation({show:false,profile,training:async()=>({runs:[]}),
    confirm:async(_,detail)=>{
      assert.equal(edits||ledger||pairs,false);
+     if(forecast){
+       assert.match(detail,/Built-in forecasts only/);assert.match(detail,/readEditForecast/);
+       assert.doesNotMatch(detail,/readFiles|delegate|editWeights/);
+       assert.equal(++approvals,1);return true;
+     }
      assert.match(detail,/Selected file · ferry\.md · v1/);assert.match(detail,/oneFile/);
      assert.doesNotMatch(detail,/readFiles|writeFiles/);
      assert.ok(++approvals<=(changes?2:1));
@@ -139,6 +145,13 @@ async function main(){
    assert.deepEqual(errors,[]);assert.equal(approvals,0);assert.ok(!state.backend&&!messages.length);
    await state.shutdown();win.destroy();
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',...facts,keyChords,tabEvents}));
+   return;
+ }
+ if(forecast){
+   await require('./forecast_check.cjs').exercise({open,key,insert,activate,wait,js,elem,focus,poll,ok,state,messages,win,setting});
+   assert.deepEqual(errors,[]);assert.equal(approvals,1);assert.equal(steps.length,0);assert.ok(!state.backend);
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',approvals,requests:messages.length,keyChords,tabEvents}));
    return;
  }
  if(results){

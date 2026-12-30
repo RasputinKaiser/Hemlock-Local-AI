@@ -88,3 +88,5 @@
 @container edit-strength (max-width:375px){
  .ew-legend span:first-child,.ew-legend span:last-child {display:none}
 }
+.ew-ask {margin:10px 0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px}
+.ew-ask span {flex:1 1 205px;color:var(--ew-caption);font-size:13px}

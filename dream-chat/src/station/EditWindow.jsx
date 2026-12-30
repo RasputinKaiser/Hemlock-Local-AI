@@ -110,7 +110,7 @@ function Problem({error}){
  </p>;
 }
 
-export function EditWindow({back}){
+export function EditWindow({back,req}){
  const [source,choose]=useState("maple"),[amount,setAmount]=useState(String(maple.strength));
  const [draft,setDraft]=useState(""),[custom,setCustom]=useState(null),[problem,setProblem]=useState(null);
  const home=useRef(null),summary=useRef(null),editor=useRef(null),jump=useRef(false);
@@ -190,6 +190,10 @@ export function EditWindow({back}){
        {result?.range.kind==="available"&&<button onClick={()=>setAmount(String(result.range.midpoint))}>Try midpoint</button>}
      </div>
      {result&&<Forecast r={result} plan={plan}/>}
+     {result&&source!=="paste"&&<div className="ew-ask">
+       <button className="ew-prepare" onClick={()=>req("suggest",{source:"edit-window",trace:source,strength:n})}>Prepare agent check <Icon name="chevronRight" size={15}/></button>
+       <span>Review the request in Agents. Only the two built-in examples are available.</span>
+     </div>}
    </section>}
    <details className="ew-notes">
      <summary>How to read this forecast</summary>

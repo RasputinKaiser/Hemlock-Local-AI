@@ -86,3 +86,10 @@
  .read-revisits select {width:100%;margin:0}
  .read-revisits label {font-size:13px}
 }
+.read-forecast {margin-block:12px;padding-block:12px;border-block:1px solid var(--line);color:var(--ink);overflow-wrap:anywhere}
+.read-forecast ul {margin-block:6px 9px;padding:0;list-style:none}
+.read-forecast li {display:grid;gap:3px;padding-block:5px}
+.read-forecast p,.read-forecast small {margin:0;color:#38594c;font:13px/1.5 "DM Sans","Segoe UI",sans-serif}
+.read-forecast summary {padding:7px 0;font-weight:600}
+.read-forecast details>div {display:grid;margin:3px 0 10px;gap:2px}
+.read-forecast details[open] {padding-bottom:6px}

@@ -9,6 +9,7 @@ const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
 const guide=require("./lookup_guide.cjs");
 const focus=require("./focused_lookup.cjs");
+const forecast=require("./edit_forecast.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
 const defaults={sameModel:false,shareRequest:false,readOnly:false,quoted:false};
 const noWrites=["prepareExperiment","apps","writeNotes","writeFiles","editWeights","selectWeights","proposeVectors","proposeClinic"];
@@ -43,6 +44,7 @@ class DeskPool extends ReviewPool{
      const t=this.jobs.get(id),root=this.jobs.get(t.root);
      this.checkReading(t);
      const request=focus.active(t)?focus.request(t,messages):guide.apply(t,root,instruction(t,root,messages));
+     if(t.forecast)forecast.dispatched(t,request);
      return options.infer(agent,request,root.studyProfile?Math.min(128,limit):limit,id);
    }});
    // A comparison is restricted to changes successfully applied by this tree.

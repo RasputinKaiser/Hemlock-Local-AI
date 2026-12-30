@@ -120,7 +120,7 @@ export function ModelLab({s,req,open}){
  const columns=analysis?.rows||[];
  const origin=state?.candidates.find(c=>c.id===state.active);
  const trialAvailable=trial&&state&&analysis;
- if(screen==="strength")return <EditWindow back={back}/>;
+ if(screen==="strength")return <EditWindow back={back} req={req}/>;
  if(screen==="compare")return <EditComparison {...{req,s,open,back}}/>;
  if(screen==="draft")return <Incident {...{s,req,back}}/>;
  if(screen==="choice")return <DraftReview {...{s,req,back}}/>;
