@@ -16,6 +16,7 @@ const shortcuts=[
  ["dream","Open Experiments","Check local evidence"],
  ["settings","Display and motion","Text size, contrast and motion",{display:true}],
  ["settings","Keyboard shortcuts","Navigate without a mouse",{keyboard:true}],
+ ["chat","Unsent messages","Resume a chat draft · Ctrl + Shift + M",{unsent:true}],
 ];
 const includes=(value,term)=>value.toLowerCase().includes(term);
 function results(s,mode,phrase){

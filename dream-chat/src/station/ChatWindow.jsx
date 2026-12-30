@@ -1,24 +1,68 @@
-import React,{useEffect,useState,useRef} from "react";
+import React,{useEffect,useState,useRef,useLayoutEffect,useSyncExternalStore} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {models} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
 import {ReplyCheck} from "./ReplyCheck.jsx";
+import {chatKey} from "./sessionDrafts.js";
+import {ChatDrafts} from "./ChatDrafts.jsx";
 import "./chat.css";
 
 const context={fresh:"Fresh context",previous:"Previous exchange included",partial:"Previous fragment included"};
-export function ChatWindow({s,req,open,ModelChoice,live}){
+export function ChatWindow({s,req,open,ModelChoice,live,chatDrafts:store,jump,consumed}){
  const {agent,thread}=s.chat;
- const [drafts,write]=useState({}),[busy,setBusy]=useState(false),[choice,choose]=useState(null);
- const editor=useRef(null),log=useRef(null),sending=useRef(false);
- const slot=agent+":"+(thread||"new"),body=drafts[slot]||"";
- const change=text=>write(all=>({...all,[slot]:text}));
+ const rows=useSyncExternalStore(store.subscribe,store.snapshot);
+ const [show,browse]=useState(false),[choices,setChoices]=useState({}),[target,restore]=useState(null);
+ const editor=useRef(null),log=useRef(null),link=useRef(null);
+ const slot=chatKey(agent,thread),draft=rows.find(d=>d.key===slot),body=draft?.text||"";
+ const busy=rows.some(d=>d.busy);
+ const previousSlot=useRef(slot);
+ useLayoutEffect(()=>{
+   if(previousSlot.current!==slot){previousSlot.current=slot;browse(false)}
+ },[slot]);
+ useLayoutEffect(()=>{
+   if(jump?.unsent){consumed(jump);restore(null);browse(true)}
+   if(jump?.compose){consumed(jump);restore(slot)}
+ },[jump,consumed,slot]);
+ useLayoutEffect(()=>{
+   if(!target||s.focus!=="chat")return;
+   if(target===slot||target==="back"){
+     browse(false);
+     if(show)return;
+     const node=target==="back"&&link.current||editor.current;
+     node?.focus({preventScroll:true});
+     if(node&&node===editor.current){
+       const form=node.form,box=form.closest(".window-body");
+       (form.offsetHeight<=box.clientHeight-20?form:node).scrollIntoView({block:"center"});
+     }else node?.scrollIntoView({block:"nearest"});
+     restore(null);
+   }
+ },[target,s.focus,show,slot]);
+ const edit=async(row,stale)=>{
+   if(busy)return;
+   const item=stale?store.fresh(row):row;
+   if(!item)return;
+   if(item.key!==slot&&!await req("chat",{agent:item.agent,thread:item.thread}))return;
+   restore(item.key);
+ };
  const saved=s.archive.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread);
  const liveRows=s.agentPool.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread&&live(t));
  const prev=saved.at(-1);
- const prior=!!prev?.output&&(choice?.id===prev.id?choice.include:prev.phase==="complete");
+ const choice=choices[slot];
+ // Never opt a recovered draft into a newer exchange, or into one the
+ // user excluded before closing the window. Confirm it again here.
+ const prior=!!prev?.output&&(choice?.id===prev.id?choice.include:!draft&&prev.phase==="complete");
+ const choose=include=>setChoices(prevChoices=>({...prevChoices,[slot]:{id:prev?.id,include}}));
+ function change(text){
+   if(busy)return;
+   if(text){
+     if(!draft||prev?.id!==choice?.id)choose(prior);
+     store.put(slot,{agent,thread,text},draft);
+   }else store.drop(draft);
+ }
  const staged=s.catalog.some(m=>m.id===agent&&m.staged);
- const blocked=busy||!!liveRows.length||s.mode==="panel"||!staged;
+ const expired=!!thread&&!prev&&!liveRows.length;
+ const blocked=busy||expired||!!liveRows.length||s.mode==="panel"||!staged;
  useEffect(()=>{
    const box=log.current,latest=box?.querySelector("article:last-of-type");
    if(!latest||!box.checkVisibility())return;
@@ -29,31 +73,30 @@ export function ChatWindow({s,req,open,ModelChoice,live}){
    }else if(!box.closest(".window-body")?.contains(document.activeElement)||editor.current!==document.activeElement){
      latest.scrollIntoView({block:"nearest"});
    }
- },[slot,prev?.id,liveRows.length]);
+ },[slot,prev?.id,liveRows.length,show]);
  async function send(e){
    e.preventDefault();
-   if(!body.trim()||blocked||sending.current)return;
-   sending.current=true;setBusy(true);
-   try{
-     const id=await req("start",{mode:"chat",agent,task:body,permissions:[],continueId:prev?.id,
-       ...(prev?{usePrevious:prior}:{})});
-     if(id)write(all=>all[slot]===body?{...all,[slot]:""}:all);
-   }finally{sending.current=false;setBusy(false)}
+   if(!body.trim()||blocked)return;
+   await store.review(draft,()=>req("start",{mode:"chat",agent,task:body,permissions:[],continueId:prev?.id,
+     ...(prev?{usePrevious:prior}:{})}));
  }
  function revise(){
    if(!prev||body||busy)return;
-   change(prev.task);choose({id:prev.id,include:false});
+   change(prev.task);choose(false);
    requestAnimationFrame(()=>{editor.current?.focus();editor.current?.select()});
  }
+ if(show)return <ChatDrafts {...{s,rows,store,slot,edit}} back={()=>restore("back")}/>;
  return <div className="page chat-page">
   <h1 className="launcher-read">Chat with {models[agent]}</h1>
   <div className="chat-nav">
    <ModelChoice {...{s,agent}} setAgent={id=>{if(id!==agent&&!busy)req("chat",{agent:id})}}/>
-   <div className="actions"><button className="as-link" onClick={()=>open("threads")}>History</button>
+   <div className="actions">
+     {rows.length>0&&<button ref={link} className="unsent-link" aria-keyshortcuts="Control+Shift+M" title="Unsent messages · Ctrl + Shift + M" onClick={()=>browse(true)}>Unsent ({rows.length})</button>}
+     <button className="as-link" onClick={()=>open("threads")}>History</button>
      <button onClick={()=>req("chat",{agent})} disabled={busy||!thread}>New chat</button></div>
   </div>
   <div ref={log} className="conversation" role="log" tabIndex={0} aria-label="Conversation" aria-relevant="additions">
-   {!saved.length&&!liveRows.length&&<div className="empty"><h2>Chat with {models[agent]}</h2><p>{staged?"You’ll review the request before a model starts.":"Choose an available model to start."} Messages stay in this profile.</p></div>}
+   {!saved.length&&!liveRows.length&&<div className="empty"><h2>Chat with {models[agent]}</h2><p>{staged?"You’ll review the request before a model starts.":"Choose an available model to start."} Sent messages stay in this profile.</p></div>}
    {[...saved,...liveRows].map(t=>{
      const r=taskOutcome(t);
      return <article key={t.id}>
@@ -74,16 +117,20 @@ export function ChatWindow({s,req,open,ModelChoice,live}){
    })}
   </div>
   <form className="composer" onSubmit={send}>
+   {expired&&<p className="past-chat" role="status">
+     This conversation left history. {draft?<button type="button" onClick={()=>browse(true)}>Review unsent message</button>:
+        <button type="button" disabled={busy} onClick={()=>req("chat",{agent})}>Start a fresh chat</button>}
+   </p>}
    <div className="chat-memory">
     {prev?.output&&!liveRows.length?<label><input type="checkbox" checked={prior} disabled={busy}
-     onChange={e=>choose({id:prev.id,include:e.target.checked})}/>
+     onChange={e=>choose(e.target.checked)}/>
      {prev.phase==="complete"?"Include previous exchange":"Include previous question and partial reply"}</label>:
-     <small>{liveRows.length?"Wait for the current reply":staged?"Local chat · fresh context":"Model unavailable on this computer"}</small>}
+     <small>{liveRows.length?"Wait for the current reply":expired?"History unavailable":staged?"Local chat · fresh context":"Model unavailable on this computer"}</small>}
     <small aria-live="polite">{!liveRows.length&&prev?.output&&(prior?"One exchange":"Fresh context")}</small>
    </div>
-   <textarea ref={editor} maxLength={1200} rows={3} value={body} aria-label="Message" aria-keyshortcuts="Control+Enter"
+   <textarea ref={editor} readOnly={busy||expired} dir="auto" maxLength={1200} rows={3} value={body} aria-label="Message" aria-keyshortcuts="Control+Enter Control+L"
      placeholder="Ask a local model…" onChange={e=>change(e.target.value)}
-     onKeyDown={e=>{if(e.ctrlKey&&e.key==="Enter"&&!e.altKey&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
+     onKeyDown={e=>{if(e.ctrlKey&&e.key==="Enter"&&!e.altKey&&!e.shiftKey&&!e.metaKey&&!e.nativeEvent.isComposing)send(e)}}/>
    <div className="section-line"><small>{body.length>=950?body.length+" / 1,200":"Ctrl + Enter to send · no tools"}</small>
     <button className="primary" disabled={blocked||!body.trim()}>{busy?"Waiting…":"Send"} <Icon name="send" size={16}/></button></div>
   </form>

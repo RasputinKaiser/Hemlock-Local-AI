@@ -24,6 +24,7 @@ import "./review.css";
 import {Launcher} from "./Launcher.jsx";
 import "./access.css";
 import {Home} from "./Home.jsx";
+import {sessionDrafts} from "./sessionDrafts.js";
 import {pairStatus} from "./appPairs.js";
 import "./home.css";
 import {Experiments,experimentMessage} from "./ExperimentDesk.jsx";
@@ -54,6 +55,7 @@ function WorkspaceWidget({s,open}){
  </section>;
 }
 function Desktop(){
+ const [chatDrafts]=useState(sessionDrafts);
  const [s,update]=useState(null),[fault,warn]=useState(""),[menu,setMenu]=useState(null),[launcher,toggle]=useState(false);
  const [jump,go]=useState(null),[dockStop,setDockStop]=useState("apps");
  const remembered=useRef(new Map()),requestFocus=useRef(false),returnTo=useRef(null);
@@ -188,6 +190,8 @@ function Desktop(){
        else open(s.focus==="memory"||s.focus==="dream"?"notebook":s.focus,{newNote:true});
        return;
      }
+     if(!e.altKey&&k==="m"&&e.shiftKey){e.preventDefault();if(!e.repeat)open("chat",{unsent:true});return}
+     if(!e.altKey&&!e.shiftKey&&k==="l"&&s.focus==="chat"){e.preventDefault();if(!e.repeat)open("chat",{compose:true});return}
      if(!e.altKey&&k==="h"&&e.shiftKey){e.preventDefault();open("center");return}
      if(!e.altKey&&k==="r"&&e.shiftKey){e.preventDefault();open("crew",{review:true});return}
      if(k==="tab"&&!e.altKey){
@@ -304,7 +308,8 @@ function Desktop(){
        onMinimize={k=>arrange(k,"minimize")} onMaximize={k=>arrange(k,"maximize")} onClose={k=>arrange(k,"close")} onActions={menuAt}
        onResize={(k,edge,dx,dy)=>arrange(k,"bounds",resizeWindow(w,edge,dx,dy,{width:canvas.current.clientWidth,height:canvas.current.clientHeight}).bounds)}>
        <WindowBoundary label={s.apps[id]} windowId={id}><React.Suspense fallback={<div role="status" className="page">Opening {s.apps[id]}…</div>}>
-         <App s={s} req={req} open={open} id={id} jump={jump?.app===id&&s.focus===id?jump:null} consumed={consumed}/>
+         <App s={s} req={req} open={open} id={id}
+           chatDrafts={id==="chat"||id==="center"?chatDrafts:undefined} jump={jump?.app===id&&s.focus===id?jump:null} consumed={consumed}/>
        </React.Suspense></WindowBoundary>
       </WindowFrame>
      </div>;

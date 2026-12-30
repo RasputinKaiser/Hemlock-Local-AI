@@ -1,4 +1,4 @@
-import React,{useState} from "react";
+import React,{useState,useSyncExternalStore} from "react";
 import {Glyph,ModelIcon,models,clock,shortDate} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {live} from "./Agents.jsx";
@@ -33,7 +33,8 @@ function PairMenu({s,open}){
  </section>;
 }
 
-function Continue({s,open}){
+function Continue({s,open,chatDrafts}){
+ const unsent=useSyncExternalStore(chatDrafts.subscribe,()=>chatDrafts.snapshot().length);
  const recent=[
    ...s.documents.map(d=>({id:"artifact",title:d.name,at:d.versions.at(-1).at,
       target:{name:d.name},meta:"File · v"+d.versions.length,key:"f:"+d.name})),
@@ -43,7 +44,9 @@ function Continue({s,open}){
    ["notebook","memory","dream"].includes(d.id)&&(d.value?.title||d.value?.body));
  const empty=!recent.length&&!drafts.length;
  return <section aria-labelledby="resume-label">
-   <h2 className="section-label" id="resume-label">{empty?"Explore HemlockOS":"Pick up where you left off"}</h2>
+   <h2 className="section-label" id="resume-label">{empty&&!unsent?"Explore HemlockOS":"Pick up where you left off"}</h2>
+   {unsent>0&&<Entry icon={<Glyph id="chat" size={32}/>} title={unsent+" unsent "+(unsent===1?"message":"messages")}
+     detail="Chat · only in this session" action={()=>open("chat",{unsent:true})}/>}
    {drafts.map(d=><Entry key={d.id} icon={<Glyph id={d.id} size={32}/>}
      title={d.value.name||d.value.title||"Untitled"} detail={s.apps[d.id]+" · unsaved draft"}
      action={()=>open(d.id,d.id==="artifact"?{resume:true}:{newNote:true})}/>)}
@@ -62,7 +65,7 @@ function Continue({s,open}){
  </section>;
 }
 
-export function Home({s,req,open}){
+export function Home({s,req,open,chatDrafts}){
  const current=s.agentPool.filter(live),pending=current.filter(t=>t.review);
  const staged=s.catalog.filter(m=>m.staged).length;
  return <div className="page work-home">
@@ -86,7 +89,7 @@ export function Home({s,req,open}){
    </div>}
    {current.map(t=><Entry key={t.id} icon={<ModelIcon id={t.agent}/>} title={models[t.agent]+(t.parent?" · subagent":"")}
       detail={t.review?"Review "+t.review.action.command:t.phase} action={()=>open("crew",t.review?{review:true}:{job:t.id})}/>)}
-   <div className="home-sections"><Continue {...{s,open}}/><PairMenu {...{s,open}}/></div>
+   <div className="home-sections"><Continue {...{s,open,chatDrafts}}/><PairMenu {...{s,open}}/></div>
    <footer>
      <details className="home-models">
        <summary>Models on this PC</summary>

@@ -4,7 +4,7 @@
 .chat-nav,.chat-memory{justify-content:space-between}
 .chat-nav{padding-bottom:12px;border-bottom:1px solid var(--line)}
 .chat-nav .model-picks{margin-bottom:0}
-.chat-page .conversation{flex:1;min-height:9rem;overflow:auto;scroll-padding:12px;overscroll-behavior:contain;padding:4px 10px 0 3px}
+.chat-page .conversation{flex:1;min-height:8rem;overflow:auto;scroll-padding:12px;overscroll-behavior:contain;padding:4px 10px 0 3px}
 .chat-page .conversation article{padding-block:6px 15px;overflow-wrap:anywhere;max-width:52rem;margin-inline:auto}
 .chat-page .conversation article+article{border-top:1px solid var(--line)}
 .chat-page .conversation article>pre{font:14px/1.62 "DM Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
@@ -18,11 +18,31 @@
 .chat-actions button{min-height:34px}
 .chat-page .composer{padding:10px 13px;max-width:52rem;width:100%;margin:8px auto 0}
 .chat-page .composer .section-line{margin-top:0}
-.chat-page .composer textarea{min-height:60px;height:64px;max-height:32vh}
+.chat-page .composer textarea{min-height:64px;field-sizing:content;height:auto;max-height:32vh}
 @container app (max-height:465px) or (max-width:449px){
  .page.chat-page{height:auto;min-height:100%;padding:14px}
  .chat-page .conversation{flex:1 0 auto;overflow:visible;padding-inline:0;min-height:auto}
  .chat-page .composer{padding:9px}
  .chat-page .chat-memory label{min-height:40px}
- .chat-nav .actions{flex-wrap:wrap}
 }
+
+.chat-nav .actions{flex-wrap:wrap}
+.chat-page .past-chat {margin:0 0 10px;overflow-wrap:anywhere}
+.chat-nav .unsent-link{font-variant-numeric:tabular-nums}
+.chat-drafts{max-width:52rem;margin-inline:auto;overflow-wrap:anywhere}
+.chat-drafts ol{padding:0;list-style:none}
+.chat-drafts li{padding-block:17px;border-top:1px solid var(--line)}
+.chat-drafts .draft-heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.chat-drafts pre{
+ white-space:pre-wrap;overflow-wrap:anywhere;
+ max-height:11em;overflow:auto;
+ font:inherit;line-height:1.5;
+ border-inline-start:3px solid var(--line);
+ padding-inline:13px;margin:14px 0;
+ user-select:text;
+}
+.chat-drafts li>small{display:block;margin-block:8px}
+.chat-drafts .actions{align-items:center;gap:7px}
+.chat-drafts .page-head{flex-wrap:wrap}
+.chat-drafts h1{margin-bottom:0}
+@media(forced-colors:active){.chat-drafts pre{border-inline-start-color:CanvasText}}

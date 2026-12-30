@@ -191,6 +191,7 @@ const shortcuts=[
  ["Open Command Center","Ctrl + Shift + H"],["Switch between paired apps","F8"],["Undo the active pair","Shift + F8"],
  ["Find apps and shortcuts","Ctrl + K"],["Search shortcuts","Ctrl + Shift + P"],["Review pending changes","Ctrl + Shift + R"],
  ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],["Search saved files and notes","Ctrl + Shift + F"],["Search archived tasks and replies","Ctrl + Shift + T"],
+ ["Unsent chat messages","Ctrl + Shift + M"],["Focus the Chat message box","Ctrl + L"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],
  ["Request a run from the task or chat box","Ctrl + Enter"],["Next open window","Ctrl + Tab"],["Previous open window","Ctrl + Shift + Tab"],
  ["Find a tool on the Model Lab home screen","Ctrl + F"],["Compare edits views","Alt + 1 through 4"],["Back from Compare edits","Alt + ←"],

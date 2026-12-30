@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--lookup','--cycles','--replies','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --lookup, --cycles, --replies, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--lookup','--cycles','--replies','--unsent','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --lookup, --cycles, --replies, --unsent, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -39,6 +39,11 @@ try{
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
       row.checks?.length!==4||!row.checks.includes('restore layout and reopen draft through shortcuts'))throw Error('Incomplete pair check');
+ }else if(flags[0]==='--unsent'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==3||
+     row.requests!==2||row.checks?.length!==6||!row.checks.includes('unsent text stays out of the profile and model')||
+     !row.checks.includes('stale context and overwrite blocked at 200 percent'))throw Error('Incomplete draft workflow');
  }else if(flags[0]==='--replies'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==3||
