@@ -9,6 +9,7 @@ import {checkedHit} from "./searchText.js";
 import {ReplyCheck} from "./ReplyCheck.jsx";
 import {repeatedAnswer} from "./replyText.js";
 import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
+import {AskQwen} from "./QwenLookup.jsx";
 import {ReadEvidence} from "./ReadEvidence.jsx";
 import "./evidence.css";
 
@@ -134,6 +135,7 @@ const filters={
  tools:["Tool access",(_,r)=>["scope","unknownTool","delegate","assignment","childWrite"].includes(r.failure?.code)],
  cut:["Incomplete replies",(_,r)=>["limit","interrupted","turns","empty"].includes(r.failure?.code)],
  files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
+ guided:["Qwen lookups",(_,r)=>!!r.lookup?.guide],
  cycles:["Repeated reads",(_,r)=>!!r.lookup?.cycle],
  reads:["Note and thread reads",(_,r)=>!!r.lookup||r.flags.includes("lookupUnknown")],
  changes:["Recorded actions",(_,r)=>r.changes>0],
@@ -174,7 +176,7 @@ export function History({s,open,req,Effects,jump,consumed}){
    [t.id,t.task,t.output,models[t.agent],t.error,r.failure?.code,reasonFor(r.failure?.code)?.title,...(t.effects||[]).map(e=>e.file)].some(v=>v?.toLowerCase().includes(term)));
  const filtered=filter!=="all"||term!==""||model!=="all";
  return <div className="page task-history">
-   <div className="page-head"><h1>Threads</h1><button onClick={()=>open("crew")}><Icon name="plus" size={15}/>New task</button></div>
+   <div className="page-head"><h1>Threads</h1><div className="actions flex"><AskQwen s={s} open={open} source="readThreads"/><button onClick={()=>open("crew")}><Icon name="plus" size={15}/>New task</button></div></div>
    <div className="history-modes" role="group" aria-label="Thread view">
     <button aria-pressed={!setsOnly} onClick={()=>toggle(false)}>All threads</button>
     <button ref={returnTo} aria-pressed={setsOnly} onClick={()=>toggle(true)}>Review sets · {sets.length}</button>

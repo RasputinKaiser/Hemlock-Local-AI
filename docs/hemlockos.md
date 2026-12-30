@@ -164,6 +164,20 @@ Agents with **readThreads** can inspect the same counts in the optional `lookup`
 - Newer combined previews split `units` into `requestUnits` and `replyUnits`. A value of 1,000 for the latter may indicate a clipped preview. Use `threads.passage` with the correct field and search offset for later text. A search step with `replyIsId: true` means the final text was identical to a result ID. That alone says nothing about whether the body was read.
 - `noLookup` flags a completed reply with no tool exchange. `undelivered` flags returned text without a verified follow-up. `lookupUnknown` means an inconsistent record. Older tasks without a record provide no evidence either way.
 
+## Ask Qwen about saved information
+
+With Qwen staged, select **Ask Qwen** in Notebook or Threads. In Agents you can also choose **Search notes** or **Search threads**. Each question has its own draft while Agents stays open. Switching sources leaves the other question and the custom task alone.
+
+1. Ask a specific question. For instance, “Which ferry operator is in my Harbor note? Give the name only.”
+2. Choose **Review and start** or press **Ctrl + Enter**. Review the full question and scope. Cancelling keeps the question. Starting clears only that source’s draft and its optional pause setting.
+3. Check the task. **Check passage** or **Check preview** compares the original saved text with the answer when possible. If Qwen answers without reading, use **Find a note** or **Find a thread**. A zero-result search can support an absence claim only when the search phrase and coverage were adequate.
+
+Notes grants access to saved notes, pins and the review queue. Threads grants access to requests and visible replies across up to 40 archived threads, including prior chats. Both allow the usual read-only workspace summaries. Neither option passes the current search or an unsaved draft. No writes, subagents, automatic retries or changes to other models.
+
+The option changes Qwen’s instructions for one local task, with JSON study settings and a 128-token limit per call. Qwen chooses every action. It can skip a search or misread a result. In three sessions on the **same** eight fictional cases, guided Qwen met the exact-answer and source checks on 7, 7 and 7. Standard instructions with the same response settings scored 1, 0 and 1. Guided runs used 21 calls per session versus 9, 8 and 9. There were only four different questions. In a separate first-action check with no tool execution, Qwen chose a search on just 8 of 30 identical requests for a locker number. These development checks do not estimate accuracy on personal notes.
+
+Use the **Qwen lookups** outcome filter in Threads. For programmatic review, `lookup.guide` in `threads.result` can identify `qwen-lookup-v1`. Check `fixture`, session status and source evidence separately. The setting alone establishes none of these.
+
 ## Pause repeated reads
 
 In **Agents**, select note or thread access and optionally enable **Pause on repeated reads** for that task. It starts off. The desktop shows whether a model is paused. Select the task in **Command Center** to land directly on its controls.
@@ -360,6 +374,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
+| `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer and a reply without a lookup. |
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and checks the archive with only the keyboard. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, keyboard search and rejection of a changed passage at 200%. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |

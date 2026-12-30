@@ -21,6 +21,7 @@
     "smoke:access": "node scripts/smoke-access.cjs",
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
     "smoke:replies": "node scripts/smoke-access.cjs --replies",
+    "smoke:lookup": "node scripts/smoke-access.cjs --lookup",
     "smoke:cycles": "node scripts/smoke-access.cjs --cycles",
     "smoke:reads": "node scripts/smoke-access.cjs --reads",
     "smoke:search": "node scripts/smoke-access.cjs --search",
