@@ -10,6 +10,7 @@ const stories=require("./story/keep.cjs");
 const incidents=require("./private_grants.cjs");
 const clinic=require("./clinic_access.cjs");
 const fileTools=require("./file_tools.cjs");
+const fileProof=require("./file_proof.cjs");
 const STATES=["complete","cancelled","failed"];
 const terminal=t=>STATES.includes(t.phase);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -168,9 +169,10 @@ class AgentPool{
      Promise.resolve().then(()=>this.infer(t.agent,structuredClone(sent),limit,t.id))
        .then(reply=>{
          need(Number.isSafeInteger(reply.outputTokens)&&reply.outputTokens>=0&&reply.outputTokens<=limit&&typeof reply.text==="string"&&reply.text.length<=8192,"Invalid inference evidence");
+         fileProof.observedPrompt(t,sent);
          b.tokens+=reply.outputTokens;this.resident=t.agent;
          t.turns.push({at:begin,queueMs:begin-enqueued,overtaken,wallMs:Date.now()-begin,text:reply.text,finish:reply.finish,
-           outputTokens:reply.outputTokens,promptTokens:reply.promptTokens,verifyMs:reply.verifyMs||0,loadMs:reply.loadMs||0,elapsedMs:reply.elapsedMs});
+           outputTokens:reply.outputTokens,promptTokens:reply.promptTokens,verifyMs:reply.verifyMs,loadMs:reply.loadMs,elapsedMs:reply.elapsedMs});
          resolve(reply);
        }).catch(e=>{this.resident=null;reject(e);}).finally(()=>{
          b.reserved-=limit;this.active--;
@@ -214,11 +216,11 @@ class AgentPool{
      const result=await work;
      if(result===null)continue;
      need(result&&typeof result.ok==="boolean","Invalid host result");
-     if(result.ok&&!result.value?.reused&&["model.challenge","model.vector","model.submitVector","model.propose","model.decide","model.revise","model.branch","model.rollback","notebook.add","files.write","files.replace",stories.keep,"memory.pin","review.submit","desktop.open","desktop.tile","desktop.minimize","physics.run"].includes(a.command)){
+     if(result.ok&&!result.value?.reused&&["model.challenge","model.vector","model.submitVector","model.propose","model.decide","model.revise","model.branch","model.rollback","notebook.add","files.write","files.replace",stories.keep,"memory.pin","review.submit","desktop.open","desktop.tile","desktop.pair","desktop.minimize","physics.run"].includes(a.command)){
        const v=result.value;
        const target=this.clinicHost?"Isolated clinic request":v?.kind==="synthetic"&&v.episode?"Exercise "+v.case+" · "+v.episode+
          (v.submission?" · sealed "+(v.submission.id||"impossible claim"):v.id?" · "+v.id+" · "+v.passed+"/"+v.total:""):
-         a.command.startsWith("model.")?"Trial "+v.trial+" · "+(v.id||v.active):[stories.keep,"files.write","files.replace"].includes(a.command)?v.name+" · v"+v.version:a.command.startsWith("desktop.")?v.app+" · "+v.state:
+         a.command.startsWith("model.")?"Trial "+v.trial+" · "+(v.id||v.active):[stories.keep,"files.write","files.replace"].includes(a.command)?v.name+" · v"+v.version:a.command==="desktop.pair"?v.apps.map(id=>APPS[id]).join(" + ")+" · "+v.mode:a.command.startsWith("desktop.")?v.app+" · "+v.state:
           a.command==="physics.run"?v.experiment:"Note "+v.id;
        const file=["files.write","files.replace"].includes(a.command)?{file:v.name,version:v.version,readback:"none"}:{};
        t.effects.push({command:a.command,target,at:Date.now(),...file});

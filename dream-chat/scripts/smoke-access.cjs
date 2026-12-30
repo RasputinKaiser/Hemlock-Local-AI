@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -39,6 +39,10 @@ try{
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
       row.checks?.length!==4||!row.checks.includes('restore layout and reopen draft through shortcuts'))throw Error('Incomplete pair check');
+ }else if(flags[0]==='--results'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.approvals!==0||
+      row.versions!==1||row.checks?.length!==4||!row.checks.includes('reset restores the list and keyboard focus'))throw Error('Incomplete thread evidence workflow');
  }else if(flags[0]==='--changes'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.approvals!==2||

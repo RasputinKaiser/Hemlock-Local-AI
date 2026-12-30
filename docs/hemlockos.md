@@ -88,6 +88,19 @@ In **Plugins**, search for a command such as `files.replace`. Check the input ex
 
 **Esc** dismisses the launcher and returns to the previous control. To resize a window with the keyboard, focus its resize control, choose an edge with Enter and use the arrow keys. Hold Shift for larger steps.
 
+## Check what an agent did
+
+Open **Threads** from Search. Search recent tasks, replies and IDs, or filter by model and choose **Needs attention**. Use Tab to reach a result, Enter to expand it, then inspect the original request, recorded actions and raw replies. **Reset** clears the search and returns focus to the search box. A new workspace has no history.
+
+For a selected file, the two evidence columns answer different questions.
+
+- **Tool returned** tracks how much of that version came back from successful `files.read` calls. Reading the same page twice counts once toward coverage.
+- **In a later call** requires a matching complete tool page in a subsequent request that received a reply. A last read at the turn limit can leave this column empty. Other tools such as `files.compare` do not count here. A delivered page cannot prove comprehension.
+
+If a one-file edit task asks for both uppercase labels **EDIT** and **KEEP**, Threads compares the first word of the completed reply to whether that task saved a revision. This catches a claimed change with no save and a claimed keep after a save. It cannot tell you if the change was appropriate. Inspect the file or compare versions for that. Older results can lack page evidence. The timing disclosure sums this task’s recorded calls and excludes time spent awaiting a human decision. Scripted tests have no model cost estimate.
+
+An agent with **readThreads** can use `threads.list` for recent IDs, then request `{"command":"threads.result","input":{"id":"…"}}` with an exact ID. The response includes the phase, session status, action count, file coverage, warning codes, scripted status and available timings. It omits names, paths, prompts and replies. A missing summary is unknown. This permission is separate from the one-file grant.
+
 ## Recover a draft
 
 File and note drafts stay in the local profile. When only draft text changes, the host checkpoints the drafts separately instead of rewriting every document, model report and task history. After an interrupted session, **Review drafts** opens **Command Center**. Choose the draft to continue. **Save file** or **Save note** is still required to add it to your saved work. Recovery does not grant an agent any access.
@@ -239,6 +252,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:results` | Checks a misleading EDIT reply and an honest KEEP, the typed agent summary, filters, literal replies and keyboard reset at 200% in a disposable profile. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |

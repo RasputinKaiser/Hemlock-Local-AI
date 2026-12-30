@@ -1,5 +1,7 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
-import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
+import {Evidence,Cost,History} from "./TaskEvidence.jsx";
+import {taskOutcome} from "./taskOutcome.js";
+import {ModelIcon,models,clock,duration} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {Availability} from "./Availability.jsx";
 import {ChangeView} from "./Revision.jsx";
@@ -155,7 +157,7 @@ function Effects({items,open}){
    </div>)}</section>;
 }
 function Branch({t,jobs,req,open,child=false}){
- const active=live(t);
+ const active=live(t),result=taskOutcome(t);
  const info=[...t.log].reverse().find(l=>l.detail)?.detail;
  const identity=(child?"subagent ":t.mode==="chat"?"chat ":"task ")+models[t.agent]+" "+t.id.slice(0,7);
  return <article aria-label={identity} className={"branch"+(child?" child":"")}>
@@ -169,10 +171,12 @@ function Branch({t,jobs,req,open,child=false}){
   {t.studyProfile&&<small>JSON study settings · 128 tokens per call · includes children</small>}
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
   {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
+  {!active&&<Evidence r={result}/>}
   {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
   <Effects items={t.effects} open={open}/>
   {(active||t.error)&&<small className={t.error?"fail":""}>{t.error||info}</small>}
   {t.children.map(id=>jobs.find(x=>x.id===id)).filter(Boolean).map(c=><Branch key={c.id} t={c} jobs={jobs} req={req} open={open} child/>)}
+  {!active&&<Cost r={result}/>}
   <details><summary>{child?"Subagent log":"Task log"} · {t.budget.tokens} generated tokens across tree</summary>
    {t.sessions?.map(s=><small key={s.id}>Session {s.id.slice(0,8)} · {s.status==="released"?"health checked at release":s.status==="pending"?"release pending":"unconfirmed release"}</small>)}
    {t.log.map((e,i)=><small key={i}>{clock(e.at)} · {e.detail}</small>)}
@@ -330,23 +334,6 @@ export function Chat({s,req,open}){
    <div className="section-line"><small>Ctrl + Enter to send</small><button className="primary" disabled={busy||!body.trim()||!!liveRows.length||s.mode==="panel"}>Send <Icon name="send" size={16}/></button></div></form>
  </div>;
 }
-export function Threads({s,open,req}){
- const [query,setQuery]=useState("");
- const items=s.archive.filter(t=>(t.task+" "+(t.output||"")+" "+models[t.agent]).toLowerCase().includes(query.toLowerCase())).reverse();
- return <div className="page"><div className="page-head"><h1>Threads</h1><button onClick={()=>open("crew")}>New task</button></div>
-   <input aria-label="Search threads" value={query} placeholder="Find an agent, task or reply…" onChange={e=>setQuery(e.target.value)}/>
-   <p className="quiet">Last 40 local chat and agent results. Active tasks stay in Agents.</p>
-   {items.map(t=><details key={t.id}><summary>{models[t.agent]} · {t.task.slice(0,72)}</summary>
-     <small>{shortDate(t.ended)} · {clock(t.ended)} · {t.phase} · {t.id.slice(0,7)} {t.parent&&" / child of "+t.parent.slice(0,7)}</small>
-     {t.studyProfile&&<small>JSON study settings applied</small>}
-     {t.sessions?.map((v,index)=><p key={index} className={v.status==="unconfirmed"?"caution":"quiet"}>
-       {v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"} · {v.id}
-       {v.hash&&<code style={{display:"block",overflowWrap:"anywhere"}}>SHA-256 {v.hash}</code>}
-     </p>)}
-     <p>{t.task}</p><pre>{t.output||t.error||"No response"}</pre>
-     <Effects items={t.effects} open={open}/>
-     {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
-     {t.turns.map((turn,i)=><div key={i}><small>Reply {i+1} · {turn.finish}</small><pre>{turn.text||"[empty content]"}</pre></div>)}</details>)}
-   {!items.length&&<p>No matching results.</p>}
- </div>;
+export function Threads(props){
+ return <History {...props} Effects={Effects}/>;
 }

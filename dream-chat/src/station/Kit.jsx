@@ -22,7 +22,7 @@ export function ModelIcon({id}){
 }
 export const shortDate=n=>new Date(n).toLocaleDateString(undefined,{month:"short",day:"numeric"});
 export const clock=n=>new Date(n).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
-export const duration=ms=>ms>=1000?(ms/1000).toFixed(ms>=60000?0:1)+" s":Math.round(ms)+" ms";
+export const duration=ms=>!Number.isFinite(ms)||ms<0?"Unavailable":ms>=1000?(ms/1000).toFixed(ms>=60000?0:1)+" s":Math.round(ms)+" ms";
 
 function seedRandom(){
  let state=994;

@@ -1,0 +1,127 @@
+import React,{useState,useRef} from "react";
+import {Icon} from "../components/Icons.jsx";
+import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
+import {taskOutcome} from "./taskOutcome.js";
+import "./evidence.css";
+
+const flags={
+ labelConflict:"Report and save disagree",
+ inconsistent:"File evidence is incomplete",
+ checkSaved:"Check the saved text",
+ noSourcePage:"No source page in a follow-up",
+ failed:"Task failed",
+ cancelledAfterChange:"Cancelled after a change",
+ unconfirmed:"Session release unconfirmed"
+};
+const summary=r=>r.file?.saved?"Saved v"+r.file.saved.version:
+  r.file?.kind==="edit"?"No save by this task":
+  r.file?"Read-only review":r.changes?r.changes+(r.changes===1?" recorded action":" recorded actions"):
+  r.phase==="complete"?"Replied":r.phase==="failed"?"Failed":r.phase==="cancelled"?"Cancelled":"In progress";
+const coverage={none:"None",partial:"Partial text",complete:"Full text"};
+const time=n=>n==null?"Unavailable":duration(n);
+const costFields=[["queueMs","In queue"],["verifyMs","Checks"],["loadMs","Model load"],["elapsedMs","Inference"]];
+
+export function Cost({r}){
+ const m=r.timing;
+ if(!m)return null;
+ return <details className="task-cost">
+   <summary>Call timing · {m.calls} {m.calls===1?"call":"calls"}{m.wallMs!=null?" · "+time(m.wallMs):""}</summary>
+   <dl>{costFields.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{time(m[key])}</dd></div>)}</dl>
+   <small>{m.promptTokens??"Unknown"} input tokens · {m.outputTokens??"Unknown"} generated tokens</small>
+   <small>Call time includes loading, checks and inference. Queueing, tools and approvals are separate. Timings come from this task’s recorded calls.</small>
+ </details>;
+}
+
+export function Evidence({r}){
+ const p=r.file;
+ if(!p&&!r.flags.includes("inconsistent"))return null;
+ if(!p)return <p className="proof-alert">File evidence is incomplete. Check the host actions and saved versions.</p>;
+ const title=summary(r);
+ return <section aria-label="Selected file evidence" className="file-proof">
+   <div className="file-outcome">
+     <strong>{title}</strong>
+     {p.label&&<span>Reply label <b>{p.label}</b></span>}
+   </div>
+   {p.conflict&&<p className="proof-alert"><Icon name="warning" size={17}/>
+     <span>{p.saved?"The reply starts with KEEP. This task saved a new version.":"The reply starts with EDIT. This task saved no new version."}</span>
+   </p>}
+   <table role="table"><caption>Text from files.read</caption>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Version</th><th role="columnheader" scope="col">Tool returned</th><th role="columnheader" scope="col">In a later call</th></tr></thead>
+    <tbody role="rowgroup">{[p.source,p.saved].filter(Boolean).map(v=>
+      <tr role="row" key={v.version}><th role="rowheader" scope="row">{v===p.source?"Source":"Saved"} v{v.version}</th>
+       <td role="cell"><span aria-hidden="true">Tool returned</span>{coverage[v.returned]}</td>
+       <td role="cell"><span aria-hidden="true">In a later call</span>{coverage[v.inPrompt]}</td></tr>)}</tbody>
+   </table>
+   {r.flags.includes("checkSaved")&&<p className="proof-alert">This task saved a change. A later call covering the full revision is missing.</p>}
+   {r.flags.includes("noSourcePage")&&<p className="proof-alert">No source page from files.read appeared in a later call.</p>}
+   <small>“In a later call” counts text sent in a request that received a reply. It does not measure comprehension.</small>
+ </section>;
+}
+
+function Record({t,r,open,req,Effects}){
+ const [expanded,set]=useState(false);
+ const who=models[t.agent]||"Unknown model";
+ const label=(t.task||"Untitled task").trim();
+ const status=r.flags.length?flags[r.flags[0]]:summary(r);
+ return <details className="thread-row" onToggle={e=>{if(e.currentTarget===e.target)set(e.currentTarget.open)}}>
+   <summary>
+     <ModelIcon id={t.agent}/>
+     <span className="thread-title"><strong dir="auto">{label.slice(0,90)}{label.length>90?"…":""}</strong>
+       <small>{who} · {t.parent?"Subagent":t.mode==="chat"?"Chat":"Task"} · {shortDate(t.ended)} · {clock(t.ended)}</small></span>
+     <span className={r.flags.length?"thread-state caution":"thread-state"}>{status}</span>
+     <Icon name="chevronRight" size={15}/>
+   </summary>
+   {expanded&&<div className="task-detail">
+     <small>{t.id.slice(0,7)}{t.parent?" · child of "+t.parent.slice(0,7):""} · {t.phase}{r.fixture?" · Scripted control":""}{t.studyProfile?" · JSON study settings":""}</small>
+     <Evidence r={r}/>
+     {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
+     <Effects items={t.effects} open={open}/>
+     {t.output&&<><strong>{who}’s reply</strong><pre className="answer" dir="auto">{t.output}</pre></>}
+     {t.error&&<p className="fail" dir="auto">{t.error}</p>}
+     {!t.output&&!t.error&&<p>No response recorded.</p>}
+     {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
+     <details><summary>Original request</summary><pre dir="auto">{t.task}</pre></details>
+     <Cost r={r}/>
+     {t.sessions?.map(v=><details key={v.id}>
+       <summary className={v.status==="unconfirmed"?"fail":""}>{v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"}</summary>
+       <code>{v.id}</code>{v.hash&&<code>SHA-256 {v.hash}</code>}
+     </details>)}
+     {t.turns?.length>0&&<details><summary>Raw replies · {t.turns.length}</summary>
+       {t.turns.map((turn,i)=><div key={i}><small>Reply {i+1} · {turn.finish}</small><pre dir="auto">{turn.text||"[empty content]"}</pre></div>)}
+     </details>}
+   </div>}
+ </details>;
+}
+const filters={
+ all:["All results",()=>true],
+ review:["Needs attention",(_,r)=>r.flags.length>0],
+ files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
+ changes:["Recorded actions",(_,r)=>r.changes>0],
+ chat:["Chats",t=>t.mode==="chat"],
+ child:["Subagents",t=>!!t.parent]
+};
+export function History({s,open,req,Effects}){
+ const [query,setQuery]=useState(""),[filter,select]=useState("all"),[model,choose]=useState("all");
+ const search=useRef(null);
+ const records=s.archive.map(t=>({t,r:taskOutcome(t)})).reverse();
+ const term=query.toLowerCase().trim();
+ const matched=records.filter(({t,r})=>(model==="all"||t.agent===model)&&filters[filter][1](t,r)&&
+   [t.id,t.task,t.output,models[t.agent],t.error,...(t.effects||[]).map(e=>e.file)].some(v=>v?.toLowerCase().includes(term)));
+ const filtered=filter!=="all"||term!==""||model!=="all";
+ return <div className="page task-history">
+   <div className="page-head"><h1>Threads</h1><button onClick={()=>open("crew")}><Icon name="plus" size={15}/>New task</button></div>
+   <div className="history-search" role="search" aria-label="Thread history">
+     <input ref={search} type="search" aria-label="Search threads" value={query} placeholder="Search tasks, replies and IDs" onChange={e=>setQuery(e.target.value)}/>
+     <select aria-label="Filter by model" value={model} onChange={e=>choose(e.target.value)}>
+       <option value="all">All models</option>{Object.entries(models).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+     </select>
+     <select aria-label="Filter by outcome" value={filter} onChange={e=>select(e.target.value)}>
+       {Object.entries(filters).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
+     </select>
+     <button disabled={!filtered} onClick={()=>{setQuery("");choose("all");select("all");search.current?.focus()}}>Reset</button>
+   </div>
+   <p className="quiet" role="status">Showing {matched.length} of {records.length} · Up to 40 recent tasks and chats</p>
+   {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}}/>)}
+   {!matched.length&&(records.length?<p>No matching results. Try another filter or reset the search.</p>:<p>Finished tasks and chats appear here. Open Agents to follow active work.</p>)}
+ </div>;
+}
