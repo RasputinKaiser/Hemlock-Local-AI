@@ -177,7 +177,41 @@ function ReadList({t,r,req,open}){
       answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>
  </>;
 }
+function ForecastCases({query}){
+ return <details>
+   <summary>Inspect calculation for call {query.call}</summary>
+   {query.range.kind==="available"&&<p>Shared range above {query.range.above} and below {query.range.below}.</p>}
+   {query.cases.map(c=><div key={c.name}>
+      <b>{c.name}</b>
+      <span>{c.window?"Target steps "+c.window[0]+"–"+(c.window[1]-1):"Protect the entire draft"}</span>
+      <span>{c.firstPossible===null?"No change in the checked steps":
+        c.firstCertain===null?"A change is possible from step "+c.firstPossible:
+        c.firstCertain===c.firstPossible?"First change at step "+c.firstCertain:
+        "First change between steps "+c.firstPossible+" and "+c.firstCertain}</span>
+      {c.protectBy&&<span>Above {c.protectBy.strength}, a rival leads at step {c.protectBy.at}.</span>}
+      {c.targetFrom&&<span>Target needs at least {c.targetFrom.strength}.</span>}
+   </div>)}
+   <p>All steps start at 0 and use the original wording. Later scores do not predict a rewritten draft.</p>
+ </details>;
+}
+function ForecastEvidence({proof}){
+ if(proof.invalid)return <p className="proof-alert">The saved forecast could not be verified. Check the built-in example again.</p>;
+ const delivered=proof.steps.filter(row=>row.seen).length;
+ const verdict={blocked:"No strength fits",uncertain:"Unresolved",available:"A strength range fits"};
+ const state={early:"earlier text changes","protected-change":"protected text changes",short:"target out of reach",projected:"target reached",uncertain:"uncertain","no-change":"unedited"};
+ return <div className="read-forecast" role="group" aria-label="Edit forecast evidence">
+    <strong>{delivered===0?"No confirmed forecast in a later call":delivered===1?"One forecast returned to the agent":delivered+" forecasts returned to the agent"}</strong>
+    {proof.steps.length>0&&<ul>{proof.steps.map(q=><li key={q.call}>
+      <span>Call {q.call} · {q.trace==="maple"?"Maple":"Fictional example"} · Strength {q.strength}</span>
+      <span>{verdict[q.kind]} · {state[q.status]}</span>
+      <small>{q.seen?"Included in call "+(q.call+1):"No following reply confirmed delivery"}</small>
+      <ForecastCases query={q}/>
+    </li>)}</ul>}
+    <p>Check the answer against the forecast. No weights changed and no new draft was generated.</p>
+ </div>;
+}
 export function ReadEvidence({t,r,req,open}){
+ if(t.forecast)return <ForecastEvidence proof={t.forecast}/>;
  const p=r.lookup;
  if(!p)return r.flags.includes("lookupUnknown")?
    <p className="proof-alert">Read record incomplete. Check the raw replies and original sources.</p>:null;

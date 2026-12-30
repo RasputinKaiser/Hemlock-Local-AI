@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--bench-search','--edit-window','--reader','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --bench-search, --edit-window, --reader, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--bench-search','--edit-window','--forecast','--reader','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --bench-search, --edit-window, --forecast, --reader, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -86,6 +86,12 @@ try{
      !row.checks.includes('open the original reply beyond a preview without matching the new question')||
      !row.checks.includes('a rechecked search opens the highlighted original note by keyboard')||
      !row.checks.includes('checked passage at 200 percent')||!row.checks.includes('the saved request and clipped reply stay distinct'))throw Error('Incomplete read check');
+ }else if(flags[0]==='--forecast'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||
+     row.approvals!==1||row.requests!==2||row.checks?.length!==5||
+     !row.checks.includes('no model handoff from pasted data')||
+     !row.checks.includes('a second provider reply confirms receipt of the exact first calculation'))throw Error('Incomplete forecast handoff check');
  }else if(flags[0]==='--edit-window'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.profile!=='disposable'||row.authorizations!==0||row.requests!==0||

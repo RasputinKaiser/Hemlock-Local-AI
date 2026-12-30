@@ -391,6 +391,20 @@ Each case takes one of two representations.
 
 A valid report exits 0 even when the edit fails. A malformed packet exits 2 with a code and zero-based case or step if known. `range.kind` is **available** for an open interval whose midpoint works for all cases, **blocked** when even the most optimistic target conflicts with a known protection limit or is out of reach, and **uncertain** otherwise. Equalities stay conservative. The `inIsolation` field checks each target separately. A projected change at a step only counts as the first change when no earlier step could differ. No output predicts the rewritten prose or grants access to apply an edit. Run `npm.cmd run smoke:edit-window` after building to check GUI and agent parity.
 
+## Ask an agent to check an edit
+
+In **Model Lab → Check edit strength**, pick a built-in example, choose a strength and select **Prepare agent check**. Inspect the proposed question, agent and permission before submitting it. Opening the draft makes no model call. The one-task permission `readEditForecast` lets a root agent ask for either built-in example at any strength in [0, 1]. It cannot be combined with other permissions, delegated, or used to read your pasted data, open a file or apply an edit.
+
+From `dream-chat`, check the same evidence locally without loading a model.
+
+```powershell
+'{"command":"model.editWindow","input":{"trace":"maple","strength":1}}' | node electron/studio_query.cjs
+```
+
+Use `sample` for the fictional example. The `maple` forecast uses pinned, rounded thresholds from the original generation. Read `range.kind` for the whole range and `status` for the requested strength. At strength 1 the first projected change in Passage A is step 21. Even for that passage alone the target requires at least 0.818253 while a strength above 0.070292 risks changing step 44. Those limits rule out this direction for this task. They cannot predict what a different draft would say.
+
+In Agents, **Inspect calculation** lets you compare a report with its evidence. Check the trace and strength. “Included in call 2” means the exact result was in the second request and the provider returned a reply. The agent can still misread the result. A blocked call or a tool result with no following reply earns no delivery credit. When you reopen a saved task the app recomputes the forecast and checks it against the recorded steps. This local consistency check cannot authenticate an independently supplied transcript.
+
 ## Compare recorded edits
 
 On the 16 fixed development inputs, the target edit raised the two-choice score from 9 to 14. With all tokens available, the recorded score rose from 2 to 3, and Maple still stopped immediately on 11 of the 16. None of the four target stories passed the study’s structural check. The **Qwen’s choice** run is a Maple edit suggested by Qwen. Its first tokens on those 16 inputs matched the original, while three of four longer drafts differed. These scores describe different tasks. A new writing judgment needs separate evidence.
@@ -527,6 +541,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer, a reply without a lookup and navigation back from a question set. |
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and compares nonconsecutive calls from the archive by keyboard at 200% scale. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, search and keyboard navigation to the original note or reply, and refusal of a changed source at 200%. |
+| `npm.cmd run smoke:forecast` | Use a scripted responder to check the keyboard handoff, isolated permission, call evidence and saved calculations. |
 | `npm.cmd run smoke:edit-window` | Exercise the pinned Maple projection, keyboard input, per-draft limits, agent JSON parity and 200% contrast view. |
 | `npm.cmd run smoke:reader` | Follows a saved hit through Reader, selects the matching file range and tests focus, a dirty draft and 200% high contrast. |
 | `npm.cmd run smoke:passages` | Checks ranked term search, source selection, updated collections, keyboard cycling and 200% reflow against the agent reader. |

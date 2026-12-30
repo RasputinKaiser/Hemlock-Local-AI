@@ -14,7 +14,9 @@ function* grantsOfSize(n,start=0,picked=[]){
  }
  for(let i=start;i<=grants.length-n;i++)yield* grantsOfSize(n-1,i+1,picked.concat(grants[i]));
 }
+const forecast=require('./edit_forecast.cjs');
 const samples={
+ 'model.editWindow':'Use model.editWindow with trace maple and strength 1. Check the projected first change and whether any strength would preserve the earlier passage. Describe the limits of this evidence.',
  'notebook.search':'Look for the phrase "next step" with notebook.search. Use notebook.read on the newest match. Report the note number and quote the step. Say if it is missing.',
  'threads.search':'Use threads.search to find "next step" in saved replies. Use threads.passage on a matching output before quoting the next step. Identify an incomplete or missing reply.',
  'model.editEffects':'Compare recorded Maple runs with model.editEffects using left base, right target and view overview. Check view stories. Report how first-token scores differ from whole drafts. Leave all trials alone.',
@@ -30,7 +32,7 @@ const samples={
 let registry;
 function guide(){
  if(registry)return registry;
- const candidates=[0,1,2,3].flatMap(n=>[...grantsOfSize(n)]).concat([studyGrant]);
+ const candidates=[0,1,2,3].flatMap(n=>[...grantsOfSize(n)]).concat([studyGrant,forecast.grant]);
  registry=Object.entries(ACTIONS).map(([name,shape])=>{
    const routes=[];
    for(const permissions of candidates){

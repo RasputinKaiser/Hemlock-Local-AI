@@ -3,6 +3,7 @@ const fs=require("node:fs"),path=require("node:path");
 const {performance}=require("node:perf_hooks");
 const {readJsonFile}=require("./durable_io.cjs");
 const lookup=require("./lookup_proof.cjs");
+const forecast=require("./edit_forecast.cjs");
 const guide=require("./lookup_guide.cjs");
 const {DraftRecovery,validDraft,validDrafts}=require("./draft_recovery.cjs");
 const workshop=require("./workshop/access.cjs");
@@ -35,7 +36,7 @@ const need=(x,why)=>{if(!x)throw Error(why);};
 const safeText=(s,n)=>typeof s==="string"&&s.trim().length>0&&s.length<=n;
 const stage=(s)=>({phase:s.stage,agent:s.agent||null,case:s.case||null,index:s.index??null});
 const cleanT=t=>({id:t.id,thread:t.thread,chatContext:t.chatContext,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
-  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,...(t.lookupProof?{lookupProof:t.lookupProof}:{}),fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,failure:t.failure,children:t.children,cooperation:t.cooperation});
+  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,...(t.forecast?{forecast:t.forecast}:{}),...(t.lookupProof?{lookupProof:t.lookupProof}:{}),fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,failure:t.failure,children:t.children,cooperation:t.cooperation});
 const keepActive=t=>!terminal(t);
 const EXAMPLES={T8:"draft=G9 approved=H4",B6:"capacity=49 occupied=18",A4:"code=L6"};
 
@@ -76,7 +77,7 @@ class Station{
    this.restore=null;this.pair=null;
    this.data=newSession({notes:restored.notes||[],disabled:restored.disabled||[],records:restored.records||EXAMPLES});
    this.data.experiments=restored.experiments||[];this.data.events=restored.actions||[];
-   this.archive=(restored.archive||[]).slice(-40).map(t=>({...lookup.checked(t),sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
+   this.archive=(restored.archive||[]).slice(-40).map(t=>({...forecast.checked(lookup.checked(t)),sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
    this.events=restored.events||[];this.pinned=restored.pinned||[];
    need(validDrafts(restored.drafts??[]),"Unexpected draft format. Original file left intact.");
    this.recovery=new DraftRecovery(this.file,restored);
@@ -446,6 +447,8 @@ class Station{
        need(report&&!this.reviewJob,"Replay the study first");
        this.study=report;
        this.suggestion={source:"Test Lab",task:"Use lab.summary to inspect study receipt "+report.receipt+". Compare its observed conditions and unwanted edits. Explain what the numbers cannot establish. No app changes.",permissions:[]};
+     }else if(x.source==="edit-window"){
+       this.suggestion=forecast.suggestion(x);
      }else if(x.source==="edit-study"){
        this.suggestion=require("./edit_evidence.cjs").suggestion(x);
      }else if(x.source==="commands"){
@@ -468,7 +471,7 @@ class Station{
      need(!require("./clinic.cjs").isScope(x.permissions),"Clinic tasks require an isolated host");
      if(x.permissions.includes("prepareExperiment"))need(x.mode==="agent"&&!x.continueId&&
        (x.permissions.includes("readFiles")||x.permissions.includes("readNotes")),"Choose Read files or Read notes for an experiment proposal.");
-     if(x.permissions.includes("readEditStudy"))need(x.permissions.length===1&&x.mode==="agent"&&!x.continueId,"Start a separate recording review.");
+     if(forecast.selected(x.permissions)||x.permissions.includes("readEditStudy"))need(x.permissions.length===1&&x.mode==="agent"&&!x.continueId,"Start a separate recording review.");
      const fileBinding=fileTools.bind(this,x);
      if(x.permissions.includes("readHistory"))need(x.permissions.includes("readFiles"),"Enable file reading before reading earlier versions.");
      const privateReview=incidents.mine(x.permissions)?incidents.ask(this,x):null;
@@ -504,6 +507,7 @@ class Station{
          "Uses guarded local GPU time. The host may load one model at a time. Access for this task and its children · "+scopes+
          ". Workspace changes require separate review. No shell, training or external services are available."+children+
          (fileBinding?"\nSelected file · "+fileTools.describe(fileBinding):"")+
+         (forecast.selected(x.permissions)?"\nBuilt-in forecasts only. One Maple trace and one fictional example. No pasted data, trials, files, edits or delegation.":"")+
          (x.permissions.includes("readEditStudy")?"\nRecorded Maple studies only. No private files, changes, trials or delegation.":"")+
          (x.permissions.includes("readThreads")?"\nRead threads includes full archived requests and visible replies from up to 40 recent tasks and chats.":"")+
          (x.permissions.includes("readHistory")?"\nRead history includes older versions of every saved workspace file.":"")+

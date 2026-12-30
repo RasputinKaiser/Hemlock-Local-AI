@@ -12,6 +12,7 @@ const desk=require('./experiment.cjs');
 const files=require("./file_tools.cjs");
 const pages=require("./result_pages.cjs");
 const edits=require("./edit_evidence.cjs");
+const forecast=require("./edit_forecast.cjs");
 const APPS={...core.APPS,weights:"Model Lab"};
 const vectors={
  "model.challenge":{case:"x01"},"model.inspectVector":{episode:"episode"},
@@ -19,7 +20,7 @@ const vectors={
  "model.compareVectors":{episode:"episode",left:"base",right:"candidate"},
  "model.submitVector":{episode:"episode",id:"candidate"}
 };
-const formulas={...vectors,...studio.forms,...boundary.forms,...edits.forms,
+const formulas={...vectors,...studio.forms,...boundary.forms,...edits.forms,...forecast.forms,
  "model.passages":{}, "model.passage":{case:"oar",adapter:"ranking"}, "model.excerpt":{case:"tins",arm:"original",offset:0},
  "model.inspect":{}, "model.begin":{}, "model.observe":{trial:"trial"},
  "model.propose":{trial:"trial",parent:"base",mode:"target",strength:1,intent:"Protect the refrain",prediction:{advanceWins:6,retainWins:6}},
@@ -43,7 +44,8 @@ const writes=new Set([...rootOnly,"model.vector","model.begin","model.propose","
 const grants=[...core.grants,"readHistory","prepareExperiment","readWeights","editWeights","selectWeights","readVectors","proposeVectors"];
 const studyGrant=Object.freeze(["readEditStudy"]);
 const selection=new Set(["model.branch","model.rollback"]);
-const permitted=(k,p,task=null)=>edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&(search.handles(k)?p.includes(search.permission(k)):threadTools.has(k)?p.includes("readThreads"):k==="desktop.pair"?p.includes("apps"):Object.hasOwn(vectors,k)?
+const permitted=(k,p,task=null)=>forecast.selected(p)||k===forecast.key?forecast.allowed(k,p,task):
+ edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&(search.handles(k)?p.includes(search.permission(k)):threadTools.has(k)?p.includes("readThreads"):k==="desktop.pair"?p.includes("apps"):Object.hasOwn(vectors,k)?
  p.includes("readVectors")&&(!writes.has(k)||p.includes("proposeVectors"))&&!(task?.parent&&rootOnly.has(k)):
  Object.hasOwn(formulas,k)?p.includes("readWeights")&&(!writes.has(k)||p.includes("editWeights"))&&(!selection.has(k)||p.includes("selectWeights")):files.handles(k)?files.allowed(k,p,task):core.permitted(k,p));
 const bad=code=>({ok:false,code,value:null});
@@ -52,6 +54,7 @@ const cli=path.join(__dirname,"model_lab.py");
 const expected="ff0f988f84ec6511b8fe4b373114d7c39bbdaa1c2388b28fef8d514f53af3065";
 function invoke(q){
  if(!exact(q,"command","input")||!Object.hasOwn(formulas,q.command)||!q.input||Array.isArray(q.input)||typeof q.input!=="object")return bad("INVALID_INPUT");
+ if(q.command===forecast.key)return forecast.answer(q);
  if(Object.hasOwn(edits.forms,q.command))return edits.answer(q);
  if(Object.hasOwn(boundary.forms,q.command))return boundary.answer(q);
  if(Object.hasOwn(studio.forms,q.command))return studio.answer(q);
@@ -156,6 +159,7 @@ function validPair(v){
    [v.first,v.second].every(id=>typeof id==="string"&&Object.hasOwn(APPS,id));
 }
 function interact(host,q,task){
+ if(forecast.selected(task?.permissions)||q?.command===forecast.key)return forecast.interact(host,q,task);
  if(edits.selected(task?.permissions)||typeof q?.command==="string"&&Object.hasOwn(edits.forms,q.command)){
    const permittedStudy=!task||task.id&&edits.allowed(q?.command,task.permissions,task);
    const result=permittedStudy?edits.answer(q):bad("PERMISSION_DENIED");

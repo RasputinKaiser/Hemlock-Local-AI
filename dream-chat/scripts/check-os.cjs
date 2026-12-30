@@ -20,7 +20,7 @@ function check() {
   const prepared = ['electron/activation-ledger.json', 'electron/model_vocab.json'];
   const core = assets.filter(file => !prepared.includes(file));
   if (core.length !== 24 || Object.keys(APPS).length !== 18 || Object.keys(PLUGINS).length !== 4 ||
-      Object.keys(ACTIONS).length !== 86 || !ACTIONS['notebook.search'] || !ACTIONS['threads.search'] || !ACTIONS['threads.passage'] || !ACTIONS['threads.check'] || !ACTIONS['threads.reviews'] || !ACTIONS['threads.result'] || ACTIONS['desktop.pair'] !== '{"first":"artifact","second":"crew"}' || !ACTIONS['files.preview'] || !ACTIONS['model.editEffects'] || !ACTIONS['model.editText'] ||
+      Object.keys(ACTIONS).length !== 87 || !ACTIONS['notebook.search'] || !ACTIONS['threads.search'] || !ACTIONS['threads.passage'] || !ACTIONS['threads.check'] || !ACTIONS['threads.reviews'] || !ACTIONS['threads.result'] || ACTIONS['desktop.pair'] !== '{"first":"artifact","second":"crew"}' || !ACTIONS['files.preview'] || !ACTIONS['model.editEffects'] || !ACTIONS['model.editText'] || !ACTIONS['model.editWindow'] ||
       !['search','locate','history','revision','compare','check','replace'].every(k => Object.hasOwn(ACTIONS, 'files.' + k))) throw Error('OS manifest changed. Review asset and app counts.');
   core.forEach(frozen.file);
   exact(path.join(cwd, 'src/station/mapleWindow.json'), 'a4d8cfaeb156434fdde0a33f453fe110521e6f59f7bf7008fcdeb7a901443f21');

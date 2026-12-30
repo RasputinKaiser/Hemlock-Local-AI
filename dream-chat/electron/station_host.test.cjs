@@ -69,11 +69,13 @@ test("Every app is discoverable and the real workspace sees model window actions
  assert.equal(call(h,"desktop.open",{app:"chat"},[]).code,"PERMISSION_DENIED");
  assert.equal(call(h,"shell.exec",{},grants).code,"NOT_ALLOWED");
  const root={id:"lead",root:"lead"},child={id:"review",root:"lead",parent:"lead"};
- const exclusive=["model.editEffects","model.editText"];
+ const exclusive=["model.editEffects","model.editText","model.editWindow"];
  assert.deepEqual(Object.keys(ACTIONS).filter(k=>!permitted(k,grants,root)).sort(),exclusive);
  assert.deepEqual(Object.keys(ACTIONS).filter(k=>!permitted(k,grants)).sort(),["experiment.methods","experiment.propose",...exclusive]);
  for(const k of exclusive){
-   assert.equal(permitted(k,["readEditStudy"],root),true);
+   assert.equal(permitted(k,["readEditStudy"],root),k!=="model.editWindow");
+   assert.equal(permitted(k,["readEditForecast"],root),k==="model.editWindow");
+   assert.equal(permitted(k,["readEditForecast"],child),false);
    assert.equal(permitted(k,["readEditStudy"],child),false);
    assert.equal(permitted(k,[...grants,"readEditStudy"],root),false);
  }
@@ -163,4 +165,48 @@ test("A comparison on the desktop opens a fresh recording-only station task",asy
  assert.equal(h.documents.length,1);
  assert.equal(h.pool.jobs.size,1);
  assert.equal(h.backend,null);
+});
+
+test("forecast review is isolated from saved writing and replays the exact public query after restart",async t=>{
+ const seen=[],confirmations=[],queue=[
+   {command:"model.editWindow",input:{trace:"maple",strength:1}},
+   {command:"model.editWindow",input:{trace:"sample",strength:0.5}},
+   {final:"The Maple trace has an earlier change."}
+ ];
+ const h=await isolated(t,{provider:async(agent,m)=>{
+   seen.push(structuredClone(m));return {text:JSON.stringify(queue.shift()),outputTokens:22,promptTokens:175,finish:"stop"};
+ },confirm:async(_,detail)=>{confirmations.push(detail);return true}});
+ h.catalog=h.catalog.map(m=>({...m,staged:true}));
+ assert.ok(write(h,0,"Local test canary 881","private.md").ok);
+ const op={source:"edit-window",trace:"maple",strength:1};
+ for(const bad of [{...op,trace:"paste"},{...op,prompt:"not allowed"},{...op,strength:2}])await assert.rejects(h.command("suggest",bad));
+ await h.command("suggest",op);
+ assert.equal(h.pool.jobs.size,0);
+ const {task,permissions}=h.snapshot().suggestion;
+ assert.match(task,/model\.editWindow/);assert.deepEqual(permissions,["readEditForecast"]);
+ const spec={mode:"agent",agent:"qwen4",task,permissions,studyProfile:false};
+ for(const fields of [{mode:"chat"},{continueId:"previous"},{permissions:[...permissions,"readEditStudy"]},
+   {permissions:[...permissions,"delegate"]},{permissions:[...permissions,"readFiles"]}]){
+    await assert.rejects(h.command("start",{...spec,...fields}));
+ }
+ const id=await h.command("start",spec);
+ await h.pool.wait();
+ assert.equal(confirmations.length,1);
+ assert.match(confirmations[0],/Built-in forecasts only/);
+ assert.equal(seen.length,3);
+ assert.match(seen[1].at(-1).content,/"firstCertain":21/);
+ assert.doesNotMatch(JSON.stringify(seen),/canary|private\.md|files\.list|model\.begin|model\.editText/);
+ const job=h.pool.jobs.get(id);
+ assert.equal(job.phase,"complete");assert.equal(job.children.length,0);assert.equal(job.effects.length,0);
+ assert.deepEqual(job.forecast.steps.map(q=>q.seen),[true,true]);
+ assert.equal(h.documents.length,1);assert.equal(h.backend,null);
+ h.captureResults();h.save();
+ const profile=fs.mkdtempSync(path.join(path.dirname(h.file),"restored-"));
+ fs.copyFileSync(h.file,path.join(profile,"workspace.json"),fs.constants.COPYFILE_EXCL);
+ const copy=new Station({profile,provider,training:async()=>({runs:[]})});
+ try{
+   const saved=copy.snapshot().archive.find(v=>v.id===id);
+   assert.deepEqual(saved.forecast,job.forecast);assert.equal(saved.fixture,true);
+   assert.equal(copy.pool.jobs.size,0);
+ }finally{await copy.shutdown()}
 });

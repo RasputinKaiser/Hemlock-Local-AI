@@ -21,7 +21,7 @@ export const live=t=>!["failed","cancelled","complete"].includes(t.phase);
 const reviewSets={readExperimentBrief:"Limited summary",readMendedTrials:"Mended · revised pilots",readMendedEarlier:"Mended · earlier pilots",readLetterTrials:"Letter · three pilots"};
 const writerGrants={readWritingMilestones:"Requirement check",readWritingIncident:"Private assessment",keepMended0:"Mended · Now",keepMended1:"Mended · But",keepMended2:"Mended · Then"};
 const reviewGrants={...reviewSets,...writerGrants,readLetterPlan:"Plan only",readLetterPilots:"Three pilots",readLetterPick:"Qwen’s selection",readLetterReplay:"Verified replay",readLetterRows:"Investigator rows",readCellarDraft:"Cellar draft"};
-export const scopes={readEditStudy:"Compare recorded Maple edits",prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read all saved files",readHistory:"Read earlier file versions",writeFiles:"Save file versions",readThreads:"Read archived requests and replies",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
+export const scopes={readEditForecast:"Check built-in edit forecasts",readEditStudy:"Compare recorded Maple edits",prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read all saved files",readHistory:"Read earlier file versions",writeFiles:"Save file versions",readThreads:"Read archived requests and replies",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
 function ModelChoice({s,agent,setAgent,disabled=false}){
  return <div className="model-picks">{s.catalog.map(m=><button key={m.id} disabled={disabled||!m.staged} aria-pressed={m.id===agent} title={m.flavor} onClick={()=>setAgent(m.id)}>
    <ModelIcon id={m.id}/>{m.name}{!m.staged&&" · Missing"}</button>)}</div>;
@@ -215,7 +215,8 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
  const [permissions,setPermissions]=useState(()=>custom?[]:["apps","plugins","delegate"]);
  const [fileFocus,selectFile]=useState(null);
  const taskBox=useRef(null);
- const editReview=permissions.includes("readEditStudy");
+ const forecastReview=permissions.includes("readEditForecast");
+ const editReview=forecastReview||permissions.includes("readEditStudy");
  const limited=permissions.includes("oneFile")?fileFocus:null;
  const selected=limited&&s.documents.find(d=>d.name===limited.name);
  const outOfDate=limited&&selected?.versions.length!==limited.version;
@@ -365,7 +366,12 @@ export function Agents({s,req,open,jump,consumed,agentDrafts:store}){
         ask="Clear this task and its access choices?" confirm="Clear task"
         onAccept={()=>replaceTask("",[])}>Clear draft</DraftGuard>}
     </div>
-    {editReview&&<div className="response-option file-access">
+    {forecastReview&&<div className="response-option file-access forecast-access">
+       <strong>Built-in forecasts only</strong>
+       <p>Check strengths on the Maple trace and a fictional example. No pasted data, files, weight changes or delegation.</p>
+       <button type="button" className="as-link" onClick={()=>setPermissions([])}>Remove forecast access</button>
+    </div>}
+    {editReview&&!forecastReview&&<div className="response-option file-access">
        <strong>Recorded Maple edits only</strong>
        <p>Compare six recorded runs and their drafts. No access to workspace files, trials, model changes or delegation.</p>
        <button type="button" className="as-link" onClick={()=>setPermissions([])}>Remove recording access</button>
