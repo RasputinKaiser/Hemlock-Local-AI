@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only] or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -35,7 +35,11 @@ try{
  if(r.error)throw r.error;
  if(r.status!==0)throw Error('Accessibility workflow failed. '+String(r.stderr||r.stdout).slice(-1000));
  const lines=r.stdout.split(/\r?\n/).filter(x=>x.startsWith('{"ok":')).map(s=>JSON.parse(s));
- if(flags[0]==='--ledger'){
+ if(flags[0]==='--changes'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.approvals!==2||
+      row.versions!==2||row.checks?.length!==3||!row.checks.includes('one approved change and complete readback'))throw Error('Incomplete preview workflow');
+ }else if(flags[0]==='--ledger'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
      row.checks?.length!==4||!row.checks.includes('candidate identity agrees with row bytes'))throw Error('Incomplete ledger check');

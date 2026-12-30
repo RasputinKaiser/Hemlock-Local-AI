@@ -30,6 +30,8 @@ test('guide enumerates exactly the interactive command vocabulary, valid minimal
      }
    }
  }
+ assert.deepEqual(g.find(e=>e.name==='files.preview').routes,[['readFiles']]);
+ assert.equal(g.find(e=>e.name==='files.preview').review,false);
  assert.deepEqual(g.find(e=>e.name==='files.replace').routes,[['readFiles','writeFiles']]);
  assert.deepEqual(g.find(e=>e.name==='files.compare').routes,[['readFiles','readHistory']]);
  assert.equal(g.find(e=>e.name==='experiment.propose').routes.length,2);

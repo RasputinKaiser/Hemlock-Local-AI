@@ -477,7 +477,10 @@ class Station{
        const history=prev&&prev.output?[{role:"user",content:prev.task},{role:"assistant",content:prev.output}]:[];
        if(reviewExercise!==undefined)need(validExercise(),"Exercise changed during approval. Check the latest revision.");
        if(reviewTrial!==undefined)need(validReview(),"Model Lab changed during approval. Review the current trial first.");
-       if(fileBinding)need(fileTools.bind(this,x)?.hash===fileBinding.hash,"The selected file changed during confirmation.");
+       if(fileBinding){
+         const current=fileTools.bind(this,x);
+         need(current&&canonical(current)===canonical(fileBinding),"The selected file or its rule changed during confirmation.");
+       }
        if(privateReview)incidents.ask(this,x,privateReview);
        if(storyRequest)stories.ask(this,x,storyRequest.current);
        if(choiceAccess)stories.close(this);

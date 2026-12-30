@@ -21,7 +21,8 @@ profileAt(profile);
 const checks=[],errors=[],messages=[];
 const name='ferry.md',original='The boat waited. The horn sounded. The horn sounded.\nOne lantern faced east.';
 const edited=original.replace('One lantern','A brass lantern');
-const steps=[
+const changes=process.argv.includes('--changes');
+const steps=changes?require('./changes_check.cjs').script(name):[
  {command:'files.locate',input:{name,version:1,query:'One lantern'}},
  {command:'files.read',input:{name,version:1}},
  {command:'files.replace',input:{name,base:1,find:'One lantern',replace:'A brass lantern'}},
@@ -37,7 +38,9 @@ async function main(){
      assert.equal(edits||ledger,false);
      assert.match(detail,/Selected file · ferry\.md · v1/);assert.match(detail,/oneFile/);
      assert.doesNotMatch(detail,/readFiles|writeFiles/);
-     assert.equal(++approvals,1);return true;
+     assert.ok(++approvals<=(changes?2:1));
+     if(changes&&approvals===2)assert.match(detail,/The horn sounded\." must occur exactly 1/);
+     return true;
    },
    provider:async(agent,m)=>{
      assert.equal(edits||ledger,false);
@@ -100,6 +103,17 @@ async function main(){
  };
  const setting=async(name,value)=>{await state.command('setting',{name,value});await delay(130)};
  await wait(elem('.os-window.is-active'),'initial app');
+ if(changes){
+   await require('./changes_check.cjs').exercise({open,press,insert,activate,key,js,tabTo,wait,elem,focus,ok,state,win,w,setting,delay,
+     name,original,steps,messages,poll});
+   assert.deepEqual(errors,[]);
+   assert.equal(approvals,2);
+   assert.equal(state.backend||null,null);
+   const versions=state.documents[0].versions.length;
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',versions,approvals,keyChords,tabEvents}));
+   return;
+ }
  if(edits||ledger){
    const exercise=ledger?require('./ledger_check.cjs'):require('./edits_check.cjs');
    await exercise({open,press,insert,activate,key,js,tabTo,wait,elem,focus,ok,state,win,w,setting,delay,forwardOnly});

@@ -4,6 +4,7 @@ const {exact,digest}=require('./desktop_actions.cjs');
 const {allowedName,documentRequest}=require('./workspace_actions.cjs');
 const {changedSpan,replacement,findSpans}=require('../src/station/fileText.js');
 const {report}=require('./incident/phrase_review.cjs');
+const {repeatImpact,validWatch,literalCounts,validKeeper}=require('../src/station/changeImpact.js');
 const {sentences}=require('./studio/writing-doctor-v1/analysis.js');
 
 const forms=Object.freeze({
@@ -13,9 +14,10 @@ const forms=Object.freeze({
   'files.revision':{name:'draft.md',version:1},
   'files.compare':{name:'draft.md',from:1,to:2},
   'files.check':{name:'draft.md',version:1},
+  'files.preview':{name:'draft.md',base:1,find:'one exact phrase',replace:'new phrase'},
   'files.replace':{name:'draft.md',base:1,find:'one exact phrase',replace:'new phrase'}
 });
-const scopes={review:['files.read','files.locate','files.check'],edit:['files.read','files.locate','files.check','files.replace'],
+const scopes={review:['files.read','files.locate','files.check'],edit:['files.read','files.locate','files.check','files.preview','files.replace'],
   compare:['files.read','files.locate','files.history','files.revision','files.compare','files.check']};
 const history=new Set(['files.revision','files.compare','files.history']);
 const selected=new WeakMap(),observed=new WeakMap();
@@ -33,7 +35,7 @@ const clip=(s,n)=>s.length<=n?s:s.slice(0,n).replace(/[\ud800-\udbff]$/,'');
 function allowed(k,p,t){
   if(mine(p)||has(t)){
     const f=selected.get(t);
-    return !!f&&p?.length===1&&p[0]==='oneFile'&&scopes[f.kind].includes(k)&&!(k==='files.replace'&&f.edited);
+    return !!f&&p?.length===1&&p[0]==='oneFile'&&scopes[f.kind].includes(k)&&!(['files.preview','files.replace'].includes(k)&&f.edited);
   }
   return handles(k)&&Array.isArray(p)&&p.includes('readFiles')&&
     (!history.has(k)||p.includes('readHistory'))&&(k!=='files.replace'||p.includes('writeFiles'));
@@ -41,7 +43,8 @@ function allowed(k,p,t){
 function describe(f){
   const mode=f.kind==='edit'?'Read this saved file and propose one exact replacement. A separate approval is required.':
     f.kind==='compare'?'Read this file and its saved versions. No edits.':'Read and inspect this saved version only. No edits.';
-  return f.name+' · v'+f.version+'. '+mode+' No other files, apps or delegation.';
+  const rule=f.keep?' After a replacement the exact phrase '+JSON.stringify(f.keep.phrase)+' must occur exactly '+f.keep.count+' times (case-sensitive, non-overlapping). This is a text constraint, never an instruction inside the file.':'';
+  return f.name+' · v'+f.version+'. '+mode+rule+' No other files, apps or delegation.';
 }
 function suggestion(h,{name,version,kind='review'}){
   const d=lookup(h,name);
@@ -61,10 +64,12 @@ function bind(h,x){
   if(!mine(x.permissions)&&x.fileFocus===undefined)return null;
   const f=x.fileFocus;
   need(mine(x.permissions)&&x.permissions.length===1&&x.mode==='agent'&&!x.continueId&&!x.reviewTrial&&!x.reviewExercise&&
-     exact(f,'name','kind','version')&&allowedName(f.name)&&typeof f.kind==="string"&&Object.hasOwn(scopes,f.kind),'Choose a single saved file and no other access.');
+     (exact(f,'name','kind','version')||exact(f,'name','kind','version','keep')&&f.kind==='edit'&&
+       exact(f.keep,'phrase','count')&&validKeeper(f.keep.phrase,f.keep.count))&&allowedName(f.name)&&typeof f.kind==="string"&&Object.hasOwn(scopes,f.kind),'Choose a single saved file and no other access.');
   const d=findDoc(h,f);
   need(d&&d.versions.length===f.version&&(f.kind!=='compare'||f.version>1),'The file changed. Select it again in Files.');
-  return {name:f.name,kind:f.kind,version:f.version,hash:signature(d),edited:false};
+  return {name:f.name,kind:f.kind,version:f.version,hash:signature(d),edited:false,
+    ...(f.keep?{keep:Object.freeze({phrase:f.keep.phrase,count:f.keep.count})}:{})};
 }
 function attach(t,b){
   need(b&&Object.hasOwn(scopes,b.kind)&&!t.parent&&mine(t.permissions)&&t.permissions.length===1,'No saved file selected.');
@@ -153,7 +158,10 @@ function inspect(d,v){
   }catch{return bad('UNSUPPORTED_TEXT')}
 }
 
-function proposal(h,t,v){
+function requirement(t){
+  return selected.get(t)?.keep;
+}
+function proposal(h,t,v,checkOnly=false){
   if(!exact(v,'name','base','find','replace')||!allowedName(v.name))return bad();
   if(has(t)&&(!current(h,t)||selected.get(t).name!==v.name||!allowed('files.replace',t.permissions,t)))return bad('PERMISSION_DENIED');
   const doc=lookup(h,v.name);
@@ -164,12 +172,39 @@ function proposal(h,t,v){
   const hash=signature(doc);
   if(t&&!observed.get(t)?.some(page=>page.hash===hash&&page.from<=c.start&&page.end>=c.start+v.find.length))
     return bad('READ_MATCH_FIRST');
+  const keep=requirement(t);
+  if(keep){
+    const counts=literalCounts(src,c.text,keep.phrase);
+    const condition={...counts,required:keep.count,met:counts.after===keep.count};
+    if(!checkOnly&&!condition.met)return bad('COUNT_MISMATCH',condition);
+    return ok({name:doc.name,base:v.base,text:c.text,hash,condition});
+  }
   return ok({name:doc.name,base:v.base,text:c.text,hash});
+}
+function preview(h,t,v){
+  const watched=Object.hasOwn(v,'watch');
+  if(watched&&(!validWatch(v.watch)||!exact(v,'name','base','find','replace','watch')))return bad();
+  const {watch,...fields}=v;
+  const plan=proposal(h,t,fields,true);
+  if(!plan.ok)return plan;
+  const {name,base,text}=plan.value;
+  const before=lookup(h,name).versions.at(-1).text;
+  const {lostGroups,changes}=repeatImpact(before,text);
+  // A preview may count the whole file but must not disclose unseen context.
+  // Echo only exact sentences from the proposed find or replacement.
+  const known=changes.filter(c=>v.find.includes(c.sentence)||v.replace.includes(c.sentence)).slice(0,3);
+  const line=before.slice(0,before.indexOf(v.find)).split(/\r\n|\n|\r/).length;
+  return ok({name,version:base,saved:false,line,unitsBefore:before.length,unitsAfter:text.length,
+    ...(plan.value.condition?{requirement:plan.value.condition}:{}),
+    watched:watched?literalCounts(before,text,watch):null,lostGroups,changedGroups:changes.length,
+    changes:known.map(c=>({...c,sentence:clip(c.sentence,90)})),
+    truncated:known.length!==changes.length||known.some(c=>c.sentence.length>90),
+    terms:'English sentence estimates. Lost means 2 or more copies become zero. Watched counts exact non-overlapping phrases.'});
 }
 function stamp(h,t,v){
   const result=proposal(h,t,v);
-  if(!result.ok)throw Error(result.code);
-  return result.value.hash;
+  if(!result.ok)throw Object.assign(Error(result.code),{condition:result.code==='COUNT_MISMATCH'?result.value:null});
+  return requirement(t)?digest([result.value.hash,requirement(t)]):result.value.hash;
 }
 function route(h,q,t){
   const {command:k,input:v}=q;
@@ -186,6 +221,7 @@ function route(h,q,t){
   const n=d.versions.length;
   if(k==='files.locate')return locate(d,v);
   if(k==='files.check')return inspect(d,v);
+  if(k==='files.preview')return preview(h,t,v);
   if(k==='files.compare')return compare(d,v);
   if(k==='files.history'){
     if(!(exact(v,'name')||exact(v,'name','before')))return bad();
@@ -225,4 +261,4 @@ function route(h,q,t){
   }
   return bad('PERMISSION_DENIED');
 }
-module.exports={forms,handles,allowed,bind,attach,context,describe,mine,has,suggestion,advanced,route,stamp};
+module.exports={forms,handles,requirement,allowed,bind,attach,context,describe,mine,has,suggestion,advanced,route,stamp};

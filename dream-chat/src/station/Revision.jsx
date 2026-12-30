@@ -1,12 +1,41 @@
 import React,{useId,useMemo,useState} from "react";
 import {changedSpan} from "./fileText.js";
+import {literalCounts,repeatImpact,validWatch} from "./changeImpact.js";
 import {clock,shortDate,models} from "./Kit.jsx";
 import "./revision.css";
 
 const literal = value => value.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,
   c => "\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
 const trimAt = (text,start,end) => text.slice(start,end).replace(/^[\udc00-\udfff]|[\ud800-\udbff]$/g,"");
-export function ChangeView({before,after,left="Saved",right="Proposed",review=false}){
+function RepeatImpact({before,after,print,verified}){
+ const result=useMemo(()=>repeatImpact(before,after),[before,after]);
+ const {lostGroups}=result;
+ const changes=result.changes.filter(row=>!(verified&&row.after>0&&row.sentence===verified.phrase&&
+   row.before===verified.before&&row.after===verified.after));
+ const [phrase,type]=useState(""),[expanded,expand]=useState(false);
+ const help=useId(),watch=validWatch(phrase)?literalCounts(before,after,phrase):null;
+ return <div className="rev-impact">
+    {changes.length>0&&<div className={lostGroups?"rev-risk":"rev-copies"}>
+      <strong role={lostGroups?"alert":undefined}>{lostGroups?
+       lostGroups===1?"All copies of a repeated sentence disappear":lostGroups+" repeated sentences disappear":
+       "Repeated sentences change"}</strong>
+      <ul>{changes.slice(0,expanded?changes.length:3).map((r,i)=>
+        <li key={i}><span dir="auto">{print(r.sentence)}</span>
+          <b>{r.before} <span aria-hidden="true">→</span><span className="rev-for-speech">copies become</span> {r.after}</b>
+        </li>)}</ul>
+      {changes.length>3&&<button className="as-link" type="button" aria-expanded={expanded}
+         onClick={()=>expand(!expanded)}>{expanded?"Show fewer":"Show all "+changes.length+" changes"}</button>}
+      <small>Estimated English sentence boundaries. Match an exact phrase below to check wording.</small>
+    </div>}
+    <details className="rev-watch">
+      <summary>Count a phrase in both versions</summary>
+      <label>Exact phrase<input value={phrase} onChange={e=>type(e.target.value)} maxLength={320} aria-describedby={help} spellCheck="false"/></label>
+      <output>{watch?"Before "+watch.before+" · After "+watch.after:"Enter a phrase to compare counts"}</output>
+      <small id={help}>Counts include punctuation, spaces and capital letters. Overlapping matches count once. This check stays on screen.</small>
+    </details>
+ </div>;
+}
+export function ChangeView({before,after,left="Saved",right="Proposed",review=false,verified=null}){
  const [showAll,more]=useState(false);
  const {start,line,added,removed}=useMemo(()=>changedSpan(before,after),[before,after]);
  const front=before.slice(0,start),back=before.slice(start+removed.length);
@@ -18,11 +47,12 @@ export function ChangeView({before,after,left="Saved",right="Proposed",review=fa
  return <section className="revision" aria-label="Text comparison">
    <div className="rev-summary"><strong>First change on line {line}</strong>
     {trim&&<button type="button" className="as-link" aria-expanded={showAll} onClick={()=>more(x=>!x)}>{showAll?"Shorten context":"Show full text"}</button>}</div>
+   <RepeatImpact {...{before,after,print,verified}}/>
    <div className="rev-pair">
     <div className="rev-before"><div><strong>{left}</strong><small>{removed.length?removed.length+" removed":"Insertion point"}</small></div>
-     <pre dir={review?"ltr":"auto"} tabIndex={0} aria-label={left+" text"}>{print(pre)}{removed?<del>{print(removed)}</del>:<i aria-label="Insertion point"/>}{print(post)}</pre></div>
+     <pre dir={review?"ltr":"auto"} tabIndex={0} aria-label={left+" text"}>{print(pre)}{removed?<del>{print(removed)}</del>:<i aria-hidden="true"/>}{print(post)}</pre></div>
     <div className="rev-after"><div><strong>{right}</strong><small>{added.length?added.length+" added":"Deletion point"}</small></div>
-     <pre dir={review?"ltr":"auto"} tabIndex={0} aria-label={right+" text"}>{print(pre)}{added?<ins>{print(added)}</ins>:<i aria-label="Deletion point"/>}{print(post)}</pre></div>
+     <pre dir={review?"ltr":"auto"} tabIndex={0} aria-label={right+" text"}>{print(pre)}{added?<ins>{print(added)}</ins>:<i aria-hidden="true"/>}{print(post)}</pre></div>
    </div>
    <small>One span from the first to last difference. Counts are UTF-16 units.{review?" Control characters are shown as codes.":""}</small>
  </section>;

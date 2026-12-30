@@ -288,3 +288,58 @@ test('a rejected edit gives actionable feedback but never creates a ticket until
  assert.equal(j.phase,'complete');assert.equal(j.effects[0].readback,'none');
  assert.deepEqual(h.documents[0].versions.map(v=>v.text),[initial,expected]);
 });
+
+test('user count is checked before a review, again at commit, and never counts as an edit on its own',async t=>{
+ const find='The boat sat still.',v={name,base:1,find,replace:''};
+ const {h,messages}=await station(t,[
+    call('files.read',{name}),call('files.preview',v),call('files.replace',v),
+    call('files.replace',{...change,find:'Blue',replace:'Clear'}),
+    call('files.read',{name,version:2}),{final:'Verified'}]);
+ const x=await ask(h);x.fileFocus.keep={phrase:find,count:1};
+ const id=await h.command('start',x);
+ const j=await task(h,id);
+ assert.equal(j.phase,'review',j.error);
+ assert.equal(j.review.action.input.find,'Blue');
+ assert.deepEqual(j.review.keep,{phrase:find,count:1});
+ assert.equal(h.pool.pending.size,1);
+ assert.equal(h.documents[0].versions.length,1);
+ assert.equal(j.effects.length,0);
+ assert.match(messages[0][0].content,/The boat sat still/);
+ const result=i=>JSON.parse(messages[i].at(-1).content.split('Hemlock tool result\n')[1]);
+ assert.deepEqual(result(2).value.requirement,{before:1,after:0,required:1,met:false});
+ assert.equal(result(3).code,'COUNT_MISMATCH');
+ assert.deepEqual(result(3).value,{before:1,after:0,required:1,met:false});
+ // A renderer cannot weaken the host binding by changing the original request.
+ x.fileFocus.keep.count=0;
+ assert.equal(h.action(call('files.preview',v),j).value.requirement.required,1);
+ await h.command('decide',{ticket:j.review.ticket,allow:true});
+ await h.pool.wait();
+ assert.equal(j.phase,'complete',j.error);
+ assert.equal(j.effects.length,1);
+ assert.equal(j.effects[0].readback,'complete');
+ assert.equal(h.documents[0].versions[1].text,initial.replace('Blue','Clear'));
+ assert.equal(h.documents[0].versions.length,2);
+});
+test('confirmation binds the specific count and phrase, even when the document is unchanged',async t=>{
+ let x;
+ const {h}=await station(t,[],async(_,detail)=>{
+   assert.match(detail,/exactly 1/);
+   x.fileFocus.keep.phrase='Last line.';
+   return true;
+ });
+ x=await ask(h);x.fileFocus.keep={phrase:'Blue',count:1};
+ await assert.rejects(h.command('start',x),/changed/);
+ assert.equal(h.pool.jobs.size,0);
+});
+test('malformed and wrongly scoped counts fail before consent',async t=>{
+ let prompts=0;
+ const {h}=await station(t,[],async()=>{prompts++;return false});
+ const x=await ask(h);
+ for(const keep of [null,{},...['','\n','x'.repeat(321),'\ud800','\u202eX'].map(phrase=>({phrase,count:1})),
+    ...[-1,1.5,321,'1',NaN].map(count=>({phrase:'boat',count})),{phrase:'ok',count:0,other:true}]){
+   await assert.rejects(h.command('start',{...x,fileFocus:{...x.fileFocus,keep}}));
+ }
+ await assert.rejects(h.command('start',{...x,fileFocus:{...x.fileFocus,kind:'review',keep:{phrase:'ok',count:1}}}));
+ assert.equal(prompts,0);
+ assert.equal(h.pool.jobs.size,0);
+});
