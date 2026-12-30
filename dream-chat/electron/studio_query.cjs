@@ -1,13 +1,14 @@
 'use strict';
 // Non-interactive command-line reader. No fallback to another registry action.
-const forms={...require('./studio.cjs').forms,...require('./boundary.cjs').forms};
+const archive=require('./edit_evidence.cjs');
+const forms={...require('./studio.cjs').forms,...require('./boundary.cjs').forms,...archive.forms};
 const {readJSON}=require('./desktop_actions.cjs');
 const {interact}=require('./lab_workspace.cjs');
 function query(raw){
  try{
   const q=readJSON(raw,4096);if(q.command!=='model.spanCheck'&&Buffer.byteLength(raw)>1024)throw Error();
   if(!Object.hasOwn(forms,q.command))throw Error();
-  const task={id:'local-study-reader',permissions:['readWeights']};
+  const task={id:'local-study-reader',permissions:[Object.hasOwn(archive.forms,q.command)?'readEditStudy':'readWeights']};
   return interact({data:{events:[]}},q,task);
  }catch{return {ok:false,code:'INVALID_INPUT',value:null}}
 }

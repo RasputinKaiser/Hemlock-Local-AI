@@ -8,7 +8,7 @@ export const live=t=>!["failed","cancelled","complete"].includes(t.phase);
 const reviewSets={readExperimentBrief:"Limited summary",readMendedTrials:"Mended · revised pilots",readMendedEarlier:"Mended · earlier pilots",readLetterTrials:"Letter · three pilots"};
 const writerGrants={readWritingMilestones:"Requirement check",readWritingIncident:"Private assessment",keepMended0:"Mended · Now",keepMended1:"Mended · But",keepMended2:"Mended · Then"};
 const reviewGrants={...reviewSets,...writerGrants,readLetterPlan:"Plan only",readLetterPilots:"Three pilots",readLetterPick:"Qwen’s selection",readLetterReplay:"Verified replay",readLetterRows:"Investigator rows",readCellarDraft:"Cellar draft"};
-export const scopes={prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read all saved files",readHistory:"Read earlier file versions",writeFiles:"Save file versions",readThreads:"Read threads",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
+export const scopes={readEditStudy:"Compare recorded Maple edits",prepareExperiment:"Propose one experiment",apps:"Arrange windows",plugins:"Use local plugins",delegate:"Ask two subagents",readNotes:"Read notes",writeNotes:"Append notes & pin",readFiles:"Read all saved files",readHistory:"Read earlier file versions",writeFiles:"Save file versions",readThreads:"Read threads",readWeights:"Inspect Model Lab",editWeights:"Write trial weights",selectWeights:"Request branch changes",readVectors:"Inspect vector practice",proposeVectors:"Propose practice vectors"};
 function ModelChoice({s,agent,setAgent}){
  return <div className="model-picks">{s.catalog.map(m=><button key={m.id} disabled={!m.staged} aria-pressed={m.id===agent} title={m.flavor} onClick={()=>setAgent(m.id)}>
    <ModelIcon id={m.id}/>{m.name}{!m.staged&&" · Missing"}</button>)}</div>;
@@ -154,6 +154,7 @@ export function Agents({s,req,open,jump,consumed}){
  const [sending,setSending]=useState(false);
  const [fileFocus,selectFile]=useState(null);
  const taskBox=useRef(null);
+ const editReview=permissions.includes("readEditStudy");
  const limited=permissions.includes("oneFile")?fileFocus:null;
  const outOfDate=limited&&s.documents.find(d=>d.name===limited.name)?.versions.length!==limited.version;
  const [studyProfile,setStudyProfile]=useState(false);
@@ -176,7 +177,7 @@ export function Agents({s,req,open,jump,consumed}){
  async function start(e){
    e.preventDefault();setSending(true);
    const id=await req("start",{mode:"agent",agent,task,permissions,studyProfile,reviewTrial,reviewExercise,...(limited?{fileFocus:limited}:{}),cooperation:children?childMode:undefined});
-   setSending(false);if(id){if(limited){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
+   setSending(false);if(id){if(limited||editReview){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
  }
  return <div className="page">
    <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>Delegate work</h1></div>
@@ -205,6 +206,11 @@ export function Agents({s,req,open,jump,consumed}){
       setTask("Delegate to two children. Ask liquid3 to use calculator.subtract on 37 and 16. Ask maple to read library record T8 and extract its approved code. Report the two results and any failure.");
       setPermissions(["plugins","delegate"]);
     }}>Try two subagents</button></div>
+    {editReview&&<div className="response-option file-access">
+       <strong>Recorded Maple edits only</strong>
+       <p>Compare six recorded runs and their drafts. No access to workspace files, trials, model changes or delegation.</p>
+       <button type="button" className="as-link" onClick={()=>setPermissions([])}>Remove recording access</button>
+    </div>}
     {limited&&<div className="response-option file-access">
        <strong>One file · {limited.name} · v{limited.version}</strong>
        <p>{limited.kind==="compare"?"Read this file and its saved versions.":limited.kind==="edit"?"Read this version and propose one replacement. You will see the change before saving.":"Read this version and check repetition."} No other files, apps or delegation.</p>
@@ -215,7 +221,7 @@ export function Agents({s,req,open,jump,consumed}){
     {book&&<div className="response-option lw-agent"><b>{book==="readExperimentBrief"?"Experiments":incident?"Check a draft":writer?"Story desk":draftSet?"Draft review":"Workshop review"} · {reviewGrants[book]}</b>
      {book==="readExperimentBrief"?<small>One limited result, shown before approval. This agent sees no draft, filenames or quotes. One recommendation in Experiments only. No edits, training or delegation.</small>:checklist?<small>One selected draft, request, requirements and local measurements. Review one reply in Model Lab → Check a draft. No edits, other files, delegation or automatic follow-up.</small>:incident?<small>One request and draft. No access to other files, editing or delegation. Return to Model Lab → Check a draft to read the assessment.</small>:writer?<small>One fixed draft. This agent can request a copy in Files or skip it. Review the exact contents before approval. No other files, delegation or edits.</small>:draftSet?<small>One reviewer gets three drafts and their measurements. It may choose, abstain or fail. One format correction is allowed. No access to outcomes, other apps or editing. Return to Model Lab → Draft review to compare decisions.</small>:<small>This task can read only the selected archive stage. Subagents inherit the same boundary. No edits, trials or access to other apps.</small>}
      <button className="as-link" type="button" onClick={()=>setPermissions([])}>Remove {book==="readExperimentBrief"?"summary":incident?"private":writer?"story":draftSet?"draft":"workshop"} access</button></div>}
-    <div className="permissions">{Object.entries(scopes).filter(([k])=>!limited&&(!book||(!draftSet&&k==="delegate"))).map(([key,label])=>
+    <div className="permissions">{Object.entries(scopes).filter(([k])=>!limited&&!editReview&&k!=="readEditStudy"&&(!book||(!draftSet&&k==="delegate"))).map(([key,label])=>
       <label key={key}><input type="checkbox" data-scope={key} checked={permissions.includes(key)} onChange={()=>setPermissions(xs=>xs.includes(key)?xs.filter(a=>a!==key&&!(key==="readFiles"&&a==="readHistory")&&!(key==="readVectors"&&a==="proposeVectors")&&!(key==="readWeights"&&a==="editWeights")&&!(["readWeights","editWeights"].includes(key)&&a==="selectWeights")):Array.from(new Set([...xs,...(key==="readHistory"?["readFiles"]:key==="proposeVectors"?["readVectors"]:key==="selectWeights"?["readWeights","editWeights"]:key==="editWeights"?["readWeights"]:[]),key])))}/>{label}</label>)}</div>
     {permissions.includes("prepareExperiment")&&<div className="response-option">
       <strong>One proposal for Experiments</strong><small>Choose Read files or Read notes. The root can propose a plan for a saved version or selected note. Only you can accept it and start a separate private review.</small>

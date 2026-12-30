@@ -18,6 +18,8 @@
     "doctor:os": "node scripts/check-os.cjs --doctor",
     "smoke:os": "node scripts/smoke-os.cjs",
     "smoke:access": "node scripts/smoke-access.cjs",
+    "smoke:edits": "node scripts/smoke-access.cjs --edits",
+    "smoke:ledger": "node scripts/smoke-access.cjs --ledger",
     "smoke:recovery": "node scripts/smoke-recovery.cjs",
     "bench:drafts": "node scripts/bench-drafts.cjs",
     "test:os": "node scripts/test-os.cjs",

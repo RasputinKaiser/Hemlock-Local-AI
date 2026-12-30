@@ -18,7 +18,10 @@ test('guide enumerates exactly the interactive command vocabulary, valid minimal
    assert.deepEqual(e.input,JSON.parse(ACTIONS[e.name]));
    assert.equal(e.plugin,PLUGIN_FOR[e.name]||null);
    for(const p of e.routes){
-     assert.ok(p.every(k=>grants.includes(k)));
+     if(['model.editEffects','model.editText'].includes(e.name)){
+       assert.deepEqual(p,['readEditStudy']);
+       assert.equal(e.parentOnly,true);
+     }else assert.ok(p.every(k=>grants.includes(k)));
      assert.ok(permitted(e.name,p,root),e.name);
      for(const permission of p){
        const reduced=p.filter(k=>k!==permission);
@@ -36,7 +39,7 @@ test('guide enumerates exactly the interactive command vocabulary, valid minimal
 test('a sample prepares only the displayed access and never runs a command',()=>{
  const host={data:{disabled:[]}};
  const prepare=command=>suggest(host,{source:'commands',command});
- assert.equal(guide().filter(x=>x.example).length,8);
+ assert.equal(guide().filter(x=>x.example).length,9);
  for(const e of guide()){
    if(!e.example){assert.throws(()=>prepare(e.name));continue}
    const next=prepare(e.name);

@@ -225,6 +225,7 @@ const shortcuts=[
  ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],["Search saved files and notes","Ctrl + Shift + F"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],
  ["Request a run from the task or chat box","Ctrl + Enter"],["Next open window","Ctrl + Tab"],["Previous open window","Ctrl + Shift + Tab"],
+ ["Find a tool on the Model Lab home screen","Ctrl + F"],["Compare edits views","Alt + 1 through 4"],["Back from Compare edits","Alt + ←"],
  ["Save in Files","Ctrl + S"],["Find and replace in Files","Ctrl + F"],["Next or previous match","F3 / Shift + F3"],["Increase or reduce app size","Ctrl + + / −"],["Reset app size","Ctrl + 0"],
  ["Tile left or right","Ctrl + Alt + ← / →"],["Maximize or restore","Ctrl + Alt + ↑ / ↓"],
  ["Show desktop or restore","Ctrl + Alt + D"],["Minimize","Ctrl + Alt + M"],

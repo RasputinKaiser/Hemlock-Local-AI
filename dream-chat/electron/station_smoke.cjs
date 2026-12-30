@@ -84,6 +84,8 @@ app.whenReady().then(async()=>{
      while(Date.now()<until){if(await js(expr))return;await delay(85);}
      throw Error("Model Lab failed to settle: "+expr);
    }
+   await modelReady("document.querySelector('.begin-inspection')?.disabled===false");
+   await click(".begin-inspection");
    await modelReady("document.querySelector('.begin-trial')?.disabled===false");
    const writingRevision=state.labRevision;
    const writingReady=()=>modelReady("!!document.querySelector('.wr-grid')");
@@ -123,7 +125,7 @@ app.whenReady().then(async()=>{
    await click(".propose-edit");
    await modelReady("document.querySelector('.switch-branch')?.disabled===false");
    await clean();await screenshot("model-lab");
-   assert.equal(await js("document.querySelector('.ml-native h3').innerText.includes('target')"),true);
+   assert.equal(await js("document.querySelector('.ml-native h2').innerText.includes('target')"),true);
    await click(".ml-xray button");
    await modelReady("document.querySelectorAll('.ml-xray tbody tr').length===16");
    await js("document.querySelector('.ml-xray').scrollIntoView({block:'start'})");

@@ -300,6 +300,7 @@ class Station{
    const carryingText=op==="draft"||op==="tool"&&x?.command==="files.write";
    need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<(carryingText?76000:15000),"Bad workspace request");
    if(op==="archive")return this.archiveRead();
+   if(op==="edit-recording")return require("./edit_evidence.cjs").desktop(x);
    if(op==="clinic-plan")return require("./clinic_access.cjs").makePlan(x);
    if(op==="clinic-review"){
      need(!Array.isArray(x)&&!Object.keys(x).length,"No review arguments accepted");
@@ -402,6 +403,8 @@ class Station{
        need(report&&!this.reviewJob,"Replay the study first");
        this.study=report;
        this.suggestion={source:"Test Lab",task:"Use lab.summary to inspect study receipt "+report.receipt+". Compare its observed conditions and unwanted edits. Explain what the numbers cannot establish. No app changes.",permissions:[]};
+     }else if(x.source==="edit-study"){
+       this.suggestion=require("./edit_evidence.cjs").suggestion(x);
      }else if(x.source==="commands"){
        this.suggestion=require("./command_guide.cjs").suggest(this,x);
      }else if(x.source==="files"){
@@ -422,6 +425,7 @@ class Station{
      need(!require("./clinic.cjs").isScope(x.permissions),"Clinic tasks require an isolated host");
      if(x.permissions.includes("prepareExperiment"))need(x.mode==="agent"&&!x.continueId&&
        (x.permissions.includes("readFiles")||x.permissions.includes("readNotes")),"Choose Read files or Read notes for an experiment proposal.");
+     if(x.permissions.includes("readEditStudy"))need(x.permissions.length===1&&x.mode==="agent"&&!x.continueId,"Start a separate recording review.");
      const fileBinding=fileTools.bind(this,x);
      if(x.permissions.includes("readHistory"))need(x.permissions.includes("readFiles"),"Enable file reading before reading earlier versions.");
      const privateReview=incidents.mine(x.permissions)?incidents.ask(this,x):null;
@@ -454,6 +458,7 @@ class Station{
          "Uses guarded local GPU time. The host may load one model at a time. Access for this task and its children · "+scopes+
          ". Workspace changes require separate review. No shell, training or external services are available."+children+
          (fileBinding?"\nSelected file · "+fileTools.describe(fileBinding):"")+
+         (x.permissions.includes("readEditStudy")?"\nRecorded Maple studies only. No private files, changes, trials or delegation.":"")+
          (x.permissions.includes("readHistory")?"\nRead history includes older versions of every saved workspace file.":"")+
          (incidents.confirmation(privateReview)??(privateReview?"\nOne private writing review · "+privateReview.record.incidentSha256.slice(0,12)+" · "+privateReview.record.evidence.words+" words. This local model receives only the request, exact draft and recurrence observations. No edits, other files, delegation or execution.\nWriting request · "+privateReview.request.slice(0,240)+"\nDraft opening · "+privateReview.text.slice(0,240):""))+
          (storyRequest?"\nOne story task. May request a new copy of "+storyRequest.name+" only. No other file or model changes. You must approve the copy separately.":"")+

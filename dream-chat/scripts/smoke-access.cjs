@@ -8,18 +8,46 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(flags.length&&(flags.length!==1||flags[0]!=='--forward-only'))throw Error('Use only --forward-only or no arguments');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only] or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
+let checkout;
 try{
+ let work=root;
+ if(flags[0]==='--ledger'){
+   if(require('./check-os.cjs').check().labInputs!=='verified')
+     throw Error('This optional check needs the prepared ledger. See docs/hemlockos.md.');
+   require('../electron/runtime47.cjs').python('inspect');
+   checkout=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-ledger-'));
+   work=path.join(checkout,'dream-chat');
+   for(const entry of ['electron','scripts','src','study','dist-os','package.json']){
+     fs.cpSync(path.join(root,entry),path.join(work,entry),{recursive:true,
+       filter:p=>!fs.lstatSync(p).isSymbolicLink()&&!['node_modules','__pycache__'].includes(path.basename(p))});
+   }
+   // Resolve main-process dependencies before Electron can open a native error dialog.
+   require(path.join(work,'electron/station_host.cjs'));
+   const target=path.join(checkout,'local-model-lab/inputs');
+   fs.mkdirSync(target,{recursive:true});
+   for(const name of ['activation-ledger.json','model_vocab.json'])
+     fs.copyFileSync(path.join(root,'../local-model-lab/inputs',name),path.join(target,name),fs.constants.COPYFILE_EXCL);
+ }
  const r=spawnSync(require('electron'),['--disable-gpu','--disable-background-networking','--disable-domain-reliability',
-   path.join(root,'electron/access_check.cjs'),...flags,temp],{cwd:root,env,timeout:90000,encoding:'utf8',windowsHide:true,maxBuffer:400000});
+   path.join(work,'electron/access_check.cjs'),...flags,temp],{cwd:work,env,timeout:90000,encoding:'utf8',windowsHide:true,maxBuffer:400000});
  if(r.error)throw r.error;
  if(r.status!==0)throw Error('Accessibility workflow failed. '+String(r.stderr||r.stdout).slice(-1000));
  const lines=r.stdout.split(/\r?\n/).filter(x=>x.startsWith('{"ok":')).map(s=>JSON.parse(s));
- if(lines.length!==1||!lines[0].ok||lines[0].inference!==false||lines[0].agent!=='scripted'||
+ if(flags[0]==='--ledger'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
+     row.checks?.length!==4||!row.checks.includes('candidate identity agrees with row bytes'))throw Error('Incomplete ledger check');
+ }else if(flags[0]==='--edits'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='none'||row.profile!=='disposable'||row.approvals!==0||
+      row.forwardOnly!==flags.includes('--forward-only')||row.checks?.length!==5||!row.checks.includes('prepared an isolated review without starting a model'))throw Error('Incomplete study workflow');
+ }else if(lines.length!==1||!lines[0].ok||lines[0].inference!==false||lines[0].agent!=='scripted'||
     lines[0].forwardOnly!==!!flags.length||lines[0].profile!=='disposable'||lines[0].versions!==3||lines[0].approvals!==1||
     !lines[0].checks?.includes('versioned replacement and recovery'))throw Error('Missing verification report');
  console.log(JSON.stringify(lines[0]));
 }finally{
+ if(checkout)fs.rmSync(checkout,{recursive:true,force:true,maxRetries:5,retryDelay:150});
  fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:150});
 }
