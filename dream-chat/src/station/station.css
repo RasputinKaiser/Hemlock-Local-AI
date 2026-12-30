@@ -32,7 +32,7 @@ summary{font-weight:600;font-size:13px;line-height:1.5}
 details{padding:11px 0;border-bottom:1px solid var(--line)}
 details[open] summary{margin-bottom:10px}
 details[open] code{display:block}
-.station{position:relative;display:grid;grid-template-rows:39px minmax(0,1fr) 91px;height:100dvh;width:100vw;background:#112d28;isolation:isolate;overflow:hidden}
+.station{position:relative;display:grid;grid-template-rows:39px auto minmax(0,1fr) 91px;height:100dvh;width:100vw;background:#112d28;isolation:isolate;overflow:hidden}
 .station.still *{transition:none!important;animation:none!important}
 .landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .station.dawn .landscape{filter:sepia(.35) saturate(1.3) brightness(1.22)}
@@ -271,7 +271,7 @@ thead th{font-weight:600;color:var(--muted)}
 @media(max-width:750px){
  .top{padding:0 7px;gap:1px}.top-search span,.top-search kbd,.top .divider,.top .focused-name,.top .tray,.top time b{display:none}
  .top .top-search{margin:0}.dock{justify-content:flex-start}
- .station{grid-template-rows:39px minmax(0,1fr) 78px}
+ .station{grid-template-rows:39px auto minmax(0,1fr) 78px}
  .dock .dock-app{flex-basis:54px}
  .dock{scroll-snap-type:x proximity}
  .dock-app{scroll-snap-align:center}
@@ -289,7 +289,7 @@ thead th{font-weight:600;color:var(--muted)}
  .dock .dock-app i{margin-top:5px}
  .dock .os-glyph{width:33px;height:33px}
  .dock .dock-app b{font-size:10px}
- .station{grid-template-rows:39px minmax(0,1fr) 65px}
+ .station{grid-template-rows:39px auto minmax(0,1fr) 65px}
  .window-controls button{padding:6px 8px}
 }
 @media(max-width:425px){
