@@ -68,3 +68,33 @@
  .file-panes .find-bar,.repeat-result {padding:9px}
  .file-modes button {padding:5px}
 }
+
+.rev-impact {margin:10px 0 6px;overflow-wrap:anywhere}
+.rev-impact :is(.rev-risk,.rev-copies) {padding:12px 14px;border-radius:6px;background:#e4ede3;color:#1a453c}
+.rev-impact .rev-risk {background:#fce8d6;color:#71361e}
+.rev-impact strong {font-weight:680;font-size:14px}
+.rev-impact ul {margin:6px 0;padding:0;list-style:none}
+.rev-impact li {display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;justify-content:space-between;font-size:14px;line-height:1.45}
+.rev-impact li>span {white-space:pre-wrap;min-width:0}
+.rev-impact li b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.rev-for-speech {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.rev-impact :is(.rev-risk,.rev-copies) small {display:block;color:inherit;font:400 13px/1.4 "DM Sans",Segoe UI,sans-serif}
+.rev-watch {font-size:14px;margin:3px 0}
+.rev-watch summary {color:var(--pine,#194f40);cursor:pointer;padding:7px 0}
+.rev-watch label {display:block;color:var(--ink);font-weight:620}
+.rev-watch input {display:block;width:100%;min-width:0;max-width:440px;margin-top:4px;padding:8px 10px;border:1px solid #728c82;background:#fffefa;border-radius:6px;color:var(--ink);font:inherit}
+.rev-watch output {display:block;color:var(--ink);font-weight:620;font-variant-numeric:tabular-nums;margin-block:8px 4px}
+.rev-watch small {display:block;line-height:1.4;margin-bottom:16px}
+
+.file-access .copy-rule {margin:12px 0;padding:10px 12px;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:6px}
+.file-access .copy-rule legend {font-size:13px;font-weight:650}
+.file-access .copy-rule label {color:var(--ink);font-size:14px}
+.file-access .copy-rule input[type=checkbox] {width:18px;height:18px;flex:none}
+.copy-fields {display:flex;gap:8px 12px;flex-wrap:wrap;margin:10px 0}
+.file-access .copy-fields label {display:grid;flex:1 1 245px;gap:4px;min-width:0;font-weight:600}
+.file-access .copy-fields label+label {flex:0 1 145px}
+.file-access .copy-fields input {box-sizing:border-box;width:100%;min-width:0;border:1px solid #758f80;padding:8px 9px;border-radius:6px;background:#fffefa;color:#182f25;font:400 14px/1.35 "DM Sans",Segoe UI,sans-serif}
+.copy-rule output,.copy-result {font-weight:650;font-size:14px}
+.copy-result {display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:8px 0;color:#103e28;background:#deecdc;border-radius:6px;padding:10px 12px}
+.copy-result span {white-space:pre-wrap;font-weight:400;overflow-wrap:anywhere}
+.copy-result small,.file-access .copy-rule small {display:block;color:inherit;padding:5px 0 0;font:400 13px/1.4 "DM Sans",Segoe UI,sans-serif}

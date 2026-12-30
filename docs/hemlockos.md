@@ -38,6 +38,22 @@ Press **Ctrl + K** to open an app. Press **F1** for keyboard shortcuts and open 
 
 **Suggest one change** gives this task access to the selected version, with no directory listing, other files, delegation or app controls. The model must read the area it wants to change. The proposed passage must match exactly once. Inspect the saved and proposed text, the task and the observed tool results before you decide. **Approve once** permits that replacement only. Declining ends the task. A stale version blocks the change. A successful save and the model reading the saved contents back are separate events in the task history.
 
+### Preview the result of a change
+
+A duplicated line can be deliberate. In **Files → Agent review → Suggest one change**, select **Use this task**. To set a hard limit, enable **Require a phrase count after editing** and enter an exact phrase and the required number of copies. For the example above, enter `The horn sounded.` and `1` on v1. The task receives this constraint. A replacement that would remove both copies is refused before it becomes an approval request. A corrected proposal still needs your approval. The rule applies to this one-file task only, and a task that makes no change leaves the file alone.
+
+- During review or version comparison, **Count a phrase in both versions** checks the entire text on your desktop. Typing here does not modify the proposal or send a new instruction. Counts are case-sensitive and non-overlapping. The automatic warning separately estimates repeated sentences with English punctuation and matching trimmed text. A punctuation change can look like the loss of a sentence. Check the exact wording before deciding.
+- Agents can call `files.preview` with the same `name`, `base`, `find` and `replace` as `files.replace`, plus an optional `watch` string. The preview requires a read of the exact match in the current version by the same task. The agent gets change counts, up to three clipped sentence examples drawn from the supplied text and any count requirement. No write permission or approval is created. A task with one-file editing access or a general file read grant may preview. The standard one-file review and version comparison tasks remain narrower.
+- Only the host binds the required phrase and count, at task confirmation. Agents can vary `watch` in a preview. It cannot change the requirement. A rejected replacement returns `COUNT_MISMATCH` with the before, proposed and required counts. The agent may choose another action within its remaining turns. Matching a count alone does not verify the user’s intent, the surrounding text or an agent’s report.
+
+To check a proposed change outside the app, supply one UTF-8 JSON object to the CLI from `dream-chat`. This example would remove both copies.
+
+```powershell
+'{"text":"At dusk. Return now. Return now. Then home.","find":"Return now. Return now.","replace":"","keep":{"phrase":"Return now.","count":1}}' | node scripts/preview-change.cjs
+```
+
+The CLI reads text only from standard input. It returns no draft text, only local digests, UTF-16 sizes and offsets, and counts. Exit 0 means the unique replacement passed its checks. Exit 3 means the optional count failed. Exit 2 means the input or replacement was invalid. Changing `replace` to `"Return now."` yields one copy. Keep digests private. The text limit is 12,000 UTF-16 units, each replacement field allows up to 1,400, and an optional one-line phrase allows up to 320 with a required count of 0 through 320.
+
 In **Plugins**, search for a command such as `files.replace`. Check the input example, access requirements and whether an action needs review. The guide derives ordinary routes from the same permission checks used by the host. Availability still depends on the task, its parent, enabled plugins and the current data. A task with access to one file has narrower choices than the general guide. Agents can locate text, check repetitions, read an earlier revision with history access and request pages of long results. A changed result invalidates the old page cursor.
 
 | Task | Keys |
@@ -217,6 +233,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
+| `npm.cmd run smoke:changes` | Replays a scripted delete-both proposal, decline, count rule, refusal, correction and one approved save with verified readback. The host runs in a disposable desktop. |
 | `npm.cmd run smoke:edits` | Drives a complete comparison by keyboard, checks accessibility names and reflow, saves beside an existing file, then prepares an agent review without starting it. Append `-- --forward-only` to navigate within the study by Tab. |
 | `npm.cmd run smoke:ledger` | Optional Windows check for the pinned Python runtime and two prepared inputs. Creates a disposable trial in a temporary checkout, tests the target edit, checks actual row bytes against the displayed digest and inspects token competition. No inference. |
 | `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, checks phrase highlighting and clearing, opens a blind request and confirms the host rejects an unregistered action. |

@@ -22,6 +22,7 @@ const purpose={
  "files.history":"List revisions newest first. Use nextBefore as before to continue.",
  "files.revision":"Read one saved version. Use next as offset to continue.",
  "files.compare":"Compare two versions. The changed span can include unchanged text. Use files.revision if clipped.",
+ "files.preview":"Try a replacement without saving. Returns sentence count changes. Optional watch string counts exact copies before and after.",
  "files.replace":"Ask to replace one unique exact match from a page you read. Use latest version as base. A blank replacement removes it.",
  "files.write":"Append text as a new version. Use the current base version, or 0 for new.",
  "files.list":"List files. If next is a number, call again with that offset. Start over if the list changed.",
@@ -83,10 +84,10 @@ class ReviewPool extends AgentPool{
    catch(e){
      // No ticket or action on a fixable input error. Only the agent may
      // choose to inspect the file or try again within its original turn limit.
-     if(a.command==="files.replace"&&["NO_CHANGE","NO_MATCH","AMBIGUOUS_MATCH","READ_MATCH_FIRST"].includes(e.message)){
+     if(a.command==="files.replace"&&["NO_CHANGE","NO_MATCH","AMBIGUOUS_MATCH","READ_MATCH_FIRST","COUNT_MISMATCH"].includes(e.message)){
        const code=e.message;
        this.record(t.agent,a.command,code,"not submitted");
-       return {ok:false,code,value:null};
+       return {ok:false,code,value:code==="COUNT_MISMATCH"?e.condition:null};
      }
      throw e;
    }
@@ -94,7 +95,8 @@ class ReviewPool extends AgentPool{
    let release;
    const answer=new Promise(resolve=>{release=resolve;});
    this.pending.set(ticket,{task:t.id,release,stamp});
-   t.review={ticket,action:structuredClone(a),at:Date.now()};
+   const keep=a.command==="files.replace"&&files.requirement(t);
+   t.review={ticket,action:structuredClone(a),at:Date.now(),...(keep?{keep}:{})};
    this.event(t,"review","Approval needed · "+a.command);
    const ok=await answer;
    this.pending.delete(ticket);delete t.review;

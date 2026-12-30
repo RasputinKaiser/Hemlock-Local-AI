@@ -4,6 +4,7 @@ import {Icon} from "../components/Icons.jsx";
 import {Availability} from "./Availability.jsx";
 import {ChangeView} from "./Revision.jsx";
 import {replacement} from "./fileText.js";
+import {validKeeper,literalCounts} from "./changeImpact.js";
 export const live=t=>!["failed","cancelled","complete"].includes(t.phase);
 const reviewSets={readExperimentBrief:"Limited summary",readMendedTrials:"Mended · revised pilots",readMendedEarlier:"Mended · earlier pilots",readLetterTrials:"Letter · three pilots"};
 const writerGrants={readWritingMilestones:"Requirement check",readWritingIncident:"Private assessment",keepMended0:"Mended · Now",keepMended1:"Mended · But",keepMended2:"Mended · Then"};
@@ -15,6 +16,28 @@ function ModelChoice({s,agent,setAgent}){
 }
 // Keep all proposal text literal, including normally invisible directional controls.
 const visible=value=>String(value).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+function CopyRule({file,source,setFile,disabled}){
+ const {keep,...bare}=file;
+ const change=(data)=>setFile({...bare,keep:{...keep,...data}});
+ const ready=keep&&validKeeper(keep.phrase,keep.count);
+ const id=React.useId();
+ return <fieldset className="copy-rule" disabled={disabled}>
+   <legend>Optional check</legend>
+   <label><input type="checkbox" checked={!!keep} onChange={e=>e.target.checked?
+     change({phrase:"",count:1}):setFile(bare)}/>Require a phrase count after editing</label>
+   {keep&&<>
+     <div className="copy-fields">
+       <label>Exact phrase<input type="text" value={keep.phrase} maxLength={320} aria-describedby={id}
+         spellCheck="false" autoComplete="off" onChange={e=>change({phrase:e.target.value})}/></label>
+       <label>Copies after edit<input type="number" value={keep.count??""} min={0} max={320} step={1} aria-describedby={id}
+         onChange={e=>change({count:e.target.value===""?null:e.target.valueAsNumber})}/></label>
+     </div>
+     <output>{ready?"Saved v"+file.version+" has "+literalCounts(source,source,keep.phrase).before+
+       " · Required after edit "+keep.count:"Enter one line and a whole number from 0 to 320."}</output>
+     <small id={id}>Counts match case and spaces, without overlaps. The agent sees this rule. A replacement that misses the count cannot be approved. A no-change reply leaves the file alone.</small>
+   </>}
+ </fieldset>;
+}
 function ChangeDetail({command,input,s}){
  const labels={"story.keep":"Keep one story · new text file","model.branch":"Activate trial branch","model.rollback":"Undo trial branch","notebook.add":"Add a note","files.write":"Save a file version","files.replace":"Replace one passage","memory.pin":"Pin a note",
    "review.submit":"Queue a note for review","desktop.open":"Open an app","desktop.tile":"Tile an app","desktop.minimize":"Minimize an app","physics.run":"Run a simulation"};
@@ -50,10 +73,13 @@ function Proposal({t,s,req}){
  const staleSource=reads.some(r=>r.file&&s.documents.find(d=>d.name===r.file)?.versions.length!==r.revision);
  const stale=staleSource||isFile&&(input?.base!==(prev?.versions.length||0)||typeof proposed!=="string");
  const comparison=prev&&!stale,matched=reads.filter(r=>r.ok&&r.file===prev?.name&&r.revision===prev?.versions.length);
+ const keep=t.review.keep;
+ const counts=keep&&comparison?literalCounts(saved,proposed,keep.phrase):null;
+ const invalid=stale||!!keep&&counts?.after!==keep.count;
  const note=["review.submit","memory.pin"].includes(command)&&s.notes.find(n=>n.id===input?.id);
  const accept=async allow=>{
    if(busy||t.paused)return;
-   if(allow&&(stale||t.repeat&&!repeat))return;
+   if(allow&&(invalid||t.repeat&&!repeat))return;
    set(true);await req("decide",{ticket,allow,...(allow&&t.repeat?{repeat:true}:{})});set(false);
  };
  return <section className="proposal" aria-label={"Review "+command}>
@@ -64,7 +90,10 @@ function Proposal({t,s,req}){
      <label><input type="checkbox" checked={repeat} disabled={busy||t.paused} onChange={e=>confirmRepeat(e.target.checked)}/>
        Save another copy in addition to note #{t.repeat.last}</label>
    </div>}
-   {comparison&&<ChangeView review before={saved} after={proposed} left={"Saved v"+prev.versions.length} right={"Proposed v"+(prev.versions.length+1)}/>}
+   {counts&&<div className="copy-result"><strong>{counts.after===keep.count?"Phrase count verified":"Phrase count differs"}</strong>
+    <span dir="ltr">{visible(keep.phrase)}</span>
+    <small>Before {counts.before} · After {counts.after} · Required {keep.count}</small></div>}
+   {comparison&&<ChangeView review verified={counts?{...counts,phrase:keep.phrase}:null} before={saved} after={proposed} left={"Saved v"+prev.versions.length} right={"Proposed v"+(prev.versions.length+1)}/>}
    <div className={"review-columns"+(comparison?" has-comparison":"")}><section>
    {comparison?<details><summary>Task and replacement details</summary><p>{visible(t.task)}</p><ChangeDetail {...{s,command,input}}/></details>:<ChangeDetail {...{s,command,input}}/>}
    {stale&&<p role="alert" className="file-invalid">A source changed or this edit no longer matches. Decline and start again from the latest version.</p>}
@@ -83,7 +112,7 @@ function Proposal({t,s,req}){
    </section></div>
    <div className="section-line"><small>{t.paused?"Resume this task to decide.":"Declining ends this task."}</small>
     <div className="actions">{t.paused&&<button onClick={()=>req("control",{id:t.inheritedPause?t.parent:t.id,action:"resume"})}>Resume{t.inheritedPause?" parent":""}</button>}<button disabled={busy||t.paused} onClick={()=>accept(false)}>Decline</button>
-     <button disabled={busy||t.paused||stale||!!t.repeat&&!repeat} className="primary approve-change" onClick={()=>accept(true)}>{t.repeat?"Save another copy":"Approve once"}</button></div>
+     <button disabled={busy||t.paused||invalid||!!t.repeat&&!repeat} className="primary approve-change" onClick={()=>accept(true)}>{t.repeat?"Save another copy":"Approve once"}</button></div>
    </div>
  </section>;
 }
@@ -156,7 +185,9 @@ export function Agents({s,req,open,jump,consumed}){
  const taskBox=useRef(null);
  const editReview=permissions.includes("readEditStudy");
  const limited=permissions.includes("oneFile")?fileFocus:null;
- const outOfDate=limited&&s.documents.find(d=>d.name===limited.name)?.versions.length!==limited.version;
+ const selected=limited&&s.documents.find(d=>d.name===limited.name);
+ const outOfDate=limited&&selected?.versions.length!==limited.version;
+ const incomplete=limited?.keep&&!validKeeper(limited.keep.phrase,limited.keep.count);
  const [studyProfile,setStudyProfile]=useState(false);
  const [review,setReview]=useState("");
  const book=permissions.find(p=>Object.hasOwn(reviewGrants,p));
@@ -214,6 +245,7 @@ export function Agents({s,req,open,jump,consumed}){
     {limited&&<div className="response-option file-access">
        <strong>One file · {limited.name} · v{limited.version}</strong>
        <p>{limited.kind==="compare"?"Read this file and its saved versions.":limited.kind==="edit"?"Read this version and propose one replacement. You will see the change before saving.":"Read this version and check repetition."} No other files, apps or delegation.</p>
+       {limited.kind==="edit"&&!outOfDate&&<CopyRule file={limited} setFile={selectFile} source={selected.versions.at(-1).text} disabled={sending}/>}
        {outOfDate&&<p role="alert" className="file-invalid">The saved version changed. Select the file again.</p>}
        <div className="actions flex"><button type="button" className="as-link" onClick={()=>open("artifact",{name:limited.name})}>Open file</button>
        <button type="button" className="as-link" onClick={()=>{selectFile(null);setPermissions([])}}>Remove access</button></div>
@@ -249,7 +281,7 @@ export function Agents({s,req,open,jump,consumed}){
       <small>{childMode.shareRequest?"The full task text will accompany each assignment for this request. This option resets after sending.":"Children receive the parent’s assignment. They don’t automatically inherit the original request."} Read-only children may look up information but cannot change apps. Mixed models share a single inference queue.</small>
     </details>}
     <div className="section-line"><small>One local model at a time · approve each change</small>
-      <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={!!outOfDate||!task.trim()||sending||running.length>=3||s.mode==="panel"}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
+      <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={!!outOfDate||!!incomplete||!task.trim()||sending||running.length>=3||s.mode==="panel"}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
    </form>
    <div className="section-line"><h2 className="section-label">Task trees</h2>{s.agentPool.some(t=>live(t)&&t.review)&&<button className="as-link" onClick={()=>open("crew",{review:true})}>Review changes · Ctrl + Shift + R</button>}<button className="as-link" onClick={()=>open("threads")}>View history</button></div>
    {s.agentPool.length>0&&<small>Reported is the agent’s own conclusion. Check the actions confirmed by the host.</small>}
