@@ -230,7 +230,7 @@ class Station{
    }
    const event=s.events.at(-1);
    event.result={ok:result.ok,code:result.code};
-   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result","threads.reviews"].includes(request.command);
+   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result","threads.reviews","threads.check"].includes(request.command);
    this.record(task?.agent||"You",event.command,result.ok?
      (privateRead?"Read completed":request.command==="notebook.add"?result.value.title:canonical(result.value)):result.code,result.code);
    if(s.events.length>100)s.events=s.events.slice(-100);

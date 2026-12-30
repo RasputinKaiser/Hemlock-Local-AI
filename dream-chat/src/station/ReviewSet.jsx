@@ -3,6 +3,7 @@ import {models,ModelIcon,clock,shortDate} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
 import {attachment,budget} from "./attachment.js";
+import {findSpans} from "./fileText.js";
 import "./reviews.css";
 
 const ask="Use files.read to read the saved file. Is a repeated phrase intentional? Quote the passage and explain what you would keep or change. Point out any uncertainty.";
@@ -138,7 +139,8 @@ function ReviewedSource({t,r,req}){
  const passage=useRef(null);
  const q=r.quotes;
  useLayoutEffect(()=>{
-   if(select!==null)moveTo(passage);
+   if(select?.focus)moveTo(passage);
+   else if(select)passage.current?.scrollIntoView({block:"nearest"});
  },[select]);
  const verify=async e=>{
    if(e.target!==e.currentTarget||!e.currentTarget.open||page||busy)return;
@@ -148,7 +150,10 @@ function ReviewedSource({t,r,req}){
    if(result?.name===t.reading.name&&result.version===t.reading.version)show(result);
    else fail(true);
  };
- const hit=page?.hits[select],start=hit?.at,end=start==null?null:start+hit.end-hit.start;
+ const spans=React.useMemo(()=>page?.hits.map(p=>findSpans(page.body,t.output.slice(p.start,p.end))),[page,t.output]);
+ const active=spans?.[select?.line],total=active?.length??0;
+ const {start,end}=active?.[select?.index]??{};
+ const step=(n,focus=false)=>choose({...select,index:(select.index+n+total)%total,focus});
  return <>
    {q?.checked>0&&<small className={q.checked===q.matched?"":"read-caution"}>
      Exact quote matches · {q.matched} of {q.checked} checked
@@ -165,11 +170,24 @@ function ReviewedSource({t,r,req}){
       {q&&!page.hits.length&&<small>No complete quoted passage to compare.</small>}
       {q&&page.hits.map(({start:a,end:b,at},i)=>{
         const phrase=t.output.slice(a,b);
-        return at===null?<p key={a} className="read-caution">No exact match for <q dir="auto">{phrase}</q></p>:
-          <button key={a} onClick={()=>{choose(i);if(select===i)moveTo(passage)}}>Locate <q dir="auto">{phrase}</q></button>;
+        return at===null?<p key={a} className="read-caution">Quote {i+1} · No exact match for <q dir="auto">{phrase}</q></p>:
+          <button key={a} aria-pressed={select?.line===i} onClick={()=>choose({line:i,index:0,focus:true})}>
+           Locate quote {i+1} · <q dir="auto">{phrase}</q> · {spans[i].length} {spans[i].length===1?"match":"matches"}
+          </button>;
       })}
+      {total>1&&<div className="quote-nav" role="group" aria-label="Exact matches">
+       <span role="status">Match {select.index+1} of {total}</span>
+       <button onClick={()=>step(-1)}>Previous</button>
+       <button onClick={()=>step(1)}>Next</button>
+       <small>Use ← and → on the highlighted passage. Overlapping matches count.</small>
+      </div>}
       <pre tabIndex={0} dir="auto" aria-label={page.name+" version "+page.version}>{start==null?page.body:
-        <>{page.body.slice(0,start)}<mark tabIndex={-1} ref={passage}>{page.body.slice(start,end)}</mark>{page.body.slice(end)}</>}
+        <>{page.body.slice(0,start)}<mark tabIndex={-1} ref={passage}
+         onKeyDown={e=>{
+           if(total>1&&["ArrowLeft","ArrowRight"].includes(e.key)&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!e.shiftKey){
+             e.preventDefault();step(e.key==="ArrowLeft"?-1:1,true);
+           }
+         }}>{page.body.slice(start,end)}</mark>{page.body.slice(end)}</>}
       </pre>
       {r.file?.kind==="direct"&&r.file.source.inPrompt==="complete"&&<details>
        <summary>Full user message</summary>

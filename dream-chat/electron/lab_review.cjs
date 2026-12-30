@@ -12,6 +12,7 @@ const incidents=require("./private_grants.cjs");
 const files=require("./file_tools.cjs");
 const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","desktop.pair","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
 const purpose={
+ "threads.check":"Check a finished thread ID for visible text, repeated phrases, exact copies around a marker and quote counts. Counts may include intended repetition. No source text, changes or model call.",
  "threads.reviews":"Give a completed thread ID from threads.list to check its read-only review set. Returns archived coverage, model IDs and any missing count. Use threads.read on each entry for text.",
  "threads.result":"Check task-local actions, selected-file pages, EDIT or KEEP label conflicts and call costs. Use an ID from threads.list. Missing evidence is unknown. No quality score.",
  "desktop.pair":"Ask to open two different apps together. Do not replace an active pair.",

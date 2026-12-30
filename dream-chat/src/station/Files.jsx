@@ -6,6 +6,7 @@ import {clock,shortDate,models} from "./Kit.jsx";
 import {ReviewForm} from "./ReviewSet.jsx";
 import {RevisionDesk} from "./Revision.jsx";
 import {copyName} from "./fileText.js";
+import {replyDraft} from "./replyText.js";
 import {FindBar,Repetition,revealText} from "./Passages.jsx";
 const validName=name=>/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,55}\.(md|txt|csv|json)$/i.test(name)&&!name.includes("..");
 const empty=()=>({name:"",text:"",base:0,dirty:false});
@@ -56,7 +57,12 @@ export function Files({s,req,open,jump,consumed}){
    if(!jump||saving)return;
    const d=s.documents.find(x=>x.name===jump.name);
    consumed(jump);
-   if(jump.resume){view("write");ask(null);focusRef(entry.name?text:fileName)}
+   if(jump.reply){
+     const draft=replyDraft(s.archive,s.documents,jump.reply);
+     if(draft)change(draft);
+     else say("That reply is no longer available for a new draft.");
+   }
+   else if(jump.resume){view("write");ask(null);focusRef(entry.name?text:fileName)}
    else if(d){filter("");change(choose(d))}
    else if(jump.newFile)change(empty());
    else say("That file is no longer available.");

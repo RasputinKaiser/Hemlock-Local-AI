@@ -1,0 +1,20 @@
+.reply-check {line-height:1.5;min-width:0}
+.reply-check summary {color:var(--forest)}
+.reply-check p {font-size:14px;max-width:66ch;margin:6px 0 12px}
+.reply-check .reply-stats {font-size:13px;color:var(--muted)}
+.reply-marker {background:#fff0dc;border-left:3px solid #a9521c;padding:10px 14px;margin:12px 0;color:#583116}
+.reply-marker details {border:0;padding:5px 0}
+.reply-marker summary {color:inherit;min-height:32px}
+.reply-marker pre {font:14px/1.55 "DM Sans",Segoe UI,sans-serif;background:#fffaf4;color:#271d15;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
+.reply-check .reply-counts {max-width:62ch;font-size:14px;margin:10px 0}
+.reply-counts>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;padding:5px 0;border-block-end:1px solid var(--line)}
+.reply-counts dd {margin-inline: auto 0;font-variant-numeric:tabular-nums;font-weight:600}
+.high-contrast .reply-marker {color:inherit;background:transparent;border:2px solid currentColor}
+.reply-check button {max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.reply-quotes {font-size:14px;max-width:62ch}
+.reply-quotes ol {padding:0;display:flex;flex-wrap:wrap;gap:4px 20px;margin:4px 0;list-style:none}
+.reply-quotes p {font-size:13px;color:var(--muted)}
+.reply-run pre {font:15px/1.6 "DM Sans",Segoe UI,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;background:#eaf1e7;color:#17352c;padding:10px}
+.reply-run mark {color:#332100;background:#ffe09a}
+.conversation .reply-check {margin:4px 0 8px}
+@media (forced-colors:active){.reply-run mark{background:Highlight;color:HighlightText}}

@@ -4,6 +4,8 @@ import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {reasonFor} from "./replyFailures.js";
 import {FailureNote} from "./FailureNote.jsx";
+import {ReplyCheck} from "./ReplyCheck.jsx";
+import {repeatedAnswer} from "./replyText.js";
 import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
 import "./evidence.css";
 
@@ -91,6 +93,7 @@ function Record({t,r,open,req,Effects,inSet=false}){
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
      {t.output&&<><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong><pre className="answer" dir="auto">{t.output}</pre></>}
      <FailureNote {...{t,r}}/>
+     {(t.output||t.turns?.length>0)&&<ReplyCheck {...{t,req,open}}/>}
      {!t.output&&!t.error&&<p>No response recorded.</p>}
      {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
      <details><summary>{t.mode==="direct"?"Review question":"Original request"}</summary><pre dir="auto">{t.task}</pre></details>
@@ -113,6 +116,7 @@ const filters={
  cut:["Incomplete replies",(_,r)=>["limit","interrupted","turns","empty"].includes(r.failure?.code)],
  files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
  changes:["Recorded actions",(_,r)=>r.changes>0],
+ echoes:["Doubled answers",t=>!!repeatedAnswer(t)],
  chat:["Chats",t=>t.mode==="chat"],
  child:["Subagents",t=>!!t.parent]
 };
