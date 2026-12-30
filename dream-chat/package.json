@@ -20,6 +20,7 @@
     "smoke:os": "node scripts/smoke-os.cjs",
     "smoke:access": "node scripts/smoke-access.cjs",
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
+    "smoke:reviews": "node scripts/smoke-access.cjs --reviews",
     "smoke:results": "node scripts/smoke-access.cjs --results",
     "smoke:pairs": "node scripts/smoke-access.cjs --pairs",
     "smoke:changes": "node scripts/smoke-access.cjs --changes",

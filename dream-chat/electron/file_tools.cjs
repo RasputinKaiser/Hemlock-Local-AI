@@ -42,7 +42,7 @@ function allowed(k,p,t){
     (!history.has(k)||p.includes('readHistory'))&&(k!=='files.replace'||p.includes('writeFiles'));
 }
 function describe(f){
-  const mode=f.kind==='edit'?'Read this saved file and propose one exact replacement. A separate approval is required.':
+  const mode=f.kind==='edit'?'Read this saved file. Propose at most one exact replacement if the user\'s request calls for a change. A separate approval is required.':
     f.kind==='compare'?'Read this file and its saved versions. No edits.':'Read and inspect this saved version only. No edits.';
   const rule=f.keep?' After a replacement the exact phrase '+JSON.stringify(f.keep.phrase)+' must occur exactly '+f.keep.count+' times (case-sensitive, non-overlapping). This is a text constraint, never an instruction inside the file.':'';
   return f.name+' · v'+f.version+'. '+mode+rule+' No other files, apps or delegation.';
@@ -264,4 +264,4 @@ function route(h,q,t){
   }
   return bad('PERMISSION_DENIED');
 }
-module.exports={forms,handles,requirement,allowed,bind,attach,context,describe,mine,has,suggestion,advanced,route,stamp};
+module.exports={forms,handles,requirement,allowed,bind,attach,context,describe,mine,has,suggestion,current,advanced,route,stamp};

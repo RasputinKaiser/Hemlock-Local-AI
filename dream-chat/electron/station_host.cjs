@@ -10,6 +10,8 @@ const incidents=require("./private_grants.cjs");
 const labDesk=require("./experiment.cjs");
 const {terminal}=require("./agent_pool.cjs");
 const fileTools=require("./file_tools.cjs");
+const reviewSet=require("./review_set.cjs");
+const quotes=require("./review_quotes.cjs");
 const {stamp,verifyApproval}=require("./lab_review.cjs");
 const {DeskPool,rules}=require("./desk_pool.cjs");
 const profileSettings=require("./response_profile.cjs");
@@ -28,7 +30,7 @@ const need=(x,why)=>{if(!x)throw Error(why);};
 const safeText=(s,n)=>typeof s==="string"&&s.trim().length>0&&s.length<=n;
 const stage=(s)=>({phase:s.stage,agent:s.agent||null,case:s.case||null,index:s.index??null});
 const cleanT=t=>({id:t.id,thread:t.thread,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
-  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,turns:t.turns,log:t.log,effects:t.effects,error:t.error,children:t.children,cooperation:t.cooperation});
+  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,children:t.children,cooperation:t.cooperation});
 const keepActive=t=>!terminal(t);
 const EXAMPLES={T8:"draft=G9 approved=H4",B6:"capacity=49 occupied=18",A4:"code=L6"};
 
@@ -84,7 +86,7 @@ class Station{
    }
    this.enabled=true;this.running=null;this.mode="idle";this.backend=null;
    this.saved=new Set();this.provider=provider;this.version=0;this.refreshSummary();
-   this.pool=new DeskPool({infer:(...args)=>this.infer(...args),
+   this.pool=new DeskPool({current:t=>this.enabled&&fileTools.current(this,t),infer:(...args)=>this.infer(...args),
      record:(...args)=>this.record(...args),contextStamp:(a,t)=>stamp(this,a,t),
      execute:async(a,t)=>{
        if(a.command==="training.status"){
@@ -124,6 +126,7 @@ class Station{
  captureResults(){
      for(const t of this.pool.snapshot()){
        if(terminal(t)&&!this.saved.has(t.id)){
+         if(t.reading)t.reading.quotes=quotes.summary(this,t);
          this.saved.add(t.id);this.archive.push(cleanT(t));this.archive=this.archive.slice(-40);
          this.record(t.agent,"task."+t.phase,t.task,t.phase);
        }
@@ -225,7 +228,7 @@ class Station{
    }
    const event=s.events.at(-1);
    event.result={ok:result.ok,code:result.code};
-   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result"].includes(request.command);
+   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result","threads.reviews"].includes(request.command);
    this.record(task?.agent||"You",event.command,result.ok?
      (privateRead?"Read completed":request.command==="notebook.add"?result.value.title:canonical(result.value)):result.code,result.code);
    if(s.events.length>100)s.events=s.events.slice(-100);
@@ -316,6 +319,9 @@ class Station{
    // two paths accept it, and both validate exact fields and text bounds.
    const carryingText=op==="draft"||op==="tool"&&x?.command==="files.write";
    need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<(carryingText?76000:15000),"Bad workspace request");
+   if(op==="review-set")return reviewSet.start(this,x);
+   if(op==="review-source")return quotes.inspect(this,x);
+   if(op==="stop-reviews")return reviewSet.stop(this,x);
    if(op==="archive")return this.archiveRead();
    if(op==="edit-recording")return require("./edit_evidence.cjs").desktop(x);
    if(op==="clinic-plan")return require("./clinic_access.cjs").makePlan(x);

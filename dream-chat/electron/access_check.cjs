@@ -113,6 +113,13 @@ async function main(){
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
    return;
  }
+ if(process.argv.includes('--reviews')){
+   const facts=await require('./reviews_check.cjs')({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,poll,name,original});
+   assert.deepEqual(errors,[]);assert.equal(approvals,0);assert.ok(!state.backend&&!messages.length);
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',...facts,keyChords,tabEvents}));
+   return;
+ }
  if(results){
    await require('./result_check.cjs').exercise({open,insert,activate,key,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,
      name,original,steps,messages,poll});

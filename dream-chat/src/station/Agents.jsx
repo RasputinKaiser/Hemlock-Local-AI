@@ -162,7 +162,7 @@ function Branch({t,jobs,req,open,child=false}){
  const identity=(child?"subagent ":t.mode==="chat"?"chat ":"task ")+models[t.agent]+" "+t.id.slice(0,7);
  return <article aria-label={identity} className={"branch"+(child?" child":"")}>
   <div className="row"><ModelIcon id={t.agent}/><div><strong>{child?"Subagent · ":""}{models[t.agent]}</strong> <span className={"phase "+t.phase}>{t.phase==="complete"&&t.mode!=="chat"?"reported":t.phase==="review"?"needs approval":t.phase}</span>
-    <small>{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} calls</small></div>
+    <small>{t.reading?"Review "+t.reading.index+" of "+t.reading.total+" · ":""}{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} calls</small></div>
     {active&&<div className="actions"><button aria-label={(t.inheritedPause?"Parent paused · ":t.paused?"Resume ":"Pause ")+identity} disabled={t.inheritedPause} onClick={()=>req("control",{id:t.id,action:t.paused?"resume":"pause"})}>{t.inheritedPause?"Parent paused":t.paused?"Resume":"Pause"}</button>
      <button aria-label={(t.children.length?"Cancel branch for ":"Cancel ")+identity} onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel{t.children.length?" branch":""}</button></div>}
   </div>
@@ -176,6 +176,7 @@ function Branch({t,jobs,req,open,child=false}){
   <Effects items={t.effects} open={open}/>
   {(active||t.error)&&<small className={t.error?"fail":""}>{t.error||info}</small>}
   {t.children.map(id=>jobs.find(x=>x.id===id)).filter(Boolean).map(c=><Branch key={c.id} t={c} jobs={jobs} req={req} open={open} child/>)}
+  {result.reading&&<button className="as-link" onClick={()=>open("threads",{reviews:result.reading.id})}>Compare this review set</button>}
   {!active&&<Cost r={result}/>}
   <details><summary>{child?"Subagent log":"Task log"} · {t.budget.tokens} generated tokens across tree</summary>
    {t.sessions?.map(s=><small key={s.id}>Session {s.id.slice(0,8)} · {s.status==="released"?"health checked at release":s.status==="pending"?"release pending":"unconfirmed release"}</small>)}
