@@ -59,6 +59,7 @@ function Desktop(){
      if(!r.ok)throw Error(r.reason);
      return r.value;
    }catch(e){
+     if(options.inline&&op==="lookup-source")return null;
      if(options.inline&&op==="experiment"&&input.op?.startsWith("case-"))return {localError:experimentMessage(e.message)};
      warn(op==="experiment"?experimentMessage(e.message):e.message);return null;
    }
@@ -90,21 +91,22 @@ function Desktop(){
    requestFocus.current=true;
    setMenu(null);toggle(false);go(null);return req("pair",input);
  },[req,rememberField]);
- const open=useCallback((id,target)=>{
-   if(target?.pair)return pair(target.pair);
-   go(target?{...target,app:id}:null);
-   return arrange(id);
- },[arrange,pair]);
- const dismiss=useCallback(()=>{
-   toggle(false);setMenu(null);
-   returnTo.current=restore.current||opener.current;
-   restore.current=null;
- },[]);
  const showApps=useCallback((e,mode="apps")=>{
    rememberField(document.activeElement);
    restore.current=e?.currentTarget||document.activeElement;
    setMenu(null);toggle(mode);
  },[rememberField]);
+ const open=useCallback((id,target)=>{
+   if(target?.findSaved&&(id==="notebook"||id==="threads"))return showApps(undefined,id==="threads"?"threads":"workspace");
+   if(target?.pair)return pair(target.pair);
+   go(target?{...target,app:id}:null);
+   return arrange(id);
+ },[arrange,pair,showApps]);
+ const dismiss=useCallback(()=>{
+   toggle(false);setMenu(null);
+   returnTo.current=restore.current||opener.current;
+   restore.current=null;
+ },[]);
  function focusApp(id,remember=true){
    const body=canvas.current?.querySelector(".is-active .window-body");
    if(!body)return opener.current?.focus();

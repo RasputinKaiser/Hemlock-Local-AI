@@ -126,7 +126,8 @@ details[open] code{display:block}
 .window-menu button{justify-content:flex-start;background:transparent;border:0}
 .window-menu strong{padding:8px 11px}
 .toast{position:absolute;bottom:105px;left:50%;transform:translateX(-50%);background:#253a32;color:white;border-radius:12px;display:flex;align-items:center;padding:14px 16px;gap:16px;font-size:13px;z-index:320;max-width:94vw;box-shadow:0 10px 26px #021c184d}
-.toast button{color:var(--ink)}
+.toast button{color:var(--ink);flex-shrink:0}
+@media(max-width:540px){.toast{flex-wrap:wrap;overflow:auto;max-height:calc(100vh - 160px);overflow-wrap:anywhere}}
 .page{min-width:0;padding:24px 26px 30px;overflow-wrap:anywhere}
 .page>h1,.page-head{margin-bottom:19px}
 .page-head,.row,.section-line,.subhead,.readouts{justify-content:space-between}

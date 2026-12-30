@@ -9,9 +9,13 @@ import {checkedHit} from "./searchText.js";
 import {ReplyCheck} from "./ReplyCheck.jsx";
 import {repeatedAnswer} from "./replyText.js";
 import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
+import {ReadEvidence} from "./ReadEvidence.jsx";
 import "./evidence.css";
 
 const flags={
+ undelivered:"Text missing from follow-up",
+ lookupUnknown:"Read record incomplete",
+ noLookup:"No tool call",
  quoteMismatch:"Quote differs from source",
  labelConflict:"Report and save disagree",
  inconsistent:"File evidence is incomplete",
@@ -45,14 +49,14 @@ export function Evidence({r}){
  const p=r.file;
  if(!p&&!r.flags.includes("inconsistent"))return null;
  if(!p)return <p className="proof-alert">File evidence is incomplete. Check the host actions and saved versions.</p>;
- if(p.kind==="direct")return <section aria-label="Attached file evidence" className="file-proof">
+ if(p.kind==="direct")return <div role="group" aria-label="Attached file evidence" className="file-proof">
    <strong>Direct review · v{p.source.version}</strong>
    {p.source.inPrompt==="complete"?<p>One message included the full file and question ({p.source.bytes.toLocaleString("en-US")} UTF-8 bytes).</p>:
     <p className="proof-alert">No call with a verified attachment and response was recorded.</p>}
    <small>No tools or prior chat. Check the reply against the saved text.</small>
- </section>;
+ </div>;
  const title=summary(r);
- return <section aria-label="Selected file evidence" className="file-proof">
+ return <div role="group" aria-label="Selected file evidence" className="file-proof">
    <div className="file-outcome">
      <strong>{title}</strong>
      {p.label&&<span>Reply label <b>{p.label}</b></span>}
@@ -70,7 +74,7 @@ export function Evidence({r}){
    {r.flags.includes("checkSaved")&&<p className="proof-alert">This task saved a change. A later call covering the full revision is missing.</p>}
    {r.flags.includes("noSourcePage")&&<p className="proof-alert">No source page from files.read appeared in a later call.</p>}
    <small>“In a later call” counts text sent in a request that received a reply. It does not measure comprehension.</small>
- </section>;
+ </div>;
 }
 
 function Record({t,r,open,req,Effects,inSet=false,hit}){
@@ -99,6 +103,7 @@ function Record({t,r,open,req,Effects,inSet=false,hit}){
      <small>{t.id.slice(0,7)}{t.parent?" · child of "+t.parent.slice(0,7):""} · {t.phase}{r.fixture?" · Scripted control":""}{t.studyProfile?" · JSON study settings":""}</small>
      {r.chatContext&&<small>Chat input · {{fresh:"Fresh context",previous:"One previous exchange",partial:"Previous question and partial reply"}[r.chatContext]}</small>}
      <Evidence r={r}/>
+     <ReadEvidence {...{t,r,req,open}}/>
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
@@ -126,6 +131,7 @@ const filters={
  tools:["Tool access",(_,r)=>["scope","unknownTool","delegate","assignment","childWrite"].includes(r.failure?.code)],
  cut:["Incomplete replies",(_,r)=>["limit","interrupted","turns","empty"].includes(r.failure?.code)],
  files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
+ reads:["Note and thread reads",(_,r)=>!!r.lookup||r.flags.includes("lookupUnknown")],
  changes:["Recorded actions",(_,r)=>r.changes>0],
  echoes:["Doubled answers",t=>!!repeatedAnswer(t)],
  chat:["Chats",t=>t.mode==="chat"],

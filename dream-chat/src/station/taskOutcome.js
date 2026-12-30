@@ -1,6 +1,7 @@
 // Shared renderer and host summary. Export typed observations only. Never
 // propagate arbitrary strings, names, prompts, arguments or private text.
 import {replyFailure} from "./replyFailures.js";
+import {lookupFacts} from "./lookupFacts.js";
 import {budget} from "./attachment.js";
 const stages=["none","partial","complete"];
 const version=n=>Number.isSafeInteger(n)&&n>=1;
@@ -79,11 +80,15 @@ export function taskOutcome(t){
  if(phase==="failed")flags.push("failed");
  if(phase==="cancelled"&&changes)flags.push("cancelledAfterChange");
  if(session==="unconfirmed")flags.push("unconfirmed");
+ const lookup=lookupFacts(t);
+ if(t.lookupProof&&!lookup&&terminal)flags.push("lookupUnknown");
+ if(lookup&&terminal&&lookup.bodies>lookup.delivered)flags.push("undelivered");
+ if(lookup&&phase==="complete"&&!lookup.other&&!lookup.delegations&&!lookup.reads.length)flags.push("noLookup");
  const reading=group(t.reading,file),quotes=reading?checkedQuotes(t,file):null;
  if(quotes&&quotes.matched<quotes.checked)flags.push("quoteMismatch");
  const failure=replyFailure(t);
  const chatContext=t.mode==="chat"&&["fresh","previous","partial"].includes(t.chatContext)?t.chatContext:null;
- return {schema:1,phase,session,...(chatContext?{chatContext}:{}),...(failure?{failure}:{}),...(reading?{reading,quotes}:{}),fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
+ return {schema:1,phase,session,...(lookup?{lookup}:{}),...(chatContext?{chatContext}:{}),...(failure?{failure}:{}),...(reading?{reading,quotes}:{}),fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
 }
 
 // An agent can follow a completed task ID from threads.list. Return only

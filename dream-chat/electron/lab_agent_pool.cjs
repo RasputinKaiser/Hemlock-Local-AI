@@ -12,6 +12,7 @@ const incidents=require("./private_grants.cjs");
 const clinic=require("./clinic_access.cjs");
 const fileTools=require("./file_tools.cjs");
 const fileProof=require("./file_proof.cjs");
+const lookup=require("./lookup_proof.cjs");
 const direct=require("./direct_file.cjs");
 const plain=t=>t.mode==="chat"||direct.has(t);
 const STATES=["complete","cancelled","failed"];
@@ -115,6 +116,7 @@ class AgentPool{
    const t={id,agent,task,permissions,parent:parent?.id||null,root:parent?.root||id,depth:parent?1:0,children:[],
      phase:"starting",log:[],effects:[],paused:false,created,updated:created,turns:[],output:null,
      budget:parent?.budget||{calls:0,tokens:0,reserved:0},wake:[],messages:[{role:"user",content:task}]};
+   if(!this.clinicHost)lookup.begin(t);
    if(fileBinding)fileTools.attach(t,fileBinding);
    if(incidents.mine(permissions))incidents.attach(t,incident);
    if(stories.mine(permissions))stories.attach(t);
@@ -174,6 +176,7 @@ class AgentPool{
        .then(reply=>{
          need(Number.isSafeInteger(reply.outputTokens)&&reply.outputTokens>=0&&reply.outputTokens<=limit&&typeof reply.text==="string"&&reply.text.length<=8192,"Invalid inference evidence");
          fileProof.observedPrompt(t,sent);
+         if(t.lookupProof)lookup.observed(t);
          b.tokens+=reply.outputTokens;this.resident=t.agent;
          t.turns.push({at:begin,queueMs:begin-enqueued,overtaken,wallMs:Date.now()-begin,text:reply.text,finish:reply.finish,
            outputTokens:reply.outputTokens,promptTokens:reply.promptTokens,verifyMs:reply.verifyMs,loadMs:reply.loadMs,elapsedMs:reply.elapsedMs});
@@ -277,7 +280,9 @@ class AgentPool{
        const branch=exact(proposal,"delegate");
        const observed=branch?await this.delegate(t,proposal.delegate):await this.command(t,proposal);
        await this.resumePoint(t);
-       t.messages.push({role:"assistant",content:reply.text},{role:"user",content:"Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed))});
+       const content="Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed));
+       lookup.describe(t,branch?null:proposal.command,content);
+       t.messages.push({role:"assistant",content:reply.text},{role:"user",content});
        this.event(t,"observed",branch?"Subagents joined":proposal.command+" · "+observed.code);
      }
      rejectReply(t,"turns");

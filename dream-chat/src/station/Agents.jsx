@@ -1,4 +1,5 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
+import {ReadEvidence} from "./ReadEvidence.jsx";
 import {Evidence,Cost,History} from "./TaskEvidence.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
@@ -173,6 +174,7 @@ function Branch({t,jobs,req,open,child=false}){
   {t.studyProfile&&<small>JSON study settings · 128 tokens per call · includes children</small>}
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
   {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
+  {!active&&<ReadEvidence r={result} {...{t,req,open}}/>}
   {!active&&<Evidence r={result}/>}
   {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
   <Effects items={t.effects} open={open}/>
