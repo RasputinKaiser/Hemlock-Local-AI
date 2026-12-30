@@ -3,15 +3,16 @@
 // User-facing work goes through review. Research sessions use separate isolated,
 // fully automatic fixtures and may never claim these approvals as model skill.
 const {AgentPool,permitted,terminal}=require("./lab_agent_pool.cjs");
-const {ACTIONS}=require("./lab_workspace.cjs");
+const {ACTIONS,validPair}=require("./lab_workspace.cjs");
 const {exact,canonical,digest}=require("./desktop_actions.cjs");
 const {randomUUID}=require("node:crypto");
 
 const stories=require("./story/keep.cjs");
 const incidents=require("./private_grants.cjs");
 const files=require("./file_tools.cjs");
-const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
+const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","desktop.pair","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
 const purpose={
+ "desktop.pair":"Ask to open two different apps together. Do not replace an active pair.",
  "desktop.inspect":"Inspect a window's current state.","desktop.tile":"Move the specified app only.",
  "notebook.add":"Append a new note with exact requested content.","library.read":"Look up a named record before using its data.",
  "tables.stats":"Read a saved CSV file to compute count, sum, mean, min and max.",
@@ -34,7 +35,7 @@ function signature(k){
  const entries=Object.entries(JSON.parse(ACTIONS[k])).map(([field,value])=>{
    let type=typeof value;
    if(field==="side")type="one of left, right";
-   else if(field==="app")type="app ID";
+   else if(field==="app"||k==="desktop.pair")type="app ID";
    else if(field==="agent")type="model ID";
    else if(field==="input")type="numeric fields";
    else if(["id","base","index","version","from","to"].includes(field)&&type==="number")type="integer";
@@ -145,6 +146,16 @@ function stamp(h,a,t){
     const status=require("./lab_workspace.cjs").invoke({command:"model.inspect",input:{trial:v?.trial}});
     if(!status.ok)throw Error("Model Lab trial unavailable");
     return canonical([status.value.trial,status.value.active,status.value.revision]);
+ }
+ if(k==="desktop.pair"){
+   if(!validPair(v))throw Error("Choose two different apps");
+   if(h.pair||h.restore)throw Error("Finish the current layout before pairing apps.");
+   // A review may focus Agents. Only changes that affect the target
+   // geometry, undo or split/stack decision invalidate this approval.
+   return canonical([h.canvas,h.settings.scale,...[v.first,v.second].map(id=>{
+     const w=h.windows[id];
+     return [id,w.state,w.minimizedFrom??null,w.bounds,w.restoreBounds,w.snapTarget??null,w.preferred??null];
+   })]);
  }
  if(k.startsWith("desktop.")){
    if(!Object.hasOwn(h.windows,v?.app))throw Error("Unknown window");

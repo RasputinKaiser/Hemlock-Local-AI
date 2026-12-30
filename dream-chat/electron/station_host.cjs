@@ -16,6 +16,7 @@ const profileSettings=require("./response_profile.cjs");
 const {monitor,settle,restore:restoreSessions}=require("./session_receipt.cjs");
 const {newSession,canonical}=require("./desktop_actions.cjs");
 const {APPS,PLUGINS,ACTIONS,interact}=require("./lab_workspace.cjs");
+const pairing=require("./station_pair.cjs");
 const {nextWindowInCycle}=require("../src/workspaceNavigation.js");
 const displaySizes=[100,115,130,150,175,200];
 const {active,ordered,layout,projection,createLayout}=require("./station_layout.cjs");
@@ -65,7 +66,7 @@ class Station{
      scale:displaySizes.includes(prefs?.scale)?prefs.scale:100};
    this.canvas={width:1330,height:680};
    this.windows=createLayout(this.canvas,restored.windows);
-   this.restore=null;
+   this.restore=null;this.pair=null;
    this.data=newSession({notes:restored.notes||[],disabled:restored.disabled||[],records:restored.records||EXAMPLES});
    this.data.experiments=restored.experiments||[];this.data.events=restored.actions||[];
    this.archive=(restored.archive||[]).slice(-40).map(t=>({...t,sessions:restoreSessions(t.sessions)}));this.chat={agent:"liquid3",thread:null};
@@ -97,7 +98,7 @@ class Station{
  refreshSummary(){
    this.data.views=projection(this.windows);
    const records=this.reports.length;
-   this.data.summaries={...this.data.summaries,center:{windows:ordered(this.windows).length},
+   this.data.summaries={...this.data.summaries,center:{windows:ordered(this.windows).length,focus:active(this.windows),pair:pairing.summary(this.pair)},
      settings:{theme:this.settings.wallpaper,blockedPlugins:this.data.disabled},threads:{archived:this.archive.length},
      chat:{mode:"local",network:false},artifact:{files:this.documents.length},
      memory:{pinned:this.pinned.length},sips:{records:Object.keys(this.data.records).length},
@@ -173,7 +174,7 @@ class Station{
  }
  snapshot(){
    return {operatorReady:this.operatorReady,vectorLab:this.vectorStatus||null,modelLab:this.labStatus||null,suggestedFile:this.suggestedFile||null,capacity:this.capacity||null,suggestion:this.suggestion||null,fixture:!!this.provider,apps:APPS,plugins:PLUGINS,actions:ACTIONS,chat:this.chat,agentPool:this.pool.snapshot(),archive:this.archive,events:this.events,
-     settings:this.settings,windows:this.windows,focus:active(this.windows),settingsNotice:this.notice||null,saveFault:this.saveFault,recoveredDrafts:this.recoveredDrafts,
+     settings:this.settings,windows:this.windows,pair:pairing.summary(this.pair),focus:active(this.windows),settingsNotice:this.notice||null,saveFault:this.saveFault,recoveredDrafts:this.recoveredDrafts,
      pinned:this.pinned,reviewed:this.reviewed,experiments:this.data.experiments.slice(-20),records:this.data.records,
      disabled:this.data.disabled,notes:this.data.notes,catalog:this.catalog,reports:this.reports,mode:this.mode,
      progress:this.running,version:this.version,canRestore:!!this.restore,training:this.trainSnap||null,
@@ -181,7 +182,13 @@ class Station{
  }
  place(id,op,arg){
    this.windows=layout(this.windows,this.canvas,id,op,arg);
+   this.pair=pairing.afterPlacement(this.pair,id,op);
    this.restore=null;this.data.views=projection(this.windows);
+ }
+ arrangePair(input){
+   const result=pairing.operate(this,input);
+   this.windows=result.windows;this.pair=result.pair;this.restore=null;
+   this.data.views=projection(this.windows);
  }
  action(request,task){
    this.refreshSummary();
@@ -200,6 +207,13 @@ class Station{
      }
    }
    if(result.ok&&request.command==="files.replace")fileTools.advanced(this,task);
+   if(result.ok&&request.command==="desktop.pair"){
+     try{
+       verifyApproval(this,task,request);
+       this.arrangePair({action:"start",apps:result.value.apps});
+       result.value=pairing.summary(this.pair);
+     }catch{Object.assign(result,{ok:false,code:"APPROVAL_REQUIRED",value:null});}
+   }
    if(result.ok&&isWindow){
      try{
        const {app,state}=result.value;
@@ -348,6 +362,8 @@ class Station{
      need(Number.isSafeInteger(x.width)&&Number.isSafeInteger(x.height)&&x.width>=240&&x.height>=146&&x.width<=20000&&x.height<=20000,"Invalid desktop dimensions");
      this.canvas={width:x.width,height:x.height};
      this.windows=createLayout(this.canvas,this.windows);
+   }else if(op==="pair"){
+     this.arrangePair(x);
    }else if(op==="window"){
      this.place(x.app,x.action,x.bounds);
    }else if(op==="cycle"){
@@ -544,6 +560,10 @@ class Station{
    }else if(op==="dismiss-recovery")this.recoveredDrafts=[];
    else if(op==="dismiss")this.notice=null;
    else throw Error("Unknown workspace action");
+   if(this.pair&&(op==="resize"||op==="scale"||op==="setting"&&x.name==="scale")){
+     const result=pairing.fit(this.windows,this.canvas,this.settings.scale,this.pair);
+     this.windows=result.windows;this.pair=result.pair;
+   }
    this.refreshSummary();this.touch();return true;
  }
  async shutdown(){

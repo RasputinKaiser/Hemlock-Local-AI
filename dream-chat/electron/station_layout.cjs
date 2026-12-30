@@ -4,6 +4,24 @@ const {APPS}=require("./lab_workspace.cjs");
 const visible=w=>["normal","maximized"].includes(w.state);
 const active=ws=>Object.values(ws).filter(visible).sort((a,b)=>b.zOrder-a.zOrder)[0]?.windowId||null;
 const ordered=ws=>Object.values(ws).filter(visible).sort((a,b)=>b.zOrder-a.zOrder).map(w=>w.windowId);
+const rectKeys=["x","y","width","height"];
+const validRect=b=>b&&rectKeys.every(k=>Number.isFinite(b[k]));
+const differs=(a,b)=>rectKeys.some(k=>a[k]!==b[k]);
+function reflow(item,size){
+ // A narrow display is a constraint, not a resize gesture. Retain the
+ // requested rectangles while clamped, including across a restart.
+ const {preferred, ...rest}=item;
+ const floating=["normal","closed"].includes(item.state)||item.state==="minimized"&&item.minimizedFrom!=="maximized";
+ const useBounds=floating&&!["left","right"].includes(item.snapTarget);
+ const bounds=useBounds&&validRect(preferred?.bounds)?preferred.bounds:item.bounds;
+ const restoreBounds=validRect(preferred?.restoreBounds)?preferred.restoreBounds:item.restoreBounds;
+ const next=WM.reflowWindow({...rest,bounds,restoreBounds},size);
+ const keep={};
+ if(useBounds&&validRect(bounds)&&differs(bounds,next.bounds))keep.bounds=bounds;
+ if(validRect(restoreBounds)&&differs(restoreBounds,next.restoreBounds))keep.restoreBounds=restoreBounds;
+ if(keep.bounds||keep.restoreBounds)next.preferred=keep;
+ return next;
+}
 function createLayout(size,restored=null){
  const windows={};let i=0;
  for(const id of Object.keys(APPS)){
@@ -15,8 +33,8 @@ function createLayout(size,restored=null){
    const prev=restored?.[id];
    const min={width:Math.min(wide?420:322,size.width),height:Math.min(270,size.height)};
    const base=WM.clampBounds(bounds,size,min);
-   const raw=prev?.windowId===id?prev:{...state,state:id==="lab"?"normal":"closed",bounds:base,restoreBounds:base};
-   windows[id]=WM.reflowWindow({...raw,minimumSize:min},size);
+   const raw=prev?.windowId===id?prev:{...state,state:restored==null&&id==="center"?"normal":"closed",bounds:base,restoreBounds:base};
+   windows[id]=reflow({...raw,minimumSize:min},size);
    i++;
  }
  return WM.normalizeZOrder(windows,active(windows));
@@ -36,7 +54,7 @@ function layout(ws,size,id,op,arg){
    return WM.normalizeZOrder(next,active(next));
  }
  if(!visible(original))next=layout(ws,size,id,"open");
- const item=next[id];
+ const {preferred,...item}=next[id];
  if(op==="maximize")next[id]=WM.toggleMaximize(item,size);
  else if(op==="left"||op==="right"){
    next[id]=WM.keyboardPlacement(item,"half-"+op,size);

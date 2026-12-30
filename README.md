@@ -4,7 +4,7 @@
 
 [Watch the making of HemlockOS](https://making-of-hemlockos.asputinkaiser.chatgpt.site) · [Windows guide](docs/hemlockos.md) · [macOS setup](docs/getting-started.md) · [Contributing](CONTRIBUTING.md)
 
-![HemlockOS desktop with the agent roster, app launcher and dock](docs/hemlockos/desktop.png)
+![HemlockOS Command Center with app pairs, the local agent roster and the Dock](docs/hemlockos/workspace.png)
 
 *Development workstation with three models staged. The source release includes the desktop and recorded studies. The model files stay on your machine.*
 
@@ -30,7 +30,7 @@ Run `npm.cmd run replay:os` in `dream-chat` for a read-only terminal example. A 
 
 | Surface | What you can inspect |
 | --- | --- |
-| **Desktop** | 18 apps, window tiling, workspace search, 100–200% app size, keyboard navigation and versioned drafts |
+| **Desktop** | [18 apps and reversible pairs](docs/hemlockos.md#pair-two-apps), workspace search, 100–200% app size, keyboard navigation and versioned drafts |
 | **Agents** | Parent and child tasks with separate grants, approval requests, cancellation and receipts |
 | **Plugins** | Calculator, Tables, Record lookup and a bounded physics simulator |
 | **Model Lab** | Source passages, repeated spans, token changes, projected scores and measured results where available |
