@@ -81,3 +81,52 @@ test("stdin contract returns offsets in the original file and never reads paths"
    const fail=cli(raw);a.equal(fail.status,2);a.equal(fail.ok,false);a.equal(fail.results,undefined);
  }
 });
+
+test("requiring the rare name recovers the sixth tied item with unchanged original offsets",()=>{
+ const records=Array.from({length:5},(_,i)=>note(i+1,"Parking spot 153 is used by Ravenridge."));
+ records.push(note(13,"Ravenswood has spot 718."));
+ const base={scope:"notes",mode:"terms",query:"Ravenswood parking spot",records};
+ const many=find(base);
+ a.equal(new Set(many.results.slice(0,10).map(h=>h.source.id)).size,5);
+ a.equal(many.results[10].source.id,13);
+ const focus=cli(JSON.stringify({...base,required:["ravenswood"]}));
+ a.equal(focus.status,0);a.equal(focus.matchingItems,1);
+ a.deepEqual(focus.termItems,[{term:"Ravenswood",items:1,required:true},
+   {term:"parking",items:5,required:false},{term:"spot",items:6,required:false}]);
+ a.deepEqual(focus.results.map(v=>[v.source.id,v.termsMatched,v.start,v.match]),[[13,2,0,"Ravenswood"]]);
+ a.equal(focus.results[0].after," has spot 718.");
+ a.equal(find({...base,required:["Ravenswood","parking"]}).matchingItems,0);
+});
+test("a required intersection may cross fields, preserves total rank and never counts repeats twice",()=>{
+ const x={scope:"threads",mode:"terms",query:"K K  CAR cart fox",
+   records:[{id:"c",output:"CAR CAR car",task:"K K K"},{id:"d",output:"🪶 K",task:"cart FOX K"},
+     {id:"e",output:null,task:"K fox"}],required:["K","car"]};
+ const r=find(x);a.equal(r.terms,4);a.equal(r.matchingItems,2);
+ a.deepEqual(r.termItems.map(v=>v.items),[3,2,1,2]);
+ a.deepEqual(r.results.map(h=>h.match),["car","K","K","CAR","CAR","car","K","K","K"]);
+ a.equal(r.results[0].termsMatched,4);a.equal(r.results[0].source.id,"d");
+ a.equal(r.results[2].start,3);
+ a.equal(find({...x,required:["fox","cart"]}).matchingItems,1);
+ a.equal(find({...x,required:["fox"]}).results.at(-1).field,"task");
+});
+test("reject unrelated, malformed, duplicate or ambiguous requirements and keep paging bound to the selection",()=>{
+ const x={...request,records:[note(1,"k bus ".repeat(29))],mode:"terms",query:"K bu bus"};
+ for(const required of ["K",null,{},[1],[null],["K","K"],["not"],[""],["K "],["K","bu","bus","bu"]]){
+   const r=find({...x,required});a.equal(r.code,"BAD_REQUIRED");a.equal(r.results,undefined);
+ }
+ a.equal(find({...request,required:[]}).code,"BAD_REQUIRED");
+ a.equal(find({...x,required:["K"],debug:true}).code,"BAD_REQUEST");
+ const r=find({...x,required:["K"]});
+ a(r.next);a.equal(find({...x,required:["K"],cursor:r.next}).results.length,9);
+ for(const required of [[],["bu"],["K","bus"]])
+   a.equal(find({...x,required,cursor:r.next}).code,"RESTART_SEARCH");
+ a.equal(find({...x,cursor:r.next}).code,"RESTART_SEARCH");
+});
+test("the desktop summary is per scan, and static punctuation stays literal",()=>{
+ const f=finder("{2} fox","terms",["{2}"]);
+ const a1=f.summary(),a2=f.summary(),row=note(1,"🪶 fox fox {2} {{2}","{2}");
+ const first=f.find(row,["body","title"],a1);
+ a.equal(first.first.start,11);
+ a.deepEqual(a1.map(t=>t.items),[1,1]);a.deepEqual(a2.map(t=>t.items),[0,0]);
+ a.deepEqual(f.occurrences(row,first).map(m=>m.start),[11,16,0]);
+});
