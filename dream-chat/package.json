@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "check:runtime": "node scripts/runtime-check.cjs",
+    "prebuild:os": "node scripts/runtime-check.cjs",
+    "prestart:os": "node scripts/runtime-check.cjs",
+    "predesktop": "node scripts/runtime-check.cjs",
     "os": "npm run build:os && npm run start:os",
     "start:os": "electron electron/station_start.cjs",
     "build:os": "vite build --config vite.station.js",
@@ -41,11 +45,11 @@
     "@fontsource/dm-sans": "^5.2.6",
     "@fontsource/newsreader": "^5.2.6",
     "@vitejs/plugin-react": "latest",
-    "concurrently": "latest",
-    "electron": "latest",
+    "concurrently": "10.1.0",
+    "electron": "45.8.3",
     "react": "latest",
     "react-dom": "latest",
     "three": "0.186.0",
-    "vite": "latest"
+    "vite": "8.4.6"
   }
 }

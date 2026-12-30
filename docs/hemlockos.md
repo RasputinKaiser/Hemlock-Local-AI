@@ -21,7 +21,7 @@ npm.cmd run replay:os
 npm.cmd run os
 ```
 
-npm and Electron need access to download dependencies on first use. After installation, the desktop loads its built files locally. You can reopen it with **Open HemlockOS.cmd** in the repository root. Use the original **Launch Hemlock.command** for Apple Silicon.
+npm and Electron need access to download dependencies on first use. If you have just pulled an update, run `npm.cmd run check:runtime` in `dream-chat`. If it reports a mismatch, close the app in that checkout and run `npm.cmd ci` there. The build and launcher check package versions before use. A clean install may download the matching Electron binary when it first opens. After installation, the desktop loads its built files locally. You can reopen it with **Open HemlockOS.cmd** in the repository root. Use the original **Launch Hemlock.command** for Apple Silicon.
 
 Open **Model Lab → Letter workshop** and compare two drafts. Check **Decisions** against the draft that was current at the time. Use **Rows** to see what changed and **Preflight** to check a proposed text span. A token prediction can be correct even when the continuation fails the brief.
 
@@ -148,6 +148,7 @@ Run these checks in `dream-chat`.
 | --- | --- |
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
+| `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
 | `npm.cmd run smoke:os` | Opens a real hidden desktop with a fresh profile, compares recorded drafts, checks phrase highlighting and clearing, opens a blind request and confirms the host rejects an unregistered action. |

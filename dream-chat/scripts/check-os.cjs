@@ -43,6 +43,7 @@ function doctor() {
     ({ name, filesPresent: staged, missingFiles: missing.length }));
   const dist = path.join(cwd, 'dist-os/os.html');
   return { ...status, platform: process.platform, node: process.versions.node,
+    runtime: require('./runtime-check.cjs').status(),
     compiled: fs.existsSync(dist), pinnedInspector: inspect, models,
     guardScriptPresent: fs.existsSync(path.join(cwd, '../../workstation/Get-CedarWorkstation.ps1')),
     notes: [

@@ -7,6 +7,7 @@ app.disableHardwareAcceleration();
 const file=path.resolve(__dirname,"../dist-os/os.html");
 const location=pathToFileURL(file).href;
 function createStation({profile,show=true,confirm,provider,training,qaClipboard,qaOperator}){
+  require("../scripts/runtime-check.cjs").assertElectron(process.versions.electron);
   const win=new BrowserWindow({show:false,width:1450,height:940,minWidth:400,minHeight:420,
     title:"HemlockOS",backgroundColor:"#102c29",autoHideMenuBar:true,
     webPreferences:{offscreen:!show,backgroundThrottling:show,sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:!show,
