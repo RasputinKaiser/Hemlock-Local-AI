@@ -7,10 +7,10 @@ import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/dm-mono/latin-400.css";
 import "@fontsource/newsreader/latin-500.css";
 import {WindowFrame} from "./Frame.jsx";
+import {coveredByFront} from "./exposure.js";
 import {WindowBoundary} from "../components/WindowBoundary.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {resizeWindow,moveWindow} from "../windowManager.js";
-import {nextWindowInCycle} from "../workspaceNavigation.js";
 import {META,Glyph,ModelIcon,models,Wallpaper,clock,shortDate} from "./Kit.jsx";
 import {Agents,Chat,Threads,live} from "./Agents.jsx";
 import {Cedar} from "./Cedar.jsx";
@@ -20,6 +20,8 @@ import {TestLab} from "./TestLab.jsx";
 import {Notebook,Plugins,Grove,Library,Journal,Control,Settings} from "./Utilities.jsx";
 import "./station.css";
 import "./review.css";
+import {Launcher} from "./Launcher.jsx";
+import "./access.css";
 import {Experiments,experimentMessage} from "./ExperimentDesk.jsx";
 
 const COMPONENTS={weights:ModelLab,center:Control,map:Control,lab:TestLab,chat:Chat,crew:Agents,threads:Threads,notebook:Notebook,
@@ -32,60 +34,20 @@ function Clock(){
  useEffect(()=>{const t=setInterval(()=>set(Date.now()),15000);return()=>clearInterval(t);},[]);
  return <time>{shortDate(now)}<b>{clock(now)}</b></time>;
 }
-function Launcher({s,open,dismiss}){
- const [query,search]=useState(""),[focus,choose]=useState(0);
- const grid=useRef(null),field=useRef(null);
- const term=query.trim().toLowerCase();
- const shown=Object.entries(s.apps).filter(([id,label])=>(label+" "+META[id][2]+" "+id).toLowerCase().includes(term));
- const selected=shown[focus];
- function clear(){search("");choose(0);field.current?.focus()}
- function keys(e){
-   if(e.nativeEvent.isComposing||e.key==="Process"||e.keyCode===229)return;
-   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();dismiss();return}
-   if(e.key==="Tab"){
-     const nodes=[...e.currentTarget.querySelectorAll("input,button")];
-     e.preventDefault();nodes[(nodes.indexOf(e.target)+(e.shiftKey?-1:1)+nodes.length)%nodes.length].focus();return;
-   }
-   const typed=e.target===field.current;
-   if(typed&&e.key==="Enter"&&selected){e.preventDefault();open(selected[0]);return}
-   if(!shown.length||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
-   if(typed&&query&&["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
-   const items=Array.from(grid.current.children);
-   const cols=items.filter(x=>x.offsetTop===items[0].offsetTop).length;
-   const at=typed?focus:items.indexOf(e.target);
-   const offset={ArrowRight:1,ArrowLeft:-1,ArrowUp:-cols,ArrowDown:cols,Home:-at,End:items.length-1-at}[e.key];
-   if(!Number.isInteger(offset)||at<0)return;
-   const next=(at+offset+items.length)%items.length;
-   e.preventDefault();
-   choose(next);if(!typed)items[next].focus({preventScroll:true});
-   items[next].scrollIntoView({block:"nearest",inline:"nearest"});
- }
- return <div className="shade" onPointerDown={dismiss}>
-  <section className="launcher" role="dialog" aria-modal="true" aria-label="All apps" onPointerDown={e=>e.stopPropagation()} onKeyDown={keys}>
-   <div className="search-box"><Icon name="search" size={19}/>
-    <input ref={field} autoFocus type="search" placeholder="Find an app…" aria-label="Find an app" aria-describedby="app-result"
-     value={query} onChange={e=>{search(e.target.value);choose(0);if(grid.current)grid.current.scrollTop=0}}/>
-    <kbd>Esc</kbd>
-   </div>
-   {shown.length?<><div className="app-grid" ref={grid}>{shown.map(([id,label],i)=>
-    <button key={id} data-picked={i===focus} onFocus={()=>choose(i)} onMouseMove={()=>{if(focus!==i)choose(i)}} onClick={()=>open(id)}><Glyph id={id} size={43}/>{label}
-      <small>{s.windows[id].state==="closed"?"":s.windows[id].state==="minimized"?"Minimized":"Open"}</small></button>)}</div>
-    <span id="app-result" role="status" className="launcher-read">{selected?.[1]} · {focus+1} of {shown.length}. Press Enter to open.</span></>
-    :<div className="launcher-empty"><p id="app-result" role="status">No matching app. Try a shorter name.</p><button onClick={clear}>Show all apps</button></div>}
-  </section>
- </div>;
-}
 function WorkspaceWidget({s,open}){
  const active=s.agentPool.filter(live);
- return <aside className="widget" aria-label="Workbench status">
+ return <section className="widget" aria-label="Workbench status">
   <div className="section-line"><strong>Local agents</strong><button onClick={()=>open("crew")} title="Open Agents" aria-label="Open Agents"><Icon name="chevronRight" size={15}/></button></div>
   {s.catalog.map(m=><button key={m.id} className="widget-model" onClick={()=>open("crew")}><ModelIcon id={m.id}/><span>{m.name}</span>
     <small>{s.progress?.agent===m.id?s.progress.phase:active.some(t=>t.agent===m.id&&t.review)?"Review":active.some(t=>t.agent===m.id)?"Queued":m.staged?"Staged":"Absent"}</small></button>)}
   <div className="widget-links"><button onClick={()=>open("activity")}><Icon name="activity" size={15}/>{active.length?active.length+(active.length===1?" live task":" live tasks"):"Activity"}</button><button onClick={()=>open("plugins")}><Icon name="apps" size={14}/>{Object.keys(s.plugins).length-s.disabled.length} plugins</button></div>
- </aside>;
+ </section>;
 }
 function Desktop(){
  const [s,update]=useState(null),[fault,warn]=useState(""),[menu,setMenu]=useState(null),[launcher,toggle]=useState(false);
+ const [jump,go]=useState(null),[dockStop,setDockStop]=useState("apps");
+ const remembered=useRef(new Map()),requestFocus=useRef(false),returnTo=useRef(null);
+ const consumed=useCallback(j=>go(current=>current===j?null:current),[]);
  const [snap,setSnap]=useState(null),canvas=useRef(null),pointer=useRef(null),opener=useRef(null),restore=useRef(null);
  const req=useCallback(async(op,input={},options={})=>{
    try{
@@ -112,20 +74,53 @@ function Desktop(){
    observer.observe(node);return()=>observer.disconnect();
  },[ready,req]);
  const arrange=useCallback((app,action="open",bounds)=>{
+   if(action==="open"||action==="focus")requestFocus.current=true;
    setMenu(null);toggle(false);return req("window",{app,action,bounds});
  },[req]);
- const open=useCallback(id=>arrange(id),[arrange]);
+ const open=useCallback((id,target)=>{
+   go(target?{...target,app:id}:null);
+   return arrange(id);
+ },[arrange]);
  const dismiss=useCallback(()=>{
    toggle(false);setMenu(null);
-   const el=restore.current;
+   returnTo.current=restore.current||opener.current;
    restore.current=null;
-   if(el?.isConnected&&el.getClientRects().length)el.focus({preventScroll:true});
-   else opener.current?.focus();
  },[]);
- const showApps=useCallback(e=>{
+ const showApps=useCallback((e,mode="apps")=>{
    restore.current=e?.currentTarget||document.activeElement;
-   setMenu(null);toggle(true);
+   setMenu(null);toggle(mode);
  },[]);
+ function focusApp(id,remember=true){
+   const body=canvas.current?.querySelector(".is-active .window-body");
+   if(!body)return opener.current?.focus();
+   const prior=remember&&remembered.current.get(id);
+   if(prior&&body.contains(prior)&&!prior.disabled&&prior.getClientRects().length)prior.focus();
+   else body.focus({preventScroll:true});
+ }
+ const last=useRef(undefined);
+ useLayoutEffect(()=>{
+   if(!s||menu||launcher)return;
+   const changed=last.current!==s.focus;
+   last.current=s.focus;
+   for(const id of remembered.current.keys())if(s.windows[id]?.state==="closed")remembered.current.delete(id);
+   const target=returnTo.current;
+   returnTo.current=null;
+   const move=requestFocus.current;
+   requestFocus.current=false;
+   if(target?.isConnected&&target.getClientRects().length&&!target.disabled){target.focus({preventScroll:true});return}
+   const active=document.activeElement;
+   if((changed||move||target||active===document.body&&s.focus)&&!active?.closest(".is-active .window-body")){
+     if(move||target||active===document.body||active.closest(".os-window")&&!active.closest(".is-active"))focusApp(s.focus);
+   }
+ },[s,menu,launcher]);
+ function cycleRegion(back){
+   const active=document.activeElement;
+   const regions=[()=>opener.current.focus()];
+   if(s.focus)regions.push(()=>focusApp(s.focus));
+   regions.push(()=>(document.querySelector(".dock button[data-app='"+s.focus+"']")||document.querySelector(".dock button"))?.focus());
+   const here=active.closest(".top")?0:active.closest(".dock")?regions.length-1:s.focus?1:0;
+   regions[(here+regions.length+(back?-1:1))%regions.length]();
+ }
  function menuKeys(e){
    const nodes=[...e.currentTarget.querySelectorAll('[role="menuitem"]')];
    const at=nodes.indexOf(e.target);
@@ -137,20 +132,43 @@ function Desktop(){
    e.preventDefault();nodes[(at+step+nodes.length)%nodes.length].focus();
  }
 
- useEffect(()=>{
+ useLayoutEffect(()=>{
    if(!s)return;
    const key=e=>{
      if(e.isComposing||e.keyCode===229||e.defaultPrevented)return;
      if(e.key==="Escape"){if(menu||launcher)dismiss();return;}
-     if(!e.ctrlKey&&!e.metaKey)return;
-     const k=e.key.toLowerCase();
-     if(k==="k"){e.preventDefault();if(launcher)dismiss();else showApps(menu?{currentTarget:restore.current}:undefined);return}
-     if(launcher)return;
-     if(k==="tab"){
-       e.preventDefault();const next=nextWindowInCycle(s.windows,s.focus);
-       if(next)arrange(next,"focus");return;
+     const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+     if(!launcher&&!menu&&!mod&&!e.altKey){
+       if(k==="f6"){e.preventDefault();cycleRegion(e.shiftKey);return}
+       if(k==="f1"){e.preventDefault();open("settings",{keyboard:true});return}
      }
-     if(!e.altKey)return;
+     if(!mod||e.altKey&&e.shiftKey)return;
+     if(k==="k"){e.preventDefault();if(launcher)dismiss();else showApps(menu?{currentTarget:restore.current}:undefined);return}
+     if(k==="p"&&e.shiftKey&&!e.altKey){
+       e.preventDefault();if(launcher)toggle("actions");else showApps(menu?{currentTarget:restore.current}:undefined,"actions");return;
+     }
+     if(k==="f"&&e.shiftKey&&!e.altKey){
+       e.preventDefault();if(launcher)toggle("workspace");else showApps(menu?{currentTarget:restore.current}:undefined,"workspace");return;
+     }
+     if(launcher||menu)return;
+     if(!e.altKey&&!e.shiftKey&&k==="n"&&["artifact","notebook","memory","dream"].includes(s.focus)){
+       e.preventDefault();
+       if(s.focus==="artifact")open("artifact",{newFile:true});
+       else open(s.focus==="memory"||s.focus==="dream"?"notebook":s.focus,{newNote:true});
+       return;
+     }
+     if(!e.altKey&&k==="r"&&e.shiftKey){e.preventDefault();open("crew",{review:true});return}
+     if(k==="tab"&&!e.altKey){
+       e.preventDefault();requestFocus.current=true;
+       req("cycle",{backward:e.shiftKey});return;
+     }
+     if(!e.altKey){
+       if(["+","=","-","0"].includes(k)){
+         e.preventDefault();
+         req("scale",{step:k==="0"?0:k==="-"?-1:1});
+       }
+       return;
+     }
      if(k==="d"){e.preventDefault();req("desktop");return;}
      const op={arrowleft:"left",arrowright:"right",arrowup:"maximize",arrowdown:"restore",m:"minimize",w:"close"}[k];
      if(op&&s.focus){e.preventDefault();if(op==="maximize"&&s.windows[s.focus].state==="maximized")return;arrange(s.focus,op);}
@@ -213,33 +231,40 @@ function Desktop(){
  if(!s)return <div className="startup" role="status">{fault||"Opening HemlockOS…"}</div>;
  const running=s.agentPool.filter(live),pending=running.filter(t=>t.review).length;
  const dock=[...PINNED,...Object.keys(s.apps).filter(k=>!PINNED.includes(k)&&s.windows[k].state!=="closed")];
- return <main className={"station "+s.settings.wallpaper+(s.settings.reduced?" still":"")}>
+ const blocked=!!(launcher||menu),dockTarget=dock.includes(dockStop)?dockStop:"apps";
+ return <main className={"station "+s.settings.wallpaper+(s.settings.reduced?" still":"")+(s.settings.contrast?" high-contrast":"")}
+   style={{"--reading-scale":s.settings.scale/100}}>
+  <div className="launcher-read" role="status" aria-atomic="true">{s.apps[s.focus]||"Desktop"} · {s.settings.scale}%{pending?" · "+pending+" pending reviews":""}</div>
+  {!s.focus&&<h1 className="launcher-read">HemlockOS desktop</h1>}
   <Wallpaper/>
-  <header className="top">
-   <button className="brand" onClick={showApps} aria-haspopup="dialog" aria-expanded={launcher} aria-label="Open launcher" ref={opener}><Icon name="tree" size={22}/>Hemlock<b>OS</b></button>
+  <div className="top" role="group" inert={blocked} aria-label="System bar">
+   <button className="brand" onClick={showApps} aria-haspopup="dialog" aria-expanded={!!launcher} aria-label="Open launcher" ref={opener}><Icon name="tree" size={22}/>Hemlock<b>OS</b></button>
    <span className="divider"/><button className="focused-name" onClick={e=>s.focus?menuAt(s.focus,e.currentTarget):showApps(e)}>{s.apps[s.focus]||"Desktop"}</button>
-   <button className="top-search" aria-label="Find apps" aria-keyshortcuts="Control+k" aria-haspopup="dialog" onClick={showApps}><Icon name="search" size={14}/><span>Find apps</span><kbd>Ctrl K</kbd></button>
+   <button className="top-search" aria-label="Find apps, files and shortcuts" aria-keyshortcuts="Control+k Control+Shift+f" aria-haspopup="dialog" onClick={showApps}><Icon name="search" size={14}/><span>Search</span><kbd>Ctrl K</kbd></button>
    <span className="space"/>
    {s.fixture&&s.agentPool.length>0&&<span className="fixture-tag">Scripted control</span>}
-   <button className={"status"+(pending?" needs-review":"")} onClick={()=>open("crew")}><i className="lamp"/>{pending?"Review "+pending:running.length?running.length+(running.length===1?" task":" tasks"):s.mode==="idle"?"Local":s.mode}</button>
+   <button className={"status"+(pending?" needs-review":"")} onClick={()=>open("crew",pending?{review:true}:undefined)}><i className="lamp"/>{pending?"Review "+pending:running.length?running.length+(running.length===1?" task":" tasks"):s.mode==="idle"?"Local":s.mode}</button>
    <button className="show" aria-label={s.canRestore?"Restore windows":"Show desktop"} title="Show desktop · Ctrl + Alt + D" onClick={()=>req("desktop")}><Icon name={s.canRestore?"windows":"desktop"} size={16}/></button>
    <button className="tray" aria-label="Open settings" onClick={()=>open("settings")}><Icon name="settings" size={16}/></button>
    <Clock/>
-  </header>
-  <section ref={canvas} className="canvas" aria-label="Desktop" onPointerDown={e=>{if(e.target===e.currentTarget)setMenu(null);}}>
+  </div>
+  <section ref={canvas} inert={blocked} onFocusCapture={e=>{
+     const frame=e.target.closest(".os-window");
+     if(frame&&e.target.closest(".window-body")&&!e.target.matches(".window-body"))remembered.current.set(frame.dataset.windowId,e.target);
+   }} className="canvas" aria-label="Desktop" onPointerDown={e=>{if(e.target===e.currentTarget)setMenu(null);}}>
    <WorkspaceWidget s={s} open={open}/>
    <div className="shortcuts">{["artifact","notebook","lab"].map(id=><button key={id} onClick={()=>open(id)}><Glyph id={id} size={42}/>{s.apps[id]}</button>)}</div>
    {Object.entries(s.windows).map(([id,w])=>{
      if(w.state==="closed")return null;
      const App=COMPONENTS[id],hidden=w.state==="minimized";
      return <div key={id} hidden={hidden} className="app-wrap">
-      <WindowFrame windowState={hidden?{...w,state:"normal"}:w} active={s.focus===id}
+      <WindowFrame windowState={hidden?{...w,state:"normal"}:w} active={s.focus===id} covered={s.focus!==id&&coveredByFront(s.windows,id)}
        meta={{label:s.apps[id],icon:META[id][0]}}
        onFocus={k=>arrange(k,"focus")} onDragStart={drag} onResizeStart={drag}
        onMinimize={k=>arrange(k,"minimize")} onMaximize={k=>arrange(k,"maximize")} onClose={k=>arrange(k,"close")} onActions={menuAt}
        onResize={(k,edge,dx,dy)=>arrange(k,"bounds",resizeWindow(w,edge,dx,dy,{width:canvas.current.clientWidth,height:canvas.current.clientHeight}).bounds)}>
        <WindowBoundary label={s.apps[id]} windowId={id}><React.Suspense fallback={<div role="status" className="page">Opening {s.apps[id]}…</div>}>
-         <App s={s} req={req} open={open} id={id}/>
+         <App s={s} req={req} open={open} id={id} jump={jump?.app===id&&s.focus===id?jump:null} consumed={consumed}/>
        </React.Suspense></WindowBoundary>
       </WindowFrame>
      </div>;
@@ -247,16 +272,23 @@ function Desktop(){
    {snap&&<div className={"snap "+snap}/>}
   </section>
 
-  <div className="dock-space">
-   <nav className="dock" aria-label="Dock" onWheel={e=>{if(!e.deltaX)e.currentTarget.scrollLeft+=e.deltaY;}} onKeyDown={e=>{
-      if(!["ArrowLeft","ArrowRight"].includes(e.key))return;
-      const items=[...e.currentTarget.querySelectorAll("button")];items[(items.indexOf(e.target)+(e.key==="ArrowRight"?1:-1)+items.length)%items.length].focus();
+  <div className="dock-space" inert={blocked}>
+   <nav className="dock" aria-label="Dock" aria-description="Use Left and Right to move between apps. Use Enter to open or minimize." onFocus={e=>setDockStop(e.target.dataset.app||"apps")} onWheel={e=>{if(!e.deltaX)e.currentTarget.scrollLeft+=e.deltaY;}} onKeyDown={e=>{
+      if(e.ctrlKey||e.altKey||e.metaKey)return;
+      if(["ContextMenu","F10"].includes(e.key)&&e.target.dataset.app&&(e.key!=="F10"||e.shiftKey)){
+        e.preventDefault();menuAt(e.target.dataset.app,e.target);return;
+      }
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+      e.preventDefault();
+      const items=[...e.currentTarget.querySelectorAll("button")];
+      const next=e.key==="Home"?0:e.key==="End"?items.length-1:(items.indexOf(e.target)+(e.key==="ArrowRight"?1:-1)+items.length)%items.length;
+      items[next].focus();
     }}>
-    <button title="All apps · Ctrl + K" className="dock-app" aria-label="All apps" aria-haspopup="dialog" onClick={showApps}><Glyph id="" size={44}/><span>Apps</span></button>
+    <button tabIndex={dockTarget==="apps"?0:-1} title="All apps · Ctrl + K" className="dock-app" aria-label="All apps" aria-haspopup="dialog" onClick={showApps}><Glyph id="" size={44}/><span>Apps</span></button>
     <i className="divider"/>
     {dock.map(id=>{
      const state=s.windows[id].state,focused=s.focus===id;
-     return <button key={id} className={"dock-app "+state+(focused?" focused":"")} aria-pressed={focused} data-app={id} aria-label={s.apps[id]+" · "+(focused?"focused":state)} title={s.apps[id]}
+     return <button key={id} tabIndex={dockTarget===id?0:-1} className={"dock-app "+state+(focused?" focused":"")} aria-pressed={focused} data-app={id} aria-label={s.apps[id]+" · "+(focused?"focused":state)} title={s.apps[id]}
         onContextMenu={e=>{e.preventDefault();menuAt(id,e.currentTarget);}}
         onClick={()=>arrange(id,focused?"minimize":"open")}>
        <Glyph id={id} size={44}/>{id==="crew"&&running.length>0&&<b>{pending?"!":running.length}</b>}
@@ -270,8 +302,8 @@ function Desktop(){
     {[["open","Bring to front"],["left","Tile left"],["right","Tile right"],["maximize","Toggle maximize"],["restore","Restore size"],["minimize","Minimize"],["close","Close window"]].map(([key,label])=>
       <button key={key} role="menuitem" tabIndex={-1} autoFocus={key==="open"} onClick={()=>arrange(menu.id,key)}>{label}</button>)}
   </div></div>}
-  {launcher&&<Launcher {...{s,open,dismiss}}/>}
-  {(fault||s.settingsNotice)&&<div className="toast" role="alert">{fault||s.settingsNotice}<button onClick={()=>{warn("");req("dismiss");}}>Dismiss</button></div>}
+  {launcher&&<Launcher key={launcher} initial={launcher} {...{s,open,dismiss}}/>}
+  {(fault||s.settingsNotice)&&<div className="toast" role="alert" inert={blocked}>{fault||s.settingsNotice}<button onClick={()=>{warn("");req("dismiss");}}>Dismiss</button></div>}
  </main>;
 }
 createRoot(document.getElementById("root")).render(<Desktop/>);

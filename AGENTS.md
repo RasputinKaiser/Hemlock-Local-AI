@@ -7,7 +7,7 @@ paths, budgets, receipts. The model supplies intent and action selection.
 
 ## Windows desktop
 
-- The Windows entry is `dream-chat/electron/station_start.cjs`. Use the Node scripts in `dream-chat/package.json` for `verify:os`, `smoke:os` and `replay:os`.
+- The Windows entry is `dream-chat/electron/station_start.cjs`. Use the Node scripts in `dream-chat/package.json` for `verify:os`, `smoke:os`, `smoke:access` and `replay:os`. The accessibility check sends real keyboard events to a hidden Electron window and uses a scripted provider.
 - The renderer lives in `src/station`. Keep its narrow preload separate from the older macOS app described below. Keep private profiles, generated row data, raw archives, checkpoint files and the workstation operator outside Git.
 - Review `docs/hemlockos.md` before changing any pinned material. Keep recorded, scripted, projected and live results distinct. Thread-specific grants apply even when multiple agents share a workspace.
 

@@ -22,13 +22,15 @@ Electron may download its desktop runtime on first use. After installation, you 
 
 Press **Ctrl + K**, open **Model Lab** and select **Letter workshop**. Compare the two drafts, then switch to **Decisions** to check which text the reviewer actually quoted. The recordings expose a case where a proposed change relied on words missing from the active draft.
 
+For a hands-on edit, open **Files**, save a short draft, and choose **Check repeats**. You can jump directly to either copy of a sentence. **Agent review** prepares a task for a single saved file. Review the proposed change before saving it, then compare versions. [Follow the keyboard walkthrough](docs/hemlockos.md#edit-and-review-a-file).
+
 ### Replay the agent workflow
 
 Run `npm.cmd run replay:os` in `dream-chat` for a read-only terminal example. A scripted Qwen parent sends Maple and Liquid 3 separate questions about the same experiment. The host checks permissions and returns the two observations before the parent compares drafts. All three reads use recorded data. The script makes zero model calls.
 
 | Surface | What you can inspect |
 | --- | --- |
-| **Desktop** | 18 apps, window tiling, app search, notes, versioned files and task history |
+| **Desktop** | 18 apps, window tiling, workspace search, 100–200% app size, keyboard navigation and versioned drafts |
 | **Agents** | Parent and child tasks with separate grants, approval requests, cancellation and receipts |
 | **Plugins** | Calculator, Tables, Record lookup and a bounded physics simulator |
 | **Model Lab** | Source passages, repeated spans, token changes, projected scores and measured results where available |

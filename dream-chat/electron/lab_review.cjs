@@ -9,14 +9,24 @@ const {randomUUID}=require("node:crypto");
 
 const stories=require("./story/keep.cjs");
 const incidents=require("./private_grants.cjs");
-const mutable=new Set([stories.keep,"model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
+const files=require("./file_tools.cjs");
+const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
 const purpose={
  "desktop.inspect":"Inspect a window's current state.","desktop.tile":"Move the specified app only.",
  "notebook.add":"Append a new note with exact requested content.","library.read":"Look up a named record before using its data.",
  "tables.stats":"Read a saved CSV file to compute count, sum, mean, min and max.",
  "calculator.subtract":"Return a minus b.","calculator.add":"Return a plus b.",
+ "files.check":"Check repetition at the current version. Optionally supply expected with line and copies. Counts need interpretation.",
+ "files.search":"Find a case-sensitive literal in saved files. Use next as offset to continue.",
+ "files.locate":"Count exact occurrences including overlaps. Use next as offset for more positions. For context use files.read at the start position.",
+ "files.history":"List revisions newest first. Use nextBefore as before to continue.",
+ "files.revision":"Read one saved version. Use next as offset to continue.",
+ "files.compare":"Compare two versions. The changed span can include unchanged text. Use files.revision if clipped.",
+ "files.replace":"Ask to replace one unique exact match from a page you read. Use latest version as base. A blank replacement removes it.",
  "files.write":"Append text as a new version. Use the current base version, or 0 for new.",
- "notebook.read":"Read a saved note by number.","lab.result":"Read one measured case. First index is 1."
+ "files.list":"List files. If next is a number, call again with that offset. Start over if the list changed.",
+ "notebook.list":"List notes. If next is a number, call again with that offset. Start over if the list changed.",
+ "notebook.read":"Read a saved note by number. If next is a number, repeat with id and that offset.","lab.result":"Read one measured case. First index is 1."
 };
 function signature(k){
  if(k.startsWith("model."))return k+" "+ACTIONS[k];
@@ -26,9 +36,10 @@ function signature(k){
    else if(field==="app")type="app ID";
    else if(field==="agent")type="model ID";
    else if(field==="input")type="numeric fields";
-   else if(["id","base","index"].includes(field)&&type==="number")type="integer";
+   else if(["id","base","index","version","from","to"].includes(field)&&type==="number")type="integer";
    return field+": "+type;
  });
+ if(["files.list","notebook.list","notebook.read","files.search","files.locate","files.revision","files.read"].includes(k))entries.push("offset?: integer");
  return k+"("+entries.join(", ")+")"+(purpose[k]?" "+purpose[k]:"");
 }
 function typedMessages(messages){
@@ -49,7 +60,7 @@ class ReviewPool extends AgentPool{
    this.contextStamp=options.contextStamp||(()=>"");
  }
  async command(t,a){
-   if(!(exact(a,"command","input")&&mutable.has(a.command)&&permitted(a.command,t.permissions,a.command===stories.keep?t:null))){
+   if(!(exact(a,"command","input")&&mutable.has(a.command)&&permitted(a.command,t.permissions,t))){
      const result=await super.command(t,a);
      if(!terminal(t)&&!incidents.has(t)&&!incidents.isCommand(a.command)){
        t.sources??=[];
@@ -58,8 +69,8 @@ class ReviewPool extends AgentPool{
        if(result.ok){
          const value=canonical(result.value);
          source.preview=value.length>640?value.slice(0,640)+"…":value;
-         if(["files.read","tables.stats"].includes(a.command)){
-           source.file=result.value.name;source.revision=result.value.version;
+         if(files.handles(a.command)&&a.command!=="files.search"||a.command==="tables.stats"){
+           source.file=result.value.name;source.revision=result.value.current??result.value.version;
          }
        }
        t.sources.push(source);
@@ -67,7 +78,19 @@ class ReviewPool extends AgentPool{
      return result;
    }
    await this.resumePoint(t);
-   const ticket=randomUUID(),stamp=this.contextStamp(a,t);
+   let stamp;
+   try{stamp=this.contextStamp(a,t)}
+   catch(e){
+     // No ticket or action on a fixable input error. Only the agent may
+     // choose to inspect the file or try again within its original turn limit.
+     if(a.command==="files.replace"&&["NO_CHANGE","NO_MATCH","AMBIGUOUS_MATCH","READ_MATCH_FIRST"].includes(e.message)){
+       const code=e.message;
+       this.record(t.agent,a.command,code,"not submitted");
+       return {ok:false,code,value:null};
+     }
+     throw e;
+   }
+   const ticket=randomUUID();
    let release;
    const answer=new Promise(resolve=>{release=resolve;});
    this.pending.set(ticket,{task:t.id,release,stamp});
@@ -125,6 +148,7 @@ function stamp(h,a,t){
    if(!Object.hasOwn(h.windows,v?.app))throw Error("Unknown window");
    const w=h.windows[v.app];return canonical([w.state,w.bounds]);
  }
+ if(k==="files.replace")return files.stamp(h,t,v);
  if(k==="files.write")return String(h.documents.find(d=>d.name.toLowerCase()===String(v?.name).toLowerCase())?.versions.length||0);
  if(k==="notebook.add")return String(h.data.notes.length);
  if(k==="memory.pin"||k==="review.submit")return canonical([h.pinned,h.reviewed]);

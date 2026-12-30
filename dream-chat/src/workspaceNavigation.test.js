@@ -68,3 +68,24 @@ test("dock badges derive from task status, dream state, and unseen artifact revi
   assert.deepEqual(dockActivityBadges("artifact", { unseenEvents: [{ type: "task.updated", payload: {} }] }), []);
   assert.deepEqual(dockActivityBadges("map", { taskStatus: "running", isDreaming: true, unseenEvents: revisionEvents }), [], "other windows stay unbadged");
 });
+
+test("window cycling is reversible even with desktop-only apps and changing z-order", () => {
+ const windows = { artifact:{state:"normal",zOrder:1}, crew:{state:"normal",zOrder:2}, plugins:{state:"minimized",zOrder:3}, weights:{state:"maximized",zOrder:4} };
+ for (const id of ["weights","crew","artifact"]) {
+   const next=nextWindowInCycle(windows,id);
+   assert.notEqual(next,"plugins");
+   assert.equal(nextWindowInCycle({...windows,[next]:{...windows[next],zOrder:42}},next,true),id);
+ }
+});
+
+test("only occluded windows require an activation click, and exact split tiles share their edge", async () => {
+ const {coveredByFront}=await import("./station/exposure.js");
+ const a={state:"normal",zOrder:1,bounds:{x:0,y:10,width:480,height:560}};
+ const b={...a,zOrder:2,bounds:{...a.bounds,x:480}};
+ const c={...a,zOrder:3,bounds:{...a.bounds,x:479}};
+ assert.equal(coveredByFront({a,b},"a"),false);
+ assert.equal(coveredByFront({a,c},"a"),true);
+ assert.equal(coveredByFront({a,c},"c"),false);
+ assert.equal(coveredByFront({a,b:{...b,state:"maximized"}},"a"),true);
+ assert.equal(coveredByFront({a,c:{...c,state:"minimized"}},"a"),false);
+});

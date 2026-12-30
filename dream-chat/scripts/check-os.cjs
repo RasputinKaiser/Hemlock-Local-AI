@@ -20,7 +20,8 @@ function check() {
   const prepared = ['electron/activation-ledger.json', 'electron/model_vocab.json'];
   const core = assets.filter(file => !prepared.includes(file));
   if (core.length !== 24 || Object.keys(APPS).length !== 18 || Object.keys(PLUGINS).length !== 4 ||
-      Object.keys(ACTIONS).length !== 69) throw Error('OS manifest changed. Review asset and app counts.');
+      Object.keys(ACTIONS).length !== 76 ||
+      !['search','locate','history','revision','compare','check','replace'].every(k => Object.hasOwn(ACTIONS, 'files.' + k))) throw Error('OS manifest changed. Review asset and app counts.');
   core.forEach(frozen.file);
   exact(path.join(cwd, 'lab-fixtures/contrast-features.json'), '14aea3caae5413c57812f999de91239925b2b6c43531ab7b3e1d3af440410193');
   exact(path.join(host, 'model_lab.py'), 'ff0f988f84ec6511b8fe4b373114d7c39bbdaa1c2388b28fef8d514f53af3065');
