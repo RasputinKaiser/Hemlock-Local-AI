@@ -4,6 +4,7 @@
 const {ReviewPool,mutable}=require("./lab_review.cjs");
 const {terminal}=require("./lab_agent_pool.cjs");
 const {rejectReply}=require("./reject_reply.cjs");
+const direct=require("./direct_file.cjs");
 const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
@@ -51,6 +52,7 @@ class DeskPool extends ReviewPool{
  }
  async inferOne(t){
    const reply=await super.inferOne(t);
+   direct.observed(t);
    // Retain the actual turn, but never treat a late answer as current.
    this.checkReading(t);
    return reply;
@@ -68,8 +70,9 @@ class DeskPool extends ReviewPool{
    try{
      for(const [index,row] of rows.entries()){
        this.start(row);
-       const t=planned[index],b=row.fileBinding;
+       const t=planned[index],b=row.attachment||row.fileBinding;
        t.reading={id,index:index+1,total:rows.length,mode,name:b.name,version:b.version,hash:b.hash};
+       if(row.attachment)direct.install(t,row.attachment);
        this.checkReading(t);
        t.phase="scheduled";
      }

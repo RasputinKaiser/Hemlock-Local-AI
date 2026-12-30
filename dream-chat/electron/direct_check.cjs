@@ -1,0 +1,53 @@
+"use strict";
+// Real keyboard and renderer. No native inference or system confirmation.
+const a=require("node:assert/strict");
+const {header}=require("./direct_file.cjs");
+module.exports=async({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,poll,name,original})=>{
+ await state.command("tool",{command:"files.write",input:{name,text:original,base:0}});
+ const task="Which sound repeats? Quote it.",answer='“The horn sounded.”';
+ const packet=task+"\n\nAttached file · "+name+" · v1\n"+original;
+ let authorizations=0,requests=0;
+ state.confirm=async(title,detail)=>{
+   a.equal(title,"Start a direct file review?");
+   a.ok(detail.includes(name+" · v1 · "+Buffer.byteLength(packet)+" bytes"));
+   a.ok(detail.includes("No tools")&&detail.endsWith(task));
+   a.doesNotMatch(detail,/horn/);return ++authorizations===2;
+ };
+ state.provider=async(agent,messages,cap)=>{
+   a.equal(++requests,1);a.equal(agent,"qwen4");a.equal(cap,192);
+   a.deepEqual(messages,[{role:"system",content:header},{role:"user",content:packet}]);
+   return {text:answer,finish:"stop",outputTokens:9,promptTokens:94,elapsedMs:2};
+ };
+ await open("Files","artifact");await activate(".file-list button",name);await key("4","alt");
+ await activate(".file-options button","Read directly");
+ await wait(focus+'.matches(".read-form h2")',"direct focus");
+ await tabTo(elem('.read-models input[value="qwen4"]'),"choose a single reader");await key("Space");
+ await tabTo(elem(".read-question textarea"),"your question");
+ await key("A","control");await insert(task);
+ await activate(".attachment-preview summary");
+ await wait(elem(".attachment-preview pre")+".textContent==="+JSON.stringify(packet),"exact message");
+ ok("preview shows the complete attached message");
+ await activate(".read-form button.primary","Review access");
+ await wait(elem(".read-hint")+'.innerText.includes("No reviews started")',"declined");
+ a.equal(requests,0);a.equal(state.pool.jobs.size,0);a.equal(authorizations,1);
+ await wait(focus+'.matches(".read-form button.primary")',"focus after decline");
+ a.equal(await js(elem(".read-question textarea")+".value"),task);
+ ok("decline preserves the question and does not dispatch");
+ await setting("scale",200);win.setContentSize(400,645);await delay(275);
+ await activate(".read-form button.primary","Review access");
+ await wait(focus+'.matches(".comparison h1")',"result heading");
+ await poll(()=>!state.pool.busy(),"settled");
+ await wait(elem(".read-response")+'?.innerText.includes("Full text in the initial call")',"attachment receipt");
+ a.equal(await js(elem(".read-response p")+".innerText"),answer);
+ a.equal(await js('[".comparison",".read-response",".read-columns"].every(q=>{const n=document.querySelector(q);return n.scrollWidth<=n.clientWidth+1})'),true);
+ ok("one attached call at 200 percent");
+ await activate(".quoted-source summary");await activate(".quoted-source button");
+ await wait(focus+'.matches(".quoted-source mark")',"quote");
+ a.equal(await js(focus+".textContent"),"The horn sounded.");
+ await activate(".review-logs .thread-row > summary");
+ await wait(elem(".review-logs .file-proof")+'?.innerText.includes("No tools")',"attachment details");
+ a.equal(await js(elem(".review-logs .file-proof")+'.querySelector("table")===null'),true);
+ ok("quote and receipt stay distinct from file tools");
+ a.equal(state.archive.length,1);a.equal(state.archive[0].fixture,true);
+ return {authorizations,requests};
+};

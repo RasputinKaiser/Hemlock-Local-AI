@@ -1,6 +1,7 @@
 // Shared renderer and host summary. Export typed observations only. Never
 // propagate arbitrary strings, names, prompts, arguments or private text.
 import {replyFailure} from "./replyFailures.js";
+import {budget} from "./attachment.js";
 const stages=["none","partial","complete"];
 const version=n=>Number.isSafeInteger(n)&&n>=1;
 const ended=["complete","cancelled","failed"];
@@ -13,7 +14,20 @@ function page(v){
 }
 function fileFacts(t,effects){
  const p=t.fileProof;
- if(p?.schema!==1||!["edit","review","compare"].includes(p.kind)||!Array.isArray(effects))return null;
+ if(p?.schema!==1||!Array.isArray(effects))return null;
+ if(p.kind==="direct"){
+   const v=p.source,turn=t.turns?.[0];
+   if(t.mode!=="direct"||t.reading?.delivery!=="direct"||t.parent||t.thread||t.studyProfile||
+      !version(v?.version)||v.version!==t.reading.version||!version(v.bytes)||v.bytes>budget||
+      !["complete","none"].includes(v.inPrompt)||p.saved!==null||effects.length||
+      !Array.isArray(t.turns)||t.turns.length>1||!Array.isArray(t.children)||t.children.length)return null;
+   if(v.inPrompt==="complete"&&(!version(turn?.promptTokens)||!Number.isSafeInteger(turn.outputTokens)||
+      turn.outputTokens<0||turn.outputTokens>192||turn.outputTokens+turn.promptTokens>4096))return null;
+   if(t.phase==="complete"&&(v.inPrompt!=="complete"||turn.finish!=="stop"||typeof t.output!=="string"||
+      !t.output.trim()||turn.text!==t.output))return null;
+   return {kind:"direct",source:{version:v.version,bytes:v.bytes,inPrompt:v.inPrompt},saved:null,label:null,conflict:false};
+ }
+ if(t.mode==="direct"||t.reading?.delivery!==undefined||!["edit","review","compare"].includes(p.kind))return null;
  const source=page(p.source),saved=page(p.saved);
  if(!source||p.saved!==null&&!saved)return null;
  if(saved&&(p.kind!=="edit"||saved.version!==source.version+1||effects.length!==1||
@@ -37,10 +51,11 @@ export function timings(turns){
  return result;
 }
 function group(r,file){
- if(!r||file?.kind!=="review"||r.version!==file.source.version||
+ const direct=file?.kind==="direct";
+ if(!r||!direct&&file?.kind!=="review"||r.version!==file.source.version||
     typeof r.id!=="string"||!/^[a-f0-9]{32}$/.test(r.id)||!["models","files"].includes(r.mode)||
-    ![2,3].includes(r.total)||!Number.isInteger(r.index)||r.index<1||r.index>r.total)return null;
- return {id:r.id,index:r.index,total:r.total,mode:r.mode,version:r.version};
+    !(direct&&r.mode==="models"?[1,2,3]:[2,3]).includes(r.total)||!Number.isInteger(r.index)||r.index<1||r.index>r.total)return null;
+ return {id:r.id,index:r.index,total:r.total,mode:r.mode,version:r.version,...(direct?{delivery:"direct"}:{})};
 }
 function checkedQuotes(t,file){
  const p=t.reading?.quotes;
@@ -57,7 +72,8 @@ export function taskOutcome(t){
  const changes=Array.isArray(t.effects)?t.effects.length:null;
  const flags=[];
  if(file?.conflict)flags.push("labelConflict");
- if(t.fileProof&&!file)flags.push("inconsistent");
+ if((t.fileProof||t.mode==="direct")&&!file)flags.push("inconsistent");
+ if(file?.kind==="direct"&&terminal&&file.source.inPrompt==="none")flags.push("noAttachment");
  if(file?.saved&&terminal&&file.saved.inPrompt!=="complete")flags.push("checkSaved");
  if((file?.kind==="edit"||file?.kind==="review")&&terminal&&file.source.inPrompt==="none")flags.push("noSourcePage");
  if(phase==="failed")flags.push("failed");
@@ -80,16 +96,17 @@ export function reviewFacts(archive,member){
  const entries=[],names=new Set(),agents=new Set(),positions=new Set(),ids=new Set();
  for(const t of rows){
    const r=taskOutcome(t),g=r.reading;
-   if(!g||g.mode!==first.mode||g.total!==first.total||r.phase==="pending"||positions.has(g.index)||
+   if(!g||g.mode!==first.mode||g.delivery!==first.delivery||g.total!==first.total||r.phase==="pending"||positions.has(g.index)||
       t.task!==member.task||t.studyProfile!==member.studyProfile||!["maple","liquid3","qwen4"].includes(t.agent)||
       typeof t.id!=="string"||!/^[0-9a-f-]{36}$/.test(t.id)||ids.has(t.id)||
       typeof t.reading.name!=="string"||!t.reading.name)return null;
    agents.add(t.agent);names.add(t.reading.name);positions.add(g.index);ids.add(t.id);
-   if(g.mode==="models"&&g.version!==first.version)return null;
+   if(g.mode==="models"&&(g.version!==first.version||t.reading.hash!==member.reading.hash))return null;
    entries.push({id:t.id,index:g.index,version:g.version,agent:t.agent,phase:r.phase,session:r.session,
      fixture:r.fixture,...(r.failure?{failure:r.failure}:{}),quotes:r.quotes,coverage:r.file.source.inPrompt,calls:r.timing?.calls??null});
  }
  if(first.mode==="models"?names.size!==1||agents.size!==rows.length:agents.size!==1||names.size!==rows.length)return null;
  return {schema:1,id:first.id,mode:first.mode,total:first.total,missing:first.total-entries.length,
+   ...(first.delivery?{delivery:first.delivery}:{}),
    entries:entries.sort((a,b)=>a.index-b.index)};
 }

@@ -14,7 +14,7 @@ export function FailureNote({r,t,compact=false}){
   <p>{reason.message}</p>
   {r.changes>0&&<p><strong>Check the earlier actions before trying again.</strong></p>}
   {compact?<details>
-    <summary>Why this stopped</summary>
+    <summary>{t.mode==="direct"&&raw?"Show incomplete reply":"Why this stopped"}</summary>
     <p>{reason.hint}</p>
     {t.mode!=="chat"&&typeof raw==="string"&&<pre dir="auto">{raw||"[empty content]"}</pre>}
    </details>:<p>{reason.hint}</p>}

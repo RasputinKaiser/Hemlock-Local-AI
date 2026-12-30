@@ -11,6 +11,7 @@ const labDesk=require("./experiment.cjs");
 const {terminal}=require("./agent_pool.cjs");
 const fileTools=require("./file_tools.cjs");
 const reviewSet=require("./review_set.cjs");
+const direct=require("./direct_file.cjs");
 const chatContext=require("./chat_context.cjs");
 const quotes=require("./review_quotes.cjs");
 const {stamp,verifyApproval}=require("./lab_review.cjs");
@@ -87,7 +88,7 @@ class Station{
    }
    this.enabled=true;this.running=null;this.mode="idle";this.backend=null;
    this.saved=new Set();this.provider=provider;this.version=0;this.refreshSummary();
-   this.pool=new DeskPool({current:t=>this.enabled&&fileTools.current(this,t),infer:(...args)=>this.infer(...args),
+   this.pool=new DeskPool({current:t=>this.enabled&&(direct.has(t)?direct.current(this,t):fileTools.current(this,t)),infer:(...args)=>this.infer(...args),
      record:(...args)=>this.record(...args),contextStamp:(a,t)=>stamp(this,a,t),
      execute:async(a,t)=>{
        if(a.command==="training.status"){
@@ -248,6 +249,7 @@ class Station{
      msgs=[{...msgs[0],content:msgs[0].content+note},...msgs.slice(1)];
    }
    incidents.validateDispatch(this,task);
+   direct.check(this,task,agent,msgs,limit);
    if(this.provider){
      if(task)task.fixture=true;
      return this.provider(agent,msgs,limit,id);
@@ -263,6 +265,7 @@ class Station{
      need(this.enabled&&!terminal(job)&&!this.pool.blocked(job),"Task ended while switching model");
    }
    incidents.validateDispatch(this,job);
+   direct.check(this,job,agent,msgs,limit);
    if(!this.backend){
      const run=beginRun("workspace");
      const progress=m=>{this.running=stage(m);this.touch();};
