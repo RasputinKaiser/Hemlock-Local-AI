@@ -34,3 +34,25 @@ test('The scripted comparison attributes all three reads and records zero edits'
   assert.deepEqual(byActor,{maple:'47 sentences',liquid3:'Rows with changes: 5499',qwen4:'Opened fell short by 68 words.'});
   assert.deepEqual(report.calls.map(c=>c.command).sort(),['model.patterns','model.studioCompare','model.studioEvidence']);
 });
+
+test('Runtime preflight accepts first use and catches stale shells, builds and indirect copies without loading code',()=>{
+  const {inspect,assertElectron}=require('../scripts/runtime-check.cjs');
+  const deps=require('../package.json').dependencies;
+  const versions={electron:deps.electron,concurrently:deps.concurrently,vite:deps.vite,
+    semver:'7.8.6','shell-quote':'1.12.0','source-map-js':'1.3.0',undici:'7.30.5'};
+  const packages=Object.fromEntries(Object.entries(versions).map(([key,version])=>['node_modules/'+key,{version,optional:key==='undici'}]));
+  const run=(installed,dist=null,lock=packages)=>inspect(deps,lock,name=>installed[name]??null,dist);
+  assert.equal(run(versions).ok,true);
+  assert.equal(run({...versions,undici:null},deps.electron).ok,true);
+  for(const key of Object.keys(versions)){
+    const result=run({...versions,[key]:'0.1.0'});
+    assert.deepEqual(result.problems.map(p=>p.name),[key]);
+    assert.equal(result.ok,false);
+  }
+  assert.equal(run({...versions,'shell-quote':null}).ok,false);
+  assert.equal(run(versions,'43.4.0').ok,false);
+  assert.equal(run(versions,null,{}).ok,false);
+  assert.equal(run(versions,null,{...packages,'node_modules/vite':{version:'latest'}}).ok,false);
+  assert.throws(()=>assertElectron('43.4.0'),/npm ci/);
+  assert.doesNotThrow(()=>assertElectron(deps.electron));
+});
