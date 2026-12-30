@@ -178,6 +178,16 @@ The option changes Qwen’s instructions for one local task, with JSON study set
 
 Use the **Qwen lookups** outcome filter in Threads. For programmatic review, `lookup.guide` in `threads.result` can identify `qwen-lookup-v1`. Check `fixture`, session status and source evidence separately. The setting alone establishes none of these.
 
+### Ask two or three questions together
+
+Select **Add question** under a Qwen lookup. Use distinct questions about the same collection. You can remove a question and edit the others before **Review**. A set needs an idle desktop. Check the whole list in the local permission dialog.
+
+Hemlock reserves the questions together and gives each its own conversation, call budget and controls. The model handles one call at a time. A question can pause while the others continue. Use **Cancel remaining** in Agents to end unfinished questions. Earlier results stay in history.
+
+Every question reads the same snapshot of the selected source taken at approval. The host checks for changes while the dialog is open. Other questions and their new answers stay out of that snapshot. Standard status tools still show live desktop summaries. The snapshot is held locally for this set. If an original later changes or leaves history, its source check can become unavailable.
+
+In Threads, expand a member and select **View question set** to see replies in the original order. Check missing entries before comparing them. Session timing appears only for a complete set with a common released session accounting for all calls. A pause, another model or an interruption can require another load. No speedup or answer quality is assumed. The optional `lookup.set` summary in `threads.result` gives the question’s one-based `index`, the `total` number of questions and `items` in the approved collection. It contains no group ID or other replies.
+
 ## Pause repeated reads
 
 In **Agents**, select note or thread access and optionally enable **Pause on repeated reads** for that task. It starts off. The desktop shows whether a model is paused. Select the task in **Command Center** to land directly on its controls.
@@ -374,7 +384,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
-| `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer and a reply without a lookup. |
+| `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer, a reply without a lookup and navigation back from a question set. |
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and checks the archive with only the keyboard. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, keyboard search and rejection of a changed passage at 200%. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |

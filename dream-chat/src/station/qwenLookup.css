@@ -21,3 +21,23 @@
 .lookup-reply{margin:10px 0 14px}
 .lookup-reply strong{font-size:13px}
 .branch .lookup-reply .answer{font:500 17px/1.5 "DM Sans","Segoe UI",sans-serif;letter-spacing:0;margin:4px 0;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.lookup-question textarea{width:100%;min-width:0;display:block}
+.lookup-question .section-line{margin:0 0 4px}
+.lookup-question+.lookup-question{margin-top:10px}
+.lookup-question label{font-weight:600;font-size:13px}
+.lookup-question .as-link,.question-add .as-link{min-height:32px}
+.quick-lookup p.question-policy{max-width:72ch;color:var(--muted);font-size:13px}
+.quick-lookup .lookup-hint{margin:8px 0}
+.quick-lookup .question-add{margin-top:7px}
+.question-set{margin:16px 0 24px;min-width:0}
+.set-progress{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding-block:12px;border-block:1px solid var(--line);line-height:1.45}
+.set-progress>strong{font-size:16px}
+.set-progress>span{color:var(--muted);font-size:13px}
+.question-jumps{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.question-jumps button{min-height:34px}
+.question-jumps .stop-questions{margin-inline-start:auto}
+@container app (max-width:480px){
+ .question-jumps button{flex:1 1 auto}
+}
+.task-history[hidden]{display:none}
+.thread-title>.set-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.45;font-weight:400;margin-top:6px}

@@ -6,6 +6,7 @@ import {FailureNote} from "./FailureNote.jsx";
 import {ChatWindow} from "./ChatWindow.jsx";
 import {ModelIcon,models,clock,duration} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
+import {AgentGroups} from "./QuestionSet.jsx";
 import {hasQwen,WorkMode,LookupComposer,sources} from "./QwenLookup.jsx";
 import {Availability} from "./Availability.jsx";
 import {ChangeView} from "./Revision.jsx";
@@ -172,7 +173,7 @@ function Branch({t,jobs,req,open,child=false}){
     {active&&<div className="actions"><button aria-label={(t.inheritedPause?"Parent paused · ":t.paused?"Resume ":"Pause ")+identity} disabled={t.inheritedPause} onClick={()=>req("control",{id:t.id,action:t.paused?"resume":"pause"})}>{t.inheritedPause?"Parent paused":t.paused?"Resume":"Pause"}</button>
      <button aria-label={(t.children.length?"Cancel branch for ":"Cancel ")+identity} onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel{t.children.length?" branch":""}</button></div>}
   </div>
-  <p className="goal">{t.task}</p>
+  <p className="goal">{result.lookup?.set&&<strong>Question {result.lookup.set.index} · </strong>}{t.task}</p>
   {t.cooperation&&t.permissions.includes("delegate")&&<small>{t.cooperation.sameModel?"Same model":"Mixed models allowed"} · {t.cooperation.readOnly?"Read-only children":"Inherited grants"} · {t.cooperation.shareRequest?"Original request shared":"Assignment only"}</small>}
   {t.studyProfile&&(active||!result.lookup?.guide)&&<small>{t.lookupProof?.guide==="qwen-lookup-v1"?
     "Qwen lookup · "+(t.lookupProof.notes?"Notes":"History")+" · 128 tokens per call":
@@ -241,7 +242,7 @@ export function Agents({s,req,open,jump,consumed}){
  const [lookups,setLookups]=useState({});
  const [waiting,setWaiting]=useState(false);
  const available=hasQwen(s),source=available&&lookup;
- const form=lookups[lookup]||{question:"",watch:false};
+ const form=lookups[lookup]||{questions:[""],watch:false};
  const change=(key,value)=>setLookups(prev=>({...prev,[key]:value}));
  const done=(id,key,sent)=>{
    setLookups(prev=>prev[key]===sent?{...prev,[key]:undefined}:prev);
@@ -362,7 +363,7 @@ export function Agents({s,req,open,jump,consumed}){
    <div className="section-line"><h2 className="section-label">Task trees</h2>{s.agentPool.some(t=>live(t)&&t.review)&&<button className="as-link" onClick={()=>open("crew",{review:true})}>Review changes · Ctrl + Shift + R</button>}<button className="as-link" onClick={()=>open("threads")}>View history</button></div>
    {s.agentPool.length>0&&<small>Reported is the agent’s own conclusion. Check the actions confirmed by the host.</small>}
    {!s.agentPool.length&&<p className="quiet">Start up to three tasks. Each parent can delegate once to two agents with the same or fewer permissions. Pausing holds the next action. An active model request may finish first.</p>}
-   {s.agentPool.filter(t=>!t.parent).reverse().map(t=><Branch key={t.id} t={t} jobs={s.agentPool} req={req} open={open}/>)}
+   <AgentGroups jobs={s.agentPool} req={req} focus={focusTask}>{t=><Branch t={t} jobs={s.agentPool} req={req} open={open}/>}</AgentGroups>
  </div>;
 }
 

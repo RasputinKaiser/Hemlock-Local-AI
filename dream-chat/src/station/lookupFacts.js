@@ -39,6 +39,10 @@ export function lookupFacts(t){
  if(p.guide!==undefined&&(p.guide!=="qwen-lookup-v1"||p.schema!==2||t.agent!=="qwen4"||
     t.mode!=="agent"||!!t.parent||t.studyProfile!==true||p.notes===p.threads||
     t.children?.length||t.effects?.length||p.steps.some(s=>s?.name==="delegation")))return null;
+ const group=p.set;
+ if(group!==undefined&&(!p.guide||typeof group?.id!=="string"||!/^[0-9a-f]{32}$/.test(group.id)||
+    ![2,3].includes(group.total)||!type(group.index,group.total)||group.index<1||
+    !type(group.items,p.notes?100:40)||group.items<1))return null;
  const turns=[],reads=[];
  let bodies=0,delivered=0,other=0,delegations=0;
  for(const [i,r] of p.steps.entries()){
@@ -83,5 +87,6 @@ export function lookupFacts(t){
  const cycle=readCycle(t,turns);
  if(p.cycle!==undefined&&!cycle)return null;
  return {notes:p.notes,threads:p.threads,other,delegations,bodies,delivered,reads,
+    ...(group?{set:{index:group.index,total:group.total,items:group.items}}:{}),
     ...(p.guide?{guide:p.guide}:{}),...(cycle?{cycle}:{}),...(p.watch?{pauseEnabled:true}:{})};
 }

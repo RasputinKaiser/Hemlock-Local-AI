@@ -65,23 +65,39 @@ class DeskPool extends ReviewPool{
    if(this.reserving){this.reserving.push(t);return;}
    return super.run(t);
  }
- readTogether(id,{rows,mode}){
+ reserveRows(rows,prepare){
    if(this.reserving||this.busy())throw Error("Another review is starting.");
    const planned=[];
    this.reserving=planned;
    try{
      for(const [index,row] of rows.entries()){
        this.start(row);
-       const t=planned[index],b=row.attachment||row.fileBinding;
-       t.reading={id,index:index+1,total:rows.length,mode,name:b.name,version:b.version,hash:b.hash};
-       if(row.attachment)direct.install(t,row.attachment);
-       this.checkReading(t);
-       t.phase="scheduled";
+       prepare(planned[index],row,index);
+       planned[index].phase="scheduled";
      }
    }catch(error){
      for(const task of planned)this.jobs.delete(task.id);
      throw error;
    }finally{this.reserving=null;}
+   return planned;
+ }
+ askTogether(rows,prepare){
+   const planned=this.reserveRows(rows,prepare);
+   // These independent questions target one profile. The existing queue
+   // serializes actual model calls and can skip a paused question.
+   for(const task of planned){
+     this.event(task,"starting","Starting read-only lookup");
+     void super.run(task);
+   }
+   return planned[0].id;
+ }
+ readTogether(id,{rows,mode}){
+   const planned=this.reserveRows(rows,(t,row,index)=>{
+     const b=row.attachment||row.fileBinding;
+     t.reading={id,index:index+1,total:rows.length,mode,name:b.name,version:b.version,hash:b.hash};
+     if(row.attachment)direct.install(t,row.attachment);
+     this.checkReading(t);
+   });
    // Finish one conversation before switching profiles. The normal
    // per-call queue, release guard, pause and cancellation still apply.
    const proceed=async()=>{

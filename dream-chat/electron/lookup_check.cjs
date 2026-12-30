@@ -78,5 +78,43 @@ module.exports=async({open,key,wait,insert,js,elem,focus,tabTo,activate,ok,state
  await wait(elem(".thread-row .read-empty")+'?.innerText.includes("No tool call")',"did not search");
  a.equal(authorizations,2);a.equal(reviews,3);a.equal(requests,4);
  ok("no lookup is visible in history");
+
+ // A new approved source snapshot, one set and two independent messages.
+ const questions=["Check Harbor.","Check Lantern."];
+ state.confirm=async(title,text)=>{
+   a.match(title,/2 questions/);a(questions.every(q=>text.includes(q)));authorizations++;return true;
+ };
+ state.provider=(agent,msgs,cap,id)=>{
+   a.equal(agent,"qwen4");a.equal(cap,128);a.equal(msgs.length,2);
+   const index=state.pool.jobs.get(id).lookupProof.set.index;
+   a.equal(msgs[1].content,questions[index-1]);requests++;
+   return {text:JSON.stringify({final:index===1?"First report.":"Later report."}),finish:"stop",outputTokens:6};
+ };
+ await open("Notebook","notebook");
+ await activate(".is-active .ask-saved","Ask Qwen");await wait(focus+"==="+ask);
+ await insert(questions[0]);
+ await activate(".add-question","Add question");
+ await wait(focus+'.getAttribute("aria-label")?.startsWith("Question 2")',"second field");
+ await insert(questions[0]);await wait(elem(".start-lookup")+".disabled","duplicate blocked");
+ await key("a","control");await insert(questions[1]);
+ await activate(".add-question","Add question");
+ await wait(focus+'.getAttribute("aria-label")?.startsWith("Question 3")',"third field");
+ await activate('[aria-label="Remove question 3"]',"Remove");await wait(elem(".start-lookup")+'.innerText.includes("2 questions")');
+ ok("add, remove and block duplicate questions");
+ await activate(".start-lookup","Review 2");
+ await wait(elem(".is-active .set-progress")+'?.innerText.includes("2 of 2 finished")',"set completion");
+ await activate(".question-jumps button","Question 2");
+ await wait(focus+'.matches(".is-active .branch")&&'+focus+'.innerText.includes("Later report.")',"jump to second question");
+ a.equal(authorizations,3);a.equal(requests,6);
+ ok("one approval for two isolated tasks");
+ await open("Threads","threads");
+ await activate(".thread-row>summary","Check Lantern");
+ await activate(".is-active .question-link","View question set");
+ await wait(focus+'.textContent==="Question set"',"question set heading");
+ await wait('document.querySelectorAll(".is-active .set-snippet").length===2',"group replies");
+ a(await js(elem(".is-active .window-body")+".scrollWidth<="+elem(".is-active .window-body")+".clientWidth+1"));
+ await activate(".is-active .page-head button","Back to threads");
+ await wait(focus+'.matches(".question-link")',"restore previous thread action");
+ ok("return to the same expanded thread at 200 percent");
  return {requests,authorizations};
 };
