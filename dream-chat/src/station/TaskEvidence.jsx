@@ -1,3 +1,4 @@
+import {ReaderButton,ReplyReader} from "./Reader.jsx";
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {ModelIcon,models,clock,shortDate,duration} from "./Kit.jsx";
@@ -114,12 +115,16 @@ function Record({t,r,open,req,Effects,inSet=false,hit,questions}){
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
-     {t.output&&<><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong><pre className="answer" dir="auto"><FoundText row={t} field="output" hit={hit} anchor={anchor}/></pre></>}
+     {t.output&&<><div className="reader-heading"><strong>{who}’s {t.phase==="complete"?"reply":"incomplete reply"}</strong>
+       <ReplyReader task={t} who={who} kind="Threads" selection={hit?.field==="output"?hit:null}/></div>
+       <pre className="answer" dir="auto"><FoundText row={t} field="output" hit={hit} anchor={anchor}/></pre></>}
      <FailureNote {...{t,r}}/>
      {(t.output||t.turns?.length>0)&&<ReplyCheck {...{t,req,open}}/>}
      {!t.output&&!t.error&&<p>No response recorded.</p>}
      {t.mode==="chat"&&t.thread&&<button onClick={()=>req("chat",{agent:t.agent,thread:t.thread})}>Open conversation</button>}
-     <details ref={question}><summary>{t.mode==="direct"?"Review question":"Original request"}</summary><pre dir="auto"><FoundText row={t} field="task" hit={hit} anchor={anchor}/></pre></details>
+     <details ref={question}><summary>{t.mode==="direct"?"Review question":"Original request"}</summary>
+       <ReaderButton source="Threads · Request" title="Original request" text={t.task} selection={hit?.field==="task"?hit:null}/>
+       <pre dir="auto"><FoundText row={t} field="task" hit={hit} anchor={anchor}/></pre></details>
      <Cost r={r}/>
      {t.sessions?.map(v=><details key={v.id}>
        <summary className={v.status==="unconfirmed"?"fail":""}>{v.status==="released"?"Session health checked":v.status==="pending"?"Awaiting release":"Session unconfirmed"}</summary>

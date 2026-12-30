@@ -1,3 +1,4 @@
+import {ReaderButton} from "./Reader.jsx";
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {StoryOrigin} from "./StoryDesk.jsx";
 import {Icon} from "../components/Icons.jsx";
@@ -6,6 +7,7 @@ import {clock,shortDate,models} from "./Kit.jsx";
 import {ReviewForm} from "./ReviewSet.jsx";
 import {RevisionDesk} from "./Revision.jsx";
 import {copyName} from "./fileText.js";
+import {editorSpan} from "./readerText.js";
 import {replyDraft} from "./replyText.js";
 import {checkedHit} from "./searchText.js";
 import {FindBar,Repetition,revealText} from "./Passages.jsx";
@@ -193,8 +195,13 @@ export function Files({s,req,open,jump,consumed}){
        <p role="status">Open the latest saved version before starting reviews.</p>)}
      {search&&(panel==="write"||!doc)&&<FindBar search={search} entry={entry} box={text} busy={saving||!!choice} change={update} close={()=>{find(null);focusRef(text)}}/>}
      <form ref={form} hidden={panel!=="write"&&!!doc} onSubmit={save}>
-      <div className="section-line file-find">
+      <div className="section-line file-find flex">
        <label className="file-caption" htmlFor="file-name">File name</label>
+       {entry.text&&<ReaderButton text={entry.text} title={entry.name||"Untitled file"}
+         source={entry.dirty||!entry.base?"Files · Unsaved draft":"Files · Version "+entry.base}
+         disabled={!!choice||saving}
+         selection={()=>editorSpan(entry.text,text.current.selectionStart,text.current.selectionEnd)}
+         onLocate={span=>focusRef(text,span)}/>}
        <button type="button" aria-expanded={!!search} disabled={!!choice||saving} className="as-link" aria-keyshortcuts="Control+f" onClick={()=>search?find(null):showFind()}>
         <Icon name="search" size={14}/> {search?"Close find":"Find & replace"}</button>
       </div>

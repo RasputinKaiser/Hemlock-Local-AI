@@ -32,6 +32,7 @@
     "smoke:cycles": "node scripts/smoke-access.cjs --cycles",
     "smoke:reads": "node scripts/smoke-access.cjs --reads",
     "smoke:search": "node scripts/smoke-access.cjs --search",
+    "smoke:reader": "node scripts/smoke-access.cjs --reader",
     "smoke:passages": "node scripts/smoke-access.cjs --passages",
     "smoke:answers": "node scripts/smoke-access.cjs --answers",
     "smoke:direct": "node scripts/smoke-access.cjs --direct",

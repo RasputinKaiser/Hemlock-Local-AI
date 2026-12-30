@@ -1,3 +1,4 @@
+import {ReaderButton} from "./Reader.jsx";
 import React,{useState,useEffect,useRef,useLayoutEffect} from "react";
 import {Glyph,clock,shortDate} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
@@ -89,7 +90,9 @@ export function Notebook({s,req,open,id,jump,consumed}){
    <input type="search" placeholder="Search notes…" aria-label="Search notes" value={query} onChange={e=>{search(e.target.value);highlight(null);say("")}}/>
    <p className="quiet">{info[id]}</p>
    {notes.map(n=><article className="sheet" data-note={n.id} data-highlight={target===n.id} tabIndex={-1} aria-label={n.title} key={n.id}>
-     <div className="section-line"><strong><FoundText row={n} hit={target===n.id?hit:null} field="title"/></strong><small>№ {n.id}</small></div>
+     <div className="section-line"><strong><FoundText row={n} hit={target===n.id?hit:null} field="title"/></strong><small>№ {n.id}</small>
+      <ReaderButton source={"Note "+n.id} title={n.title} text={n.body}
+        selection={target===n.id&&hit?.field==="body"?hit:null}/></div>
      <pre dir="auto"><FoundText row={n} hit={target===n.id?hit:null} field="body"/></pre>
      <div className="actions flex">
       {target===n.id&&!draft&&!title&&!body&&<button className="as-link" onClick={showDraft}>Write another</button>}
@@ -194,6 +197,8 @@ const shortcuts=[
  ["Agents · task, search notes, search threads","Alt + 1 through 3"],["Search saved files and notes","Ctrl + Shift + F"],["Search archived tasks and replies","Ctrl + Shift + T"],
    ["Search · phrase or any term","Alt + W"],["Search · require a numbered term","Alt + 1 through 8"],
    ["Search · next or previous match in item","F3 or Shift + F3"],
+ ["Reader · find or go to location","Ctrl + F or Ctrl + G"],["Reader · select just the body from the reading area","Ctrl + A"],
+ ["Reader · resize text or reset","Ctrl + plus, minus or 0"],["Reader · return to text, then close","Esc"],
  ["Unsent chat messages","Ctrl + Shift + M"],["Focus the message or task in Chat or Agents","Ctrl + L"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],
  ["Request a run from the task or chat box","Ctrl + Enter"],["Next open window","Ctrl + Tab"],["Previous open window","Ctrl + Shift + Tab"],

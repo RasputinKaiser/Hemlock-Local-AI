@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reader','--passages','--reads','--focused','--lookup','--cycles','--replies','--unsent','--agent-drafts','--task-access','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reader, --passages, --reads, --focused, --lookup, --cycles, --replies, --unsent, --agent-drafts, --task-access, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -81,6 +81,11 @@ try{
      !row.checks.includes('open the original reply beyond a preview without matching the new question')||
      !row.checks.includes('a rechecked search opens the highlighted original note by keyboard')||
      !row.checks.includes('checked passage at 200 percent')||!row.checks.includes('the saved request and clipped reply stay distinct'))throw Error('Incomplete read check');
+ }else if(flags[0]==='--reader'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.profile!=='disposable'||row.authorizations!==0||row.requests!==0||
+     row.checks?.length!==9||!row.checks.includes('go to line cannot submit the underlying draft form')||!row.checks.includes('select the second match in the CRLF file')||
+     !row.checks.includes('200 percent high contrast, no overflow or hidden shortcut'))throw Error('Incomplete reader check');
  }else if(flags[0]==='--passages'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.authorizations!==0||row.requests!==0||
