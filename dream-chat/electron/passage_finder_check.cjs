@@ -1,0 +1,62 @@
+"use strict";
+const a=require("node:assert/strict");
+const {find}=require("../scripts/find-passages.cjs");
+module.exports=async({key,wait,insert,js,elem,focus,tabTo,activate,ok,state,win,setting,delay})=>{
+ const tool=(command,input)=>state.command("tool",{command,input});
+ const title="Rockport transit",body="İ · 🚏 Rockport is served by bus 637. Return at dusk for the BUS to town.";
+ await tool("notebook.add",{title,body});
+ await tool("notebook.add",{title:"Local service",body:"Another bus arrives soon."});
+ const text="🪶\r\nQuill changes every season.\r\nA quill can last a year.";
+ await tool("files.write",{name:"travel.md",text,base:0});
+ state.archive=[{id:"visit",phase:"complete",mode:"chat",fixture:true,agent:"qwen4",
+    task:"Which service visits Rockport?",output:"Rockport is served by bus 637.",ended:1700011000000,
+    turns:[],children:[],effects:[]}];
+ await setting("contrast",true);
+ const box=elem(".search-box input"),mark=elem(".launch-list [data-picked=true] mark");
+ const search=async(kind,q)=>{
+   await key(kind,"control","shift");await wait(focus+"==="+box,"passage search");await insert(q);
+ };
+ const hit=(s,i,n)=>wait(mark+"?.textContent==="+JSON.stringify(s)+"&&"+elem(".find-count")+
+   '?.innerText.includes("Match '+i+" of "+n+'")',"match "+i+" of "+n);
+ const phrase="bus leaves Rockport";
+ await search("F",phrase);
+ await wait(elem(".launcher-empty")+'?.innerText.includes("No matches")',"no silent expansion");
+ await key("W","alt");await hit("Rockport",1,4);
+ await wait(elem(".launch-list [data-picked=true] small")+'?.innerText.includes("2/3 terms")',"membership");
+ const p=find({scope:"notes",mode:"terms",query:phrase,records:[{id:1,title,body}]});
+ a(p.ok);a.equal(p.results[0].termsMatched,2);
+ await key("F3");await key("F3");await hit("BUS",3,4);
+ await key("Enter");
+ await wait(focus+'.matches("[data-note]")&&'+focus+'.querySelector("mark")?.textContent==="BUS"',"open occurrence");
+ a.equal(await js(focus+".querySelector('pre mark').previousSibling.textContent.length"),p.results[2].start);
+ ok("term membership and UTF-16 offsets agree with agent search");
+ await search("F",phrase);
+ await activate(".launcher-empty button","Match any term");
+ await hit("Rockport",1,4);await key("F3","shift");await hit("Rockport",4,4);
+ await key("Enter");
+ await wait(focus+'.querySelector("strong mark")?.textContent==="Rockport"',"title after body");
+ ok("previous wraps to the title without changing the saved note");
+ await search("T","Rockport");await hit("Rockport",1,2);
+ await key("F3");await hit("Rockport",2,2);await key("Enter");
+ await wait(focus+'.matches(".task-detail details[open] mark")&&'+focus+'.textContent==="Rockport"',"request after reply");
+ ok("thread search can select either saved field");
+ await search("F","quill");await hit("Quill",1,2);await key("F3");await hit("quill",2,2);
+ await key("Enter");await wait(focus+'.matches(".file-text")',"selected editor occurrence");
+ a.equal(await js(focus+".selectionStart"),text.replace(/\r\n/g,"\n").lastIndexOf("quill"));
+ ok("exact second CRLF file occurrence");
+ await search("F","bus");await hit("bus",1,1);await key("Down");await hit("bus",1,2);
+ await key("F3");await hit("BUS",2,2);
+ await tool("notebook.add",{title:"New arrival",body:"A bus arrived this morning."});
+ await wait('document.querySelectorAll(".launch-list button").length===3',"update result order");
+ await hit("BUS",2,2);
+ await key("Up");await hit("bus",1,1);
+ await key("Down");await hit("bus",1,2);await key("Escape");
+ ok("new records preserve the current match and moving items resets it");
+ win.setContentSize(418,645);await setting("scale",200);await delay(180);
+ await search("F",phrase);await key("W","alt");await hit("Rockport",1,4);
+ await tabTo(elem('.find-count [aria-label="Next match"]'),"match button");await key("Space");
+ await hit("bus",2,4);
+ a(await js('[".launcher",".find-options",".find-count",".launch-list",".launch-list button"].every(q=>{const n=document.querySelector(q);return n.scrollWidth<=n.clientWidth+1})'));
+ await key("Escape");ok("200 percent reflow and next match by keyboard");
+ return {authorizations:0,requests:0};
+};

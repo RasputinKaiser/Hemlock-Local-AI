@@ -2,7 +2,9 @@ import React,{useRef,useState} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {appPairs,pairLabel} from "./appPairs.js";
 import {META,Glyph,models,clock,shortDate} from "./Kit.jsx";
-import {literalSearch,excerpt} from "./searchText.js";
+import {excerpt} from "./searchText.js";
+import {finder,orderResults,partNames,TERM_LIMIT} from "./passageFinder.js";
+import "./passageFinder.css";
 import "./savedSearch.css";
 
 const modes={apps:"Apps",workspace:"Files & notes",actions:"Shortcuts",threads:"Threads"};
@@ -19,7 +21,7 @@ const shortcuts=[
  ["chat","Unsent messages","Resume a chat draft · Ctrl + Shift + M",{unsent:true}],
 ];
 const includes=(value,term)=>value.toLowerCase().includes(term);
-function results(s,mode,phrase){
+function results(s,mode,phrase,search){
  const term=phrase.toLowerCase();
  if(mode==="apps")return Object.entries(s.apps)
   .filter(([id,label])=>includes(label+" "+META[id][2]+" "+id,term))
@@ -33,20 +35,15 @@ function results(s,mode,phrase){
   .map(([id,label,meta,jump])=>({id,label,key:label,meta,jump}));
  // Each text search visits its selected scope only. Never search unsaved
  // drafts, older file versions, raw calls or tool results.
- const locate=literalSearch(phrase);
  const entries=[];
  function add(record,fields,item){
    if(!phrase){entries.push(item);return;}
-   const match=locate?.(record,fields);
-   if(!match)return;
-   const line=excerpt(record[match.field],match);
-   const hit={...match,match:line.match};
-   const title=["name","title"].includes(hit.field);
-   entries.push({...item,...(!title&&{line}),jump:{...item.jump,hit}});
+   const info=search?.find(record,fields);
+   if(info)entries.push({...item,row:record,record:info});
  }
  if(mode==="threads"){
-   if(!locate)return [];
-   for(const t of s.archive){
+   if(!search)return [];
+   for(const t of s.archive.slice().reverse()){
      add(t,["output","task"],{id:"threads",label:(models[t.agent]||"Unknown model")+" · "+shortDate(t.ended)+" · "+clock(t.ended),
        key:"t:"+t.id,meta:(t.fixture?"Scripted · ":"")+t.phase,jump:{record:t.id},at:t.ended});
    }
@@ -56,22 +53,52 @@ function results(s,mode,phrase){
      add({name:d.name,text:v.text},["text","name"],{id:"artifact",label:d.name,key:"f:"+d.name,
        meta:"File · v"+d.versions.length,jump:{name:d.name,version:d.versions.length},at:v.at});
    }
-   for(const n of s.notes){
+   for(const n of s.notes.slice().reverse()){
      add(n,["body","title"],{id:"notebook",label:n.title,key:"n:"+n.id,at:n.at,
        meta:"Note "+n.id,jump:{note:n.id}});
    }
  }
- return entries.sort((a,b)=>(b.at||0)-(a.at||0));
+ return entries.sort(orderResults);
 }
 
+function withPreview(item,hit,terms){
+ if(!hit)return item;
+ const line=excerpt(item.row[hit.field],hit);
+ const detail=terms?item.record.count+"/"+item.record.total+(item.record.total===1?" term · ":" terms · "):"";
+ return {...item,line,jump:{...item.jump,hit},meta:detail+item.meta};
+}
 export function Launcher({s,open,dismiss,initial}){
- const [mode,setMode]=useState(initial),[query,search]=useState(""),[focus,choose]=useState(0);
+ const [mode,setMode]=useState(initial),[query,setQuery]=useState(""),[focus,setFocus]=useState(null);
+ const [kind,setKind]=useState("phrase"),[position,setPosition]=useState(0);
  const grid=useRef(null),field=useRef(null);
  const label=mode==="threads"?"Search saved tasks and replies":prompts[mode];
- const shown=results(s,mode,query.trim());
- const current=Math.min(focus,shown.length-1),selected=shown[current];
+ const saved=mode==="workspace"||mode==="threads",terms=kind==="terms";
+ const search=saved?finder(query,kind):null;
+ const raw=results(s,mode,query.trim(),search);
+ // Preserve the chosen item when a background job adds a newer match.
+ const current=raw.length?Math.max(0,raw.findIndex(row=>row.key===focus)):-1,item=raw[current];
+ const hits=item?.record?search.occurrences(item.row,item.record):[];
+ const at=Math.min(item?.key===focus?position:0,hits.length-1);
+ const shown=raw.map((row,i)=>withPreview(row,i===current?hits[at]:row.record?.first,terms));
+ const selected=shown[current];
+ const place=hits.length?"Match "+(at+1)+" of "+hits.length:"";
+ function choose(i){
+   if(i!==current)setPosition(0);
+   setFocus(raw[i]?.key);
+ }
+ function move(by){
+   if(hits.length<2)return;
+   setFocus(item.key);
+   setPosition((at+by+hits.length)%hits.length);
+   grid.current?.children[current]?.scrollIntoView({block:"nearest"});
+ }
+ function method(k){
+   setKind(k);setPosition(0);setFocus(null);
+   if(grid.current)grid.current.scrollTop=0;
+   field.current?.focus();
+ }
  function change(value){
-   search(value);choose(0);
+   setQuery(value);setFocus(null);setPosition(0);
    if(grid.current)grid.current.scrollTop=0;
  }
  function clear(){change("");field.current?.focus()}
@@ -86,6 +113,8 @@ export function Launcher({s,open,dismiss,initial}){
      const nodes=[...e.currentTarget.querySelectorAll("input,select,button:not(:disabled)")].filter(el=>el.checkVisibility());
      e.preventDefault();nodes[(nodes.indexOf(e.target)+(e.shiftKey?-1:1)+nodes.length)%nodes.length].focus();return;
    }
+   if(saved&&e.key==="F3"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();move(e.shiftKey?-1:1);return}
+   if(saved&&e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="w"){e.preventDefault();method(terms?"phrase":"terms");return}
    if(e.target.matches("select"))return;
    const typed=e.target===field.current;
    if(typed&&e.key==="Enter"&&selected){e.preventDefault();open(selected.id,selected.jump);return}
@@ -102,7 +131,7 @@ export function Launcher({s,open,dismiss,initial}){
    items[next].scrollIntoView({block:"nearest",inline:"nearest"});
  }
  const apps=mode==="apps",hasQuery=!!query.trim();
- const missing=hasQuery?"No matches. Try a shorter search.":mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
+ const missing=saved&&hasQuery&&!search?"Use up to "+TERM_LIMIT+" different terms or switch to phrase search.":hasQuery?"No matches. Try a shorter search.":mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
  return <div className="shade" onPointerDown={dismiss}>
   <section className="launcher" role="dialog" aria-modal="true" aria-label="Desktop search" onPointerDown={e=>e.stopPropagation()} onKeyDown={keys}>
    <div className="search-box"><Icon name="search" size={19}/>
@@ -115,20 +144,34 @@ export function Launcher({s,open,dismiss,initial}){
    <select className="search-scope" value={mode} aria-label="Search in" onChange={e=>switchTo(e.target.value,false)}>
     {Object.entries(modes).map(([id,name])=><option key={id} value={id}>{name}</option>)}
    </select>
+   {saved&&<div className="find-options">
+    <select aria-label="Match text" value={kind} onChange={e=>method(e.target.value)} title="Change matching · Alt + W" aria-keyshortcuts="Alt+W">
+      <option value="phrase">Phrase</option><option value="terms">Any term</option>
+    </select>
+    <small className="find-scope">{terms?"Most terms first":"Exact text · Ignore case"}</small>
+    {hits.length>0&&<div role="group" aria-label="Matches in the selected result" className="find-count">
+      <span>{place}</span>
+      {hits.length>1&&<>
+        <button type="button" onClick={()=>move(-1)} aria-label="Previous match" title="Previous match · Shift + F3" aria-keyshortcuts="Shift+F3"><Icon name="chevronLeft" size={15}/></button>
+        <button type="button" onClick={()=>move(1)} aria-label="Next match" title="Next match · F3" aria-keyshortcuts="F3"><Icon name="chevronRight" size={15}/></button>
+      </>}
+    </div>}
+   </div>}
    {shown.length?<div className={apps?"app-grid":"launch-list"} ref={grid}>{shown.map(({id,label,key,jump,meta,line},i)=>
-    <button key={key} data-picked={i===current} onFocus={()=>choose(i)} onClick={()=>open(id,jump)}>
+    <button key={key} data-picked={i===current} aria-current={i===current?"true":undefined} onFocus={()=>choose(i)} onClick={()=>open(id,jump)}>
      <Glyph id={id} size={apps?43:32}/><span dir="auto">{label}
        {line&&<span dir="auto" className="search-excerpt">
-        {id==="threads"&&<bdi>{jump.hit.field==="output"?"Reply":"Request"} · </bdi>}
+        <bdi>{partNames[jump.hit.field]} · </bdi>
         {line.before}<mark>{line.match}</mark>{line.after}
        </span>}
       </span><small>{meta}</small>
     </button>)}</div>
     :<div className="launcher-empty"><p>{missing}</p>
+      {saved&&hasQuery&&!terms&&/\s/u.test(query.trim())&&finder(query,"terms")&&<button onClick={()=>method("terms")}>Match any term</button>}
       {hasQuery?<button onClick={clear}>Clear search</button>:mode!=="threads"&&<button onClick={()=>open("artifact",{newFile:true})}>New file</button>}</div>}
    <span id="app-result" role="status" className="launcher-read" aria-atomic="true">{selected?
-      selected.label+" "+selected.meta+(selected.line?" · "+selected.line.before+selected.line.match+selected.line.after:"")+" · "+(current+1)+" of "+shown.length+". Use arrow keys. Press Enter to open.":missing}</span>
-   <footer className="launcher-hint">{mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
+      selected.label+" "+selected.meta+(place?" · "+partNames[selected.jump.hit.field]+" · "+place:"")+(selected.line?" · "+selected.line.before+selected.line.match+selected.line.after:"")+" · "+(current+1)+" of "+shown.length+". Use arrow keys. Press Enter to open.":missing}</span>
+   <footer className="launcher-hint">{saved&&hasQuery?"↑ ↓ Choose item · F3 Next match · Alt + W Change matching · Enter Open":mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
   </section>
  </div>;
 }

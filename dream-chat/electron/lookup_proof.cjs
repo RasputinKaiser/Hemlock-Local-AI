@@ -10,8 +10,13 @@ const pending=new WeakMap();
 // Consistency can still be checked after a source ages out of the archive.
 function seal(t,row){
  const {from,until,items,stamp}=row.scan;
- return digest(["search-v1",t.id,t.task,row.call,row.name,row.matches,row.seen,
-   t.turns?.[row.call-1]?.text,from,until,items,stamp]);
+ // Earlier builds interpreted braces as quantifiers. An old scan can
+ // have the same number of matches but point to a different item.
+ const raw=t.turns?.[row.call-1]?.text;
+ const query=JSON.parse(raw)?.input?.query;
+ const domain=/[{}]/.test(query)?"search-literal-braces":"search-v1";
+ return digest([domain,t.id,t.task,row.call,row.name,row.matches,row.seen,
+   raw,from,until,items,stamp]);
 }
 function checked(t){
  const proof=t?.lookupProof;

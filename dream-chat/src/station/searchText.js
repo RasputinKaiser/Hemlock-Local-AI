@@ -1,9 +1,9 @@
 // Search the original string. Lowercasing a complete document changes the
 // offsets after characters such as İ. The literal pattern also handles symbols.
+export const literalPattern=s=>s.replace(/[.*+?^$()|[\]{}\\]/g,"\\$&");
 export function literalSearch(query) {
  if(typeof query!=="string"||!query.trim()||!query.isWellFormed()||query.length>240)return null;
- const escaped=query.replace(/[.*+?^$()|[\]\\]/g,"\\$&");
- const re=new RegExp(escaped,"iu");
+ const re=new RegExp(literalPattern(query),"iu");
  return (record,fields)=>{
    for(const field of fields){
      const s=record?.[field];
