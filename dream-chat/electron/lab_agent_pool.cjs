@@ -274,6 +274,7 @@ class AgentPool{
        }
        if(exact(proposal,"final")&&text(proposal.final)){
          t.output=proposal.final;
+         if(t.lookupProof)lookup.finish(t);
          this.event(t,"complete","Agent reported a result");
          return;
        }
@@ -281,7 +282,7 @@ class AgentPool{
        const observed=branch?await this.delegate(t,proposal.delegate):await this.command(t,proposal);
        await this.resumePoint(t);
        const content="Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed));
-       lookup.describe(t,branch?null:proposal.command,content);
+       lookup.describe(t,branch?null:proposal.command,content,proposal.input);
        t.messages.push({role:"assistant",content:reply.text},{role:"user",content});
        this.event(t,"observed",branch?"Subagents joined":proposal.command+" · "+observed.code);
      }
