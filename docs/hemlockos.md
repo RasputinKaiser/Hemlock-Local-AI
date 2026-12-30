@@ -152,11 +152,16 @@ On a finished task, **Agents** and **Threads** show what happened after you gran
 
 **Check passage** compares the exact text returned by `notebook.read` or `threads.passage` to the saved field at the recorded offset. The desktop keeps a local fingerprint and location, without another copy of the passage in this record. If the source has changed, left the archive or become ambiguous, the comparison stays unavailable. Close and reopen it to check again. Matching text says nothing about what the agent understood or whether the reply is correct.
 
+**Check preview** is available when a newer task used `threads.read`. It checks the original request and up to 1,000 UTF-16 units of reply separately. If more of the reply is saved today, the comparison says so and omits that extra text. A match covers only the returned preview. Older combined length records stay available without this check.
+
+For a completed reply and a verified follow-up, either check highlights the first literal occurrence of the agent’s whole reply in each source field. An exact match could still come from the wrong place. A different phrasing may still be accurate. If the reply equals a search result ID, Threads shows that fact separately. Sometimes the ID was what you asked for.
+
 Agents with **readThreads** can inspect the same counts in the optional `lookup` summary from `threads.result`. It excludes source IDs, queries, text, arguments and fingerprints.
 
 - `notes` and `threads` identify the types of access. `reads` covers searches, lists, note bodies, thread previews and passages for this task alone. `other` and `delegations` count separate completed exchanges. Check each child's result under its own ID.
 - Each read records a one-based `call`, tool `name`, `status` and `seen`. A returned search gives a match count for that page only. A search result alone does not supply the matching text. A failed tool or a truncated transport preview can reach another call without yielding a usable page.
 - `bodies` counts returned text results including the combined request and clipped reply in `threads.read`. `delivered` counts those with `seen` true. The read must appear unchanged in the immediately following request and that request must get a valid response. The response itself may still hit a token limit. A page on the final allowed call can remain undelivered. Lengths and offsets use UTF-16 units.
+- Newer combined previews split `units` into `requestUnits` and `replyUnits`. A value of 1,000 for the latter may indicate a clipped preview. Use `threads.passage` with the correct field and search offset for later text. A search step with `replyIsId: true` means the final text was identical to a result ID. That alone says nothing about whether the body was read.
 - `noLookup` flags a completed reply with no tool exchange. `undelivered` flags returned text without a verified follow-up. `lookupUnknown` means an inconsistent record. Older tasks without a record provide no evidence either way.
 
 ## Inspect and reuse a reply

@@ -61,10 +61,11 @@ test("threads distinguish question, reply, listing and the shorter combined prev
  const task={...passage,input:{...passage.input,field:"task",offset:0}};
  const row=await run([{command:"threads.list",input:{}},{command:"threads.read",input:{id:"berth-5"}},task,passage,done],["readThreads"]);
  const r=project(row.id);a(r.ok);a.doesNotMatch(JSON.stringify(r),/berth-5|railing/);
- a.deepEqual(r.value.lookup.reads.map(v=>v.field),[undefined,undefined,"task","output"]);
+ a.deepEqual(r.value.lookup.reads.map(v=>v.field),[undefined,"preview","task","output"]);
  a.equal(r.value.lookup.delivered,3);
  const check=call=>h.command("lookup-source",{id:row.id,call});
- await a.rejects(check(2));a.equal((await check(3)).text,"Find a boat.");a.equal((await check(4)).text,raw.slice(3));
+ a.deepEqual(await check(2),{field:"preview",request:"Find a boat.",reply:raw,more:false});
+ a.equal((await check(3)).text,"Find a boat.");a.equal((await check(4)).text,raw.slice(3));
  h.archive.shift();await a.rejects(check(4));
 });
 test("returned on the last turn is distinct from included in a later answered call",async t=>{
@@ -138,4 +139,59 @@ test("observation code tolerates missing or corrupt tool value",async t=>{
    observed(task);task.turns=row.turns;
    a(!taskOutcome(task).lookup);
  }
+});
+test("the preview binds the request separately and never exposes the rest of a long reply",async t=>{
+ const {run,h,project}=make(t),cmd={command:"threads.read",input:{id:"berth-5"}};
+ const first="x".repeat(994)+" FLOAT";
+ const saved=h.archive[0];saved.output=first+"NOT IN PREVIEW";
+ const task=await run([cmd,done],["readThreads"]);
+ const get=()=>h.command("lookup-source",{id:task.id,call:1});
+ const summary=project(task.id).value.lookup.reads[0];
+ a.equal(summary.requestUnits,saved.task.length);a.equal(summary.replyUnits,1000);
+ a.equal(summary.units,summary.replyUnits+summary.requestUnits);
+ a.doesNotMatch(JSON.stringify(summary),/FLOAT|PREVIEW|berth|boat/);
+ const result={field:"preview",request:saved.task,reply:first,more:true};
+ a.deepEqual(await get(),result);
+ saved.output=first+"A DIFFERENT ENDING";
+ a.deepEqual(await get(),result);
+ saved.output=first;
+ a.deepEqual(await get(),{...result,more:false});
+ saved.output="X"+first.slice(1);await a.rejects(get());
+ saved.output=first;saved.task="Find a buoy.";await a.rejects(get());
+ saved.task="Find a boat.";saved.output=null;await a.rejects(get());
+});
+test("empty saved reply, older records and interrupted previews remain distinct",async t=>{
+ const {run,h}=make(t),cmd={command:"threads.read",input:{id:"berth-5"}};
+ h.archive[0].output=null;
+ const task=await run([cmd,done],["readThreads"]);
+ const get=()=>h.command("lookup-source",{id:task.id,call:1});
+ a.deepEqual(await get(),{field:"preview",request:"Find a boat.",reply:"",more:false});
+ const r=taskOutcome(task);a.equal(r.lookup.reads[0].replyUnits,0);
+ const old=task.lookupProof;old.schema=1;delete old.steps[0].source;
+ const legacy=taskOutcome(task);a.equal(legacy.lookup.bodies,1);
+ a(!legacy.lookup.reads[0].hasSource);await a.rejects(get());
+ old.schema=2;a(taskOutcome(task).flags.includes("lookupUnknown"));await a.rejects(get());
+});
+test("preview record rejects forged fields, IDs, wrong spans and duplicate tasks",async t=>{
+ const {run,h}=make(t);
+ const row=await run([{command:"threads.read",input:{id:"berth-5"}},done],["readThreads"]);
+ const step=row.lookupProof.steps[0],base=structuredClone(step.source);
+ for(const edit of [{id:"berth-8"},{field:"task"},{replyUnits:1001},{requestUnits:0},{stamp:"no"}]){
+   step.source={...base,...edit};a(!taskOutcome(row).lookup);
+ }
+ const get=()=>h.command("lookup-source",{id:row.id,call:1});
+ step.source={...base,stamp:"0".repeat(64)};await a.rejects(get());
+ step.source=base;h.archive.push(h.archive[0]);await a.rejects(get());
+});
+test("literal result ID is distinguished from an answer and a partial coincidence",async t=>{
+ const {run,project}=make(t),ask={command:"threads.search",input:{query:"railing"}};
+ for(const [cmd,grant,output,match] of [[ask,"readThreads","berth-5",true],[find,"readNotes","1",true],
+   [ask,"readThreads","berth",false],[ask,"readThreads","berth-5 ",false],[find,"readNotes","01",false]]){
+   const row=await run([cmd,{final:output}],[grant]);
+   const p=project(row.id).value.lookup;
+   a.equal(p.delivered,0);a.equal(p.reads[0].matches,1);
+   a.equal(p.reads[0].replyIsId===true,match);a.doesNotMatch(JSON.stringify(p),/railing|berth/);
+ }
+ const row=await run([read,done]);row.lookupProof.steps[0].replyIsId=true;
+ a(!taskOutcome(row).lookup);
 });

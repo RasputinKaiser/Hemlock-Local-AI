@@ -29,6 +29,8 @@ const flags={
 const summary=r=>r.file?.saved?"Saved v"+r.file.saved.version:
   r.file?.kind==="edit"?"No save by this task":
   r.file?.kind==="direct"?"Direct review":r.file?"Read-only review":r.changes?r.changes+(r.changes===1?" recorded action":" recorded actions"):
+  r.phase==="complete"&&r.lookup?.reads.some(s=>s.replyIsId)?"Replied with ID":
+  r.phase==="complete"&&r.lookup?.reads.some(s=>s.matches&&s.seen)&&!r.lookup.bodies?"Search matches only":
   r.phase==="complete"?"Replied":r.phase==="failed"?"Failed":r.phase==="cancelled"?"Cancelled":"In progress";
 const coverage={none:"None",partial:"Partial text",complete:"Full text"};
 const time=n=>n==null?"Unavailable":duration(n);

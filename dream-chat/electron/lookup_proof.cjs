@@ -7,9 +7,9 @@ const pending=new WeakMap();
 
 function begin(t){
  const notes=t.permissions.includes("readNotes"),threads=t.permissions.includes("readThreads");
- if(notes||threads)t.lookupProof={schema:1,notes,threads,steps:[]};
+ if(notes||threads)t.lookupProof={schema:2,notes,threads,steps:[]};
 }
-function describe(t,command,content){
+function describe(t,command,content,input){
  const p=t.lookupProof;
  if(!p)return;
  const name=category(command);
@@ -23,7 +23,12 @@ function describe(t,command,content){
    const v=sent?.value||{};
    if(row.status==="returned"){
      if(name==="notebook.search"||name==="threads.search")row.matches=Array.isArray(v.results)?v.results.length:null;
-     if(name==="threads.read")row.units=(v.task?.length||0)+(v.output?.length||0);
+     if(name==="threads.read"&&typeof v.task==="string"&&(v.output===null||typeof v.output==="string")){
+       const id=input?.id,reply=v.output??"";
+       row.units=v.task.length+reply.length;
+       row.source={id,field:"preview",requestUnits:v.task.length,replyUnits:reply.length,
+         stamp:digest([id,"preview",v.task,reply])};
+     }
      if(name==="threads.passage"||name==="notebook.read"){
        const note=name==="notebook.read";
        const s=note?v.body:v.text;
@@ -54,6 +59,19 @@ function observed(t){
  pending.delete(t);
  if(item?.answered&&item.row.call===t.turns.length)item.row.seen=true;
 }
+// An ID may be exactly what the user asked for. Report raw equality only,
+// without copying the result list or guessing whether the answer was useful.
+function finish(t){
+ for(const row of t.lookupProof.steps){
+   if(!row.seen||!row.matches||!["notebook.search","threads.search"].includes(row.name))continue;
+   const m=t.messages[2*row.call],prefix="Hemlock tool result\n";
+   if(m?.role!=="user"||!m.content.startsWith(prefix))continue;
+   let sent;
+   try{sent=JSON.parse(m.content.slice(prefix.length))}catch{continue}
+   const hits=sent.value?.results;
+   if(Array.isArray(hits)&&hits.some(hit=>hit?.id!=null&&String(hit.id)===t.output))row.replyIsId=true;
+ }
+}
 // Recheck the current backing record and its ID. A matching local digest
 // supports consistency only. It is not an independent execution attestation.
 function inspect(h,v){
@@ -65,7 +83,15 @@ function inspect(h,v){
    const proof=t.lookupProof.steps.find(r=>r.call===step.call);
    const {source:{id,field,offset,stamp},units}=proof;
    const rows=(field==="body"?h.data.notes:h.archive).filter(r=>r.id===id);
-   const original=rows.length===1&&rows[0][field];
+   if(field==="preview"&&rows.length===1){
+     // Mirrors the archived request and first 1,000 units returned by threads.read.
+     // Never pass the rest of the reply or combine the two fields.
+     const {task:request,output}=rows[0],reply=typeof output==="string"?output.slice(0,1000):"";
+     if(typeof request==="string"&&(output==null||typeof output==="string")&&
+        request.length===step.requestUnits&&reply.length===step.replyUnits&&digest([id,"preview",request,reply])===stamp)
+       return {field,request,reply,more:(output?.length||0)>reply.length};
+   }
+   const original=field!=="preview"&&rows.length===1&&rows[0][field];
    if(typeof original==="string"){
      const text=original.slice(offset,offset+units);
      if(text.length===units&&digest([id,field,offset,text])===stamp)
@@ -74,4 +100,4 @@ function inspect(h,v){
  }
  throw Error("This original passage is no longer available for comparison.");
 }
-module.exports={begin,describe,answered,observed,inspect};
+module.exports={begin,describe,answered,observed,finish,inspect};

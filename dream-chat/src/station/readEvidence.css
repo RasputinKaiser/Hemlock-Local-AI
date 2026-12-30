@@ -32,3 +32,11 @@
  .read-proof .read-label {flex-basis:calc(100% - 34px)}
  .read-proof .read-line button {margin-inline-start:0}
 }
+.read-proof .passage-part {margin-block:9px}
+.read-proof .passage-part strong {font-size:13px}
+.read-proof mark {background:#fbd78e;color:#402e08;box-shadow:inset 0 -2px #a96710}
+.read-proof .passage-preview {margin-bottom:8px}
+.high-contrast .read-proof mark {background:#ffed64;color:#151600;outline:1px solid currentColor}
+@media (forced-colors:active){
+ .read-proof mark {background:Highlight;color:HighlightText;text-decoration:underline}
+}
