@@ -63,6 +63,20 @@ function ReadStep({step:s,id,req,answer}){
    </div>}
  </li>;
 }
+export function CycleNotice({r,t}){
+ const c=r.lookup?.cycle;
+ if(!c)return null;
+ const paused=r.phase==="pending"&&t.paused&&!t.inheritedPause&&c.paused&&t.turns?.length===c.last;
+ return <div className="read-cycle" role="status">
+   <strong><Icon name={paused?"pause":"warning"} size={18}/>{paused?"Paused after repeated reads":"Same "+(c.tools.length===2?"two reads":"read")+" three times"}</strong>
+   <span>Calls {c.first}–{c.last} · <code>{c.tools.map((name,i)=>{
+     const [app,verb]=name.split(".");
+     return <React.Fragment key={i}>{i>0?" → ":""}{app}.<wbr/>{verb}</React.Fragment>;
+   })}</code></span>
+   <span>The arguments and tool results matched each time.{paused?" Resume to continue without another automatic pause, or cancel.":c.paused?" The task paused once.":""}</span>
+ </div>;
+}
+
 export function ReadEvidence({t,r,req,open}){
  const p=r.lookup;
  if(!p)return r.flags.includes("lookupUnknown")?
@@ -78,6 +92,7 @@ export function ReadEvidence({t,r,req,open}){
    p.bodies?p.delivered+" of "+p.bodies+" text results included":
    indexOnly?"Search matches without a text page":p.reads.length?"No text page returned":"Read record";
  return <div role="group" aria-label="Note and thread reads" className={"read-proof"+(none?" read-empty":"")}>
+   <CycleNotice r={r} t={t}/>
    <div className="read-heading"><Icon name={none?"warning":"search"} size={17}/><strong>{label}</strong></div>
    {p.reads.length>0&&<ol>{p.reads.map(s=><ReadStep key={s.call} step={s} id={t.id} req={req}
       answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>}

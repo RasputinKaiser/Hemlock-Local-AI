@@ -40,3 +40,9 @@
 @media (forced-colors:active){
  .read-proof mark {background:Highlight;color:HighlightText;text-decoration:underline}
 }
+.read-cycle {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;background:#fff2df;color:#6d330b;border-radius:8px;padding:10px 14px;margin-block:12px;font-size:13px;line-height:1.45}
+.read-cycle strong {display:flex;align-items:baseline;gap:7px}
+.read-cycle strong svg {align-self:flex-start;flex-shrink:0}
+.read-proof .read-cycle {margin-top:0}
+.read-cycle code {font:13px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.high-contrast .read-cycle {color:var(--ink);background:var(--paper);border:2px solid currentColor}

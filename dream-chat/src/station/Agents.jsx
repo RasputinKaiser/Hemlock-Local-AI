@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
-import {ReadEvidence} from "./ReadEvidence.jsx";
+import {ReadEvidence,CycleNotice} from "./ReadEvidence.jsx";
 import {Evidence,Cost,History} from "./TaskEvidence.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
@@ -163,7 +163,7 @@ function Branch({t,jobs,req,open,child=false}){
  const active=live(t),result=taskOutcome(t);
  const info=[...t.log].reverse().find(l=>l.detail)?.detail;
  const identity=(child?"subagent ":t.mode==="chat"?"chat ":"task ")+models[t.agent]+" "+t.id.slice(0,7);
- return <article aria-label={identity} className={"branch"+(child?" child":"")}>
+ return <article tabIndex={-1} data-job={t.id} aria-label={identity} className={"branch"+(child?" child":"")}>
   <div className="row"><ModelIcon id={t.agent}/><div><strong>{child?"Subagent · ":""}{models[t.agent]}</strong> <span className={"phase "+t.phase}>{t.phase==="complete"&&t.mode!=="chat"?"reported":t.phase==="review"?"needs approval":t.phase}</span>
     <small>{t.reading?"Review "+t.reading.index+" of "+t.reading.total+" · ":""}{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} calls</small></div>
     {active&&<div className="actions"><button aria-label={(t.inheritedPause?"Parent paused · ":t.paused?"Resume ":"Pause ")+identity} disabled={t.inheritedPause} onClick={()=>req("control",{id:t.id,action:t.paused?"resume":"pause"})}>{t.inheritedPause?"Parent paused":t.paused?"Resume":"Pause"}</button>
@@ -174,6 +174,7 @@ function Branch({t,jobs,req,open,child=false}){
   {t.studyProfile&&<small>JSON study settings · 128 tokens per call · includes children</small>}
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
   {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
+  {active&&<CycleNotice r={result} t={t}/>}
   {!active&&<ReadEvidence r={result} {...{t,req,open}}/>}
   {!active&&<Evidence r={result}/>}
   {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
@@ -217,14 +218,30 @@ export function Agents({s,req,open,jump,consumed}){
  useEffect(()=>{setExercise("");},[shareExercise]);
  const reviewExercise=shareExercise&&exercise===shareExercise?exercise:undefined;
  const [childMode,setChildMode]=useState({sameModel:false,shareRequest:false,readOnly:false,quoted:false});
+ const [watch,setWatch]=useState(false);
+ const canWatch=permissions.includes("readNotes")||permissions.includes("readThreads");
+ useEffect(()=>{if(!canWatch)setWatch(false)},[canWatch]);
  const children=permissions.includes("delegate");
+ const pane=useRef(null);
+ const [target,focusTask]=useState(null);
+ useLayoutEffect(()=>{
+   if(jump?.job){focusTask(jump.job);consumed(jump)}
+ },[jump,consumed]);
+ useLayoutEffect(()=>{
+   if(!target||s.focus!=="crew"||!pane.current)return;
+   const job=Array.from(pane.current.querySelectorAll("[data-job]")).find(el=>el.dataset.job===target);
+   const node=job||taskBox.current;
+   node?.focus({preventScroll:true});
+   node?.scrollIntoView({block:"start"});
+   focusTask(null);
+ },[s.focus,target]);
  const running=s.agentPool.filter(t=>!t.parent&&live(t));
  async function start(e){
    e.preventDefault();setSending(true);
-   const id=await req("start",{mode:"agent",agent,task,permissions,studyProfile,reviewTrial,reviewExercise,...(limited?{fileFocus:limited}:{}),cooperation:children?childMode:undefined});
-   setSending(false);if(id){if(limited||editReview){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
+   const id=await req("start",{mode:"agent",agent,task,permissions,studyProfile,...(canWatch&&watch?{pauseReads:true}:{}),reviewTrial,reviewExercise,...(limited?{fileFocus:limited}:{}),cooperation:children?childMode:undefined});
+   setSending(false);if(id){setWatch(false);if(limited||editReview){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
  }
- return <div className="page">
+ return <div className="page" ref={pane}>
    <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>Delegate work</h1></div>
      <button onClick={()=>open("plugins")}>Plugins <Icon name="apps" size={14}/></button></div>
    <ReviewInbox {...{s,req,jump,consumed}}/>
@@ -284,6 +301,10 @@ export function Agents({s,req,open,jump,consumed}){
         onChange={e=>setReview(e.target.checked?shareable:"")}/>Share latest trial {shareable.slice(0,8)} read-only</label>:
        <button type="button" className="as-link" onClick={()=>open("weights")}>Open Model Lab</button>}
       <small>{reviewTrial?"This task and permitted children can inspect edits, sample writing and token evidence.":"General model information and archived writing are available. Your trial stays private."}</small>
+    </div>}
+    {canWatch&&<div className="response-option">
+      <label><input type="checkbox" name="pauseReads" checked={watch} onChange={e=>setWatch(e.target.checked)}/>Pause on repeated reads</label>
+      <small>Pause once if a note, thread or window lookup repeats three times with the same results. This also catches a pair of alternating reads.{children?" Each subagent with note or thread access gets its own pause.":""} You can resume or cancel.</small>
     </div>}
     {!draftSet&&<div className="response-option">
       <label><input type="checkbox" checked={studyProfile} onChange={e=>setStudyProfile(e.target.checked)}/>Try JSON study settings for this task</label>

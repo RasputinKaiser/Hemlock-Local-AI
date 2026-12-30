@@ -13,6 +13,7 @@ const clinic=require("./clinic_access.cjs");
 const fileTools=require("./file_tools.cjs");
 const fileProof=require("./file_proof.cjs");
 const lookup=require("./lookup_proof.cjs");
+const readWatch=require("./read_watch.cjs");
 const direct=require("./direct_file.cjs");
 const plain=t=>t.mode==="chat"||direct.has(t);
 const STATES=["complete","cancelled","failed"];
@@ -117,6 +118,7 @@ class AgentPool{
      phase:"starting",log:[],effects:[],paused:false,created,updated:created,turns:[],output:null,
      budget:parent?.budget||{calls:0,tokens:0,reserved:0},wake:[],messages:[{role:"user",content:task}]};
    if(!this.clinicHost)lookup.begin(t);
+   if(t.lookupProof&&parent?.lookupProof?.watch)t.lookupProof.watch=true;
    if(fileBinding)fileTools.attach(t,fileBinding);
    if(incidents.mine(permissions))incidents.attach(t,incident);
    if(stories.mine(permissions))stories.attach(t);
@@ -284,6 +286,8 @@ class AgentPool{
        const content="Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed));
        lookup.describe(t,branch?null:proposal.command,content,proposal.input);
        t.messages.push({role:"assistant",content:reply.text},{role:"user",content});
+       const room=t.turns.length<this.limits.turns&&t.budget.calls<this.limits.totalCalls&&t.budget.tokens<this.limits.tokens;
+       if(t.lookupProof&&readWatch.record(t,branch?null:proposal.command,proposal.input,content,room))t.paused=true;
        this.event(t,"observed",branch?"Subagents joined":proposal.command+" · "+observed.code);
      }
      rejectReply(t,"turns");

@@ -13,6 +13,7 @@ import {ReadEvidence} from "./ReadEvidence.jsx";
 import "./evidence.css";
 
 const flags={
+ readCycle:"Repeated reads",
  undelivered:"Text missing from follow-up",
  lookupUnknown:"Read record incomplete",
  noLookup:"No tool call",
@@ -133,6 +134,7 @@ const filters={
  tools:["Tool access",(_,r)=>["scope","unknownTool","delegate","assignment","childWrite"].includes(r.failure?.code)],
  cut:["Incomplete replies",(_,r)=>["limit","interrupted","turns","empty"].includes(r.failure?.code)],
  files:["File work",(t,r)=>r.file||t.effects?.some(e=>e.file)],
+ cycles:["Repeated reads",(_,r)=>!!r.lookup?.cycle],
  reads:["Note and thread reads",(_,r)=>!!r.lookup||r.flags.includes("lookupUnknown")],
  changes:["Recorded actions",(_,r)=>r.changes>0],
  echoes:["Doubled answers",t=>!!repeatedAnswer(t)],

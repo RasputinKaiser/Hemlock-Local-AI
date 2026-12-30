@@ -42,8 +42,14 @@ function WorkspaceWidget({s,open}){
  const active=s.agentPool.filter(live);
  return <section className="widget" aria-label="Workbench status">
   <div className="section-line"><strong>Local agents</strong><button onClick={()=>open("crew")} title="Open Agents" aria-label="Open Agents"><Icon name="chevronRight" size={15}/></button></div>
-  {s.catalog.map(m=><button key={m.id} className="widget-model" onClick={()=>open("crew")}><ModelIcon id={m.id}/><span>{m.name}</span>
-    <small>{s.progress?.agent===m.id?s.progress.phase:active.some(t=>t.agent===m.id&&t.review)?"Review":active.some(t=>t.agent===m.id)?"Queued":m.staged?"Staged":"Absent"}</small></button>)}
+  {s.catalog.map(m=>{
+    const group=active.filter(t=>t.agent===m.id);
+    const review=group.find(t=>t.review),paused=group.find(t=>t.paused),task=review||paused||group[0];
+    const status=review?"Review":paused?"Paused":s.progress?.agent===m.id?s.progress.phase:task?"Queued":m.staged?"Staged":"Absent";
+    return <button key={m.id} className="widget-model" onClick={()=>open("crew",review?{review:true}:task?{job:task.id}:undefined)}>
+      <ModelIcon id={m.id}/><span>{m.name}</span><small>{status}</small>
+    </button>;
+  })}
   <div className="widget-links"><button onClick={()=>open("activity")}><Icon name="activity" size={15}/>{active.length?active.length+(active.length===1?" live task":" live tasks"):"Activity"}</button><button onClick={()=>open("plugins")}><Icon name="apps" size={14}/>{Object.keys(s.plugins).length-s.disabled.length} plugins</button></div>
  </section>;
 }

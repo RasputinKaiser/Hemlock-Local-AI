@@ -82,6 +82,7 @@ export function taskOutcome(t){
  if(session==="unconfirmed")flags.push("unconfirmed");
  const lookup=lookupFacts(t);
  if(t.lookupProof&&!lookup&&terminal)flags.push("lookupUnknown");
+ if(lookup?.cycle&&terminal)flags.push("readCycle");
  if(lookup&&terminal&&lookup.bodies>lookup.delivered)flags.push("undelivered");
  if(lookup&&phase==="complete"&&!lookup.other&&!lookup.delegations&&!lookup.reads.length)flags.push("noLookup");
  const reading=group(t.reading,file),quotes=reading?checkedQuotes(t,file):null;
