@@ -1,6 +1,7 @@
 import React,{useId,useLayoutEffect,useRef,useState} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {checkWindow,readWindow,exampleWindow,maxWindowBytes} from "./editWindow.js";
+import {PassageCheck} from "./PassageCheck.jsx";
 import maple from "./mapleWindow.json";
 import "./editWindow.css";
 
@@ -78,6 +79,7 @@ function Packet({title,value}){
 }
 function Forecast({r,plan}){
  return <>
+   {r&&<>
    <section className="ew-guide" aria-label="Strength limits">
      <Threshold title="Keep protected text" band={r.protect} direction="left" amount={r.strength}/>
      <Threshold title="Reach every target" band={r.target} direction="right" amount={r.strength}/>
@@ -95,12 +97,15 @@ function Forecast({r,plan}){
      </ul>
    </section>
    <Limits cases={r.cases}/>
-   <details className="ew-exchange">
+   </>}
+   <PassageCheck key={plan===sample?"example":plan===maple?"maple":"paste"}
+      hidden={!r} plan={{...plan,strength:r?.strength??plan.strength}}/>
+   {r&&<details className="ew-exchange">
      <summary>Input and report for agents</summary>
      <p>Use the input with <code>scripts/check-edit-window.cjs</code>. Select either packet and press Ctrl+C. The report includes the limiting case and step.</p>
      <Packet title="Input JSON" value={{...plan,strength:r.strength}}/>
      <Packet title="Report JSON" value={r}/>
-   </details>
+   </details>}
  </>;
 }
 function Problem({error}){
@@ -189,7 +194,7 @@ export function EditWindow({back,req}){
          <button onClick={()=>setAmount(String(conservative))} title="Try half the first possible protected change">Test half the limit</button>}
        {result?.range.kind==="available"&&<button onClick={()=>setAmount(String(result.range.midpoint))}>Try midpoint</button>}
      </div>
-     {result&&<Forecast r={result} plan={plan}/>}
+     <Forecast r={result} plan={plan}/>
      {result&&source!=="paste"&&<div className="ew-ask">
        <button className="ew-prepare" onClick={()=>req("suggest",{source:"edit-window",trace:source,strength:n})}>Prepare agent check <Icon name="chevronRight" size={15}/></button>
        <span>Review the request in Agents. Only the two built-in examples are available.</span>
