@@ -2,6 +2,7 @@ import React,{useState,useEffect,useRef,useLayoutEffect} from "react";
 import {Glyph,clock,shortDate} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {CommandGuide} from "./CommandGuide.jsx";
+import {AskQwen} from "./QwenLookup.jsx";
 import {FoundText} from "./FoundText.jsx";
 import {checkedHit} from "./searchText.js";
 
@@ -68,7 +69,8 @@ export function Notebook({s,req,open,id,jump,consumed}){
  const info={notebook:"Save a new version to keep the original intact.",memory:"Only notes you pin appear here.",artifact:"Inspect local drafts as plain text. Make a copy to revise a draft.",
     dream:"Candidates you selected for manual review. Nothing here feeds a model automatically. Training is unavailable in this desktop."};
  return <div className="page notebook" ref={list}>
-   <div className="page-head"><h1>{id==="dream"?"Review queue":s.apps[id]}</h1><button onClick={()=>draft?setDraft(false):showDraft()}><Icon name="plus" size={15}/>{draft?"Hide draft":title||body?"Resume draft":"New note"}</button></div>
+   <div className="page-head"><h1>{id==="dream"?"Review queue":s.apps[id]}</h1><div className="actions flex">
+    {id==="notebook"&&<AskQwen s={s} open={open} source="readNotes"/>}<button onClick={()=>draft?setDraft(false):showDraft()}><Icon name="plus" size={15}/>{draft?"Hide draft":title||body?"Resume draft":"New note"}</button></div></div>
    {draft&&<section className="composer">
     <input ref={titleBox} aria-label="Note title" maxLength="90" value={title} onChange={e=>name(e.target.value)} placeholder="Note title"/>
     <textarea aria-label="Note body" maxLength="1800" value={body} onChange={e=>write(e.target.value)} rows={6} placeholder="Write a note…"/>

@@ -8,7 +8,7 @@ if(!fs.existsSync(path.join(root,'dist-os/os.html')))throw Error('Build HemlockO
 const env={...process.env,CUDA_VISIBLE_DEVICES:'-1'};
 delete env.ELECTRON_RUN_AS_NODE;
 const flags=process.argv.slice(2);
-if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--cycles','--replies','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --cycles, --replies, --pairs or --ledger');
+if(!['','--forward-only','--edits','--edits --forward-only','--ledger','--changes','--results','--reviews','--direct','--answers','--search','--reads','--lookup','--cycles','--replies','--pairs'].includes(flags.join(' ')))throw Error('Use [--edits] [--forward-only], --changes, --results, --reviews, --direct, --answers, --search, --reads, --lookup, --cycles, --replies, --pairs or --ledger');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Hemlock-access-'));
 let checkout;
 try{
@@ -43,6 +43,10 @@ try{
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==3||
      row.requests!==4||row.checks?.length!==5||!row.checks.includes('explicit partial context is bound to one reply'))throw Error('Incomplete reply workflow');
+ }else if(flags[0]==='--lookup'){
+   const row=lines[0];
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==2||
+     row.requests!==4||row.checks?.length!==7||!row.checks.includes('no lookup is visible in history'))throw Error('Incomplete Qwen lookup check');
  }else if(flags[0]==='--cycles'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==1||

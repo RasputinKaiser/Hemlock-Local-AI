@@ -6,6 +6,7 @@ import {FailureNote} from "./FailureNote.jsx";
 import {ChatWindow} from "./ChatWindow.jsx";
 import {ModelIcon,models,clock,duration} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
+import {hasQwen,WorkMode,LookupComposer,sources} from "./QwenLookup.jsx";
 import {Availability} from "./Availability.jsx";
 import {ChangeView} from "./Revision.jsx";
 import {replacement} from "./fileText.js";
@@ -161,23 +162,31 @@ function Effects({items,open}){
 }
 function Branch({t,jobs,req,open,child=false}){
  const active=live(t),result=taskOutcome(t);
+ const guided=!!result.lookup?.guide;
+ const reply=t.output&&<pre className="answer" dir="auto">{t.output}</pre>;
  const info=[...t.log].reverse().find(l=>l.detail)?.detail;
  const identity=(child?"subagent ":t.mode==="chat"?"chat ":"task ")+models[t.agent]+" "+t.id.slice(0,7);
  return <article tabIndex={-1} data-job={t.id} aria-label={identity} className={"branch"+(child?" child":"")}>
   <div className="row"><ModelIcon id={t.agent}/><div><strong>{child?"Subagent · ":""}{models[t.agent]}</strong> <span className={"phase "+t.phase}>{t.phase==="complete"&&t.mode!=="chat"?"reported":t.phase==="review"?"needs approval":t.phase}</span>
-    <small>{t.reading?"Review "+t.reading.index+" of "+t.reading.total+" · ":""}{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} calls</small></div>
+    <small>{t.reading?"Review "+t.reading.index+" of "+t.reading.total+" · ":""}{clock(t.created)} · {t.id.slice(0,7)} · {t.turns.length} {t.turns.length===1?"call":"calls"}</small></div>
     {active&&<div className="actions"><button aria-label={(t.inheritedPause?"Parent paused · ":t.paused?"Resume ":"Pause ")+identity} disabled={t.inheritedPause} onClick={()=>req("control",{id:t.id,action:t.paused?"resume":"pause"})}>{t.inheritedPause?"Parent paused":t.paused?"Resume":"Pause"}</button>
      <button aria-label={(t.children.length?"Cancel branch for ":"Cancel ")+identity} onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel{t.children.length?" branch":""}</button></div>}
   </div>
   <p className="goal">{t.task}</p>
   {t.cooperation&&t.permissions.includes("delegate")&&<small>{t.cooperation.sameModel?"Same model":"Mixed models allowed"} · {t.cooperation.readOnly?"Read-only children":"Inherited grants"} · {t.cooperation.shareRequest?"Original request shared":"Assignment only"}</small>}
-  {t.studyProfile&&<small>JSON study settings · 128 tokens per call · includes children</small>}
+  {t.studyProfile&&(active||!result.lookup?.guide)&&<small>{t.lookupProof?.guide==="qwen-lookup-v1"?
+    "Qwen lookup · "+(t.lookupProof.notes?"Notes":"History")+" · 128 tokens per call":
+    "JSON study settings · 128 tokens per call · includes children"}</small>}
   {t.sessions?.some(s=>s.status==="unconfirmed")&&<p className="caution">Unconfirmed model session. Review any saved changes.</p>}
   {t.draftReview&&<small>{t.draftReview.decision?"Decision recorded · turn "+t.draftReview.decision.submittedAtTurn:"No decision recorded"} · Read-only draft review</small>}
+  {guided&&reply&&<div className="lookup-reply">
+   <strong>{t.phase==="complete"?"Qwen’s reply":"Incomplete reply"}{result.lookup.delivered?"":" · No source text included"}</strong>
+   {reply}
+  </div>}
   {active&&<CycleNotice r={result} t={t}/>}
   {!active&&<ReadEvidence r={result} {...{t,req,open}}/>}
   {!active&&<Evidence r={result}/>}
-  {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
+  {!guided&&reply}
   <Effects items={t.effects} open={open}/>
   {active?<small>{info}</small>:<FailureNote r={result} t={t}/>}
   {t.children.map(id=>jobs.find(x=>x.id===id)).filter(Boolean).map(c=><Branch key={c.id} t={c} jobs={jobs} req={req} open={open} child/>)}
@@ -223,18 +232,42 @@ export function Agents({s,req,open,jump,consumed}){
  useEffect(()=>{if(!canWatch)setWatch(false)},[canWatch]);
  const children=permissions.includes("delegate");
  const pane=useRef(null);
+ const lookupBox=useRef(null);
+ const [lookup,setLookup]=useState("");
+ const [collapsed,collapse]=useState(false);
+ function selectLookup(key){
+   setLookup(key);collapse(false);
+ }
+ const [lookups,setLookups]=useState({});
+ const [waiting,setWaiting]=useState(false);
+ const available=hasQwen(s),source=available&&lookup;
+ const form=lookups[lookup]||{question:"",watch:false};
+ const change=(key,value)=>setLookups(prev=>({...prev,[key]:value}));
+ const done=(id,key,sent)=>{
+   setLookups(prev=>prev[key]===sent?{...prev,[key]:undefined}:prev);
+   collapse(true);
+   focusTask({id});
+ };
+ useLayoutEffect(()=>{
+   if(!jump?.lookup)return;
+   consumed(jump);
+   if(!available||waiting||sending||!Object.hasOwn(sources,jump.lookup))return;
+   selectLookup(jump.lookup);
+   requestAnimationFrame(()=>lookupBox.current?.focus());
+ },[available,jump,consumed,waiting,sending]);
  const [target,focusTask]=useState(null);
  useLayoutEffect(()=>{
    if(jump?.job){focusTask(jump.job);consumed(jump)}
  },[jump,consumed]);
  useLayoutEffect(()=>{
    if(!target||s.focus!=="crew"||!pane.current)return;
-   const job=Array.from(pane.current.querySelectorAll("[data-job]")).find(el=>el.dataset.job===target);
-   const node=job||taskBox.current;
+   const job=Array.from(pane.current.querySelectorAll("[data-job]")).find(el=>el.dataset.job===(target.id||target));
+   if(target.id&&!job)return;
+   const node=job||lookupBox.current||taskBox.current;
    node?.focus({preventScroll:true});
    node?.scrollIntoView({block:"start"});
    focusTask(null);
- },[s.focus,target]);
+ },[s.focus,target,s.agentPool]);
  const running=s.agentPool.filter(t=>!t.parent&&live(t));
  async function start(e){
    e.preventDefault();setSending(true);
@@ -242,9 +275,17 @@ export function Agents({s,req,open,jump,consumed}){
    setSending(false);if(id){setWatch(false);if(limited||editReview){selectFile(null);setPermissions([])}setTask("");setStudyProfile(false);setReview("");setExercise("");setChildMode(c=>({...c,shareRequest:false}));}
  }
  return <div className="page" ref={pane}>
-   <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>Delegate work</h1></div>
+   <div className="page-head"><div><div className="eyebrow">Local agents · {running.length} / 3 active</div><h1>{source?"Ask Qwen":"Delegate work"}</h1></div>
      <button onClick={()=>open("plugins")}>Plugins <Icon name="apps" size={14}/></button></div>
    <ReviewInbox {...{s,req,jump,consumed}}/>
+   {available&&<WorkMode source={source} select={selectLookup} busy={waiting||sending}/>}
+   {source&&s.suggestion&&<button className="as-link" onClick={()=>selectLookup("")} disabled={waiting}>View suggested task</button>}
+   {source?collapsed?<button className="as-link next-question" onClick={()=>{
+     collapse(false);requestAnimationFrame(()=>lookupBox.current?.focus());
+   }}>Ask another question <Icon name="plus" size={15}/></button>:<><Availability s={s} req={req}/>
+    <LookupComposer source={source} form={form} setForm={v=>change(source,v)} input={lookupBox}
+      busy={waiting} setBusy={setWaiting} full={running.length>=3} sent={done} {...{s,req,open}}/>
+   </>:<>
    {s.suggestion&&<div className="sheet">
      <strong>Suggested by {s.suggestion.source}</strong><p>{s.suggestion.task}</p>
      {s.suggestion.fileFocus&&<p className="quiet">This suggestion shares only {s.suggestion.fileFocus.name} after your confirmation. You can change the task first.</p>}<div className="actions">
@@ -317,7 +358,7 @@ export function Agents({s,req,open,jump,consumed}){
     </details>}
     <div className="section-line"><small>One local model at a time · approve each change</small>
       <button title="Review access · Ctrl + Enter from the task" className="primary start-agent" disabled={!!outOfDate||!!incomplete||!task.trim()||sending||running.length>=3||s.mode==="panel"}>{sending?"Waiting…":"Start task"} <Icon name="send" size={15}/></button></div>
-   </form>
+   </form></>}
    <div className="section-line"><h2 className="section-label">Task trees</h2>{s.agentPool.some(t=>live(t)&&t.review)&&<button className="as-link" onClick={()=>open("crew",{review:true})}>Review changes · Ctrl + Shift + R</button>}<button className="as-link" onClick={()=>open("threads")}>View history</button></div>
    {s.agentPool.length>0&&<small>Reported is the agent’s own conclusion. Check the actions confirmed by the host.</small>}
    {!s.agentPool.length&&<p className="quiet">Start up to three tasks. Each parent can delegate once to two agents with the same or fewer permissions. Pausing holds the next action. An active model request may finish first.</p>}

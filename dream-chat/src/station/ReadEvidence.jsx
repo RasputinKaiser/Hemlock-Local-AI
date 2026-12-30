@@ -93,6 +93,7 @@ export function ReadEvidence({t,r,req,open}){
    indexOnly?"Search matches without a text page":p.reads.length?"No text page returned":"Read record";
  return <div role="group" aria-label="Note and thread reads" className={"read-proof"+(none?" read-empty":"")}>
    <CycleNotice r={r} t={t}/>
+   {p.guide&&<small>Qwen lookup · {p.notes?"Notes":"History"} · experimental</small>}
    <div className="read-heading"><Icon name={none?"warning":"search"} size={17}/><strong>{label}</strong></div>
    {p.reads.length>0&&<ol>{p.reads.map(s=><ReadStep key={s.call} step={s} id={t.id} req={req}
       answer={r.phase==="complete"&&s.seen?t.output:null}/>)}</ol>}

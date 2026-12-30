@@ -7,6 +7,7 @@ const {rejectReply}=require("./reject_reply.cjs");
 const direct=require("./direct_file.cjs");
 const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
+const guide=require("./lookup_guide.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
 const defaults={sameModel:false,shareRequest:false,readOnly:false,quoted:false};
 const noWrites=["prepareExperiment","apps","writeNotes","writeFiles","editWeights","selectWeights","proposeVectors","proposeClinic"];
@@ -40,7 +41,8 @@ class DeskPool extends ReviewPool{
    super({...options,infer:(agent,messages,limit,id)=>{
      const t=this.jobs.get(id),root=this.jobs.get(t.root);
      this.checkReading(t);
-     return options.infer(agent,instruction(t,root,messages),root.studyProfile?Math.min(128,limit):limit,id);
+     const request=guide.apply(t,root,instruction(t,root,messages));
+     return options.infer(agent,request,root.studyProfile?Math.min(128,limit):limit,id);
    }});
    // A comparison is restricted to changes successfully applied by this tree.
    // No search of other notes or jobs, even if the same model asks again.
@@ -109,9 +111,12 @@ class DeskPool extends ReviewPool{
    if(config.mode==="chat"&&Object.values(cooperation).some(Boolean))throw Error("Chat has no delegation");
    const enabled=profile.config(config.mode||"agent",config.studyProfile);
    const watch=require("./read_watch.cjs").enabled(config);
+   const guided=guide.enabled(config);
+   if(guided&&this.clinicHost)throw Error("Use the interactive desk for Qwen lookup.");
    const id=super.start(config);
    this.jobs.get(id).cooperation=cooperation;
    this.jobs.get(id).studyProfile=enabled;
+   if(guided)this.jobs.get(id).lookupProof.guide=guide.version;
    if(watch)this.jobs.get(id).lookupProof.watch=true;
    return id;
  }
