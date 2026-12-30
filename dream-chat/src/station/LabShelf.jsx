@@ -27,6 +27,7 @@ export function LabShelf({go,busy,operator,inspector,query,search}){
     ["wi-entry","Check a draft","File, text, paste, repeat, milestones and requirements","draft",IncidentEntry],
     ["dr-entry","Draft review","Blind vote on Maple versions with Qwen","choice",SelectionEntry],
     ["open-inbox","Review inbox","Verify a local trial report","inbox","receipt"],
+    ["open-edit-window","Check edit strength","Find when a proposed weight edit first changes a word","strength","target"],
     ["open-inspector","Writing inspector","Compare your own text in a separate window","inspector","pencil"]
   ]],
   ["Recorded studies",[
