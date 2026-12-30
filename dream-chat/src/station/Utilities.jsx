@@ -192,6 +192,7 @@ const shortcuts=[
  ["Find apps and shortcuts","Ctrl + K"],["Search shortcuts","Ctrl + Shift + P"],["Review pending changes","Ctrl + Shift + R"],
  ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],
  ["Agents · task, search notes, search threads","Alt + 1 through 3"],["Search saved files and notes","Ctrl + Shift + F"],["Search archived tasks and replies","Ctrl + Shift + T"],
+   ["Search · phrase or any term","Alt + W"],["Search · next or previous match in item","F3 or Shift + F3"],
  ["Unsent chat messages","Ctrl + Shift + M"],["Focus the message or task in Chat or Agents","Ctrl + L"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],
  ["Request a run from the task or chat box","Ctrl + Enter"],["Next open window","Ctrl + Tab"],["Previous open window","Ctrl + Shift + Tab"],

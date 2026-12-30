@@ -316,3 +316,16 @@ test("an actual save and reopen checks the old search before rendering coverage"
    }finally{await reopened.shutdown();fs.rmSync(profile,{recursive:true,maxRetries:5})}
  }
 });
+
+test("a brace query cannot reuse same-count evidence from the old pattern matcher",async t=>{
+ const {h,run}=make(t);
+ h.data.notes=[{id:1,title:"Old",body:"aa"},{id:2,title:"New",body:"a{2}"}];
+ const row=await run([{command:"notebook.search",input:{query:"a{2}"}},done]);
+ const ask={kind:"search",id:row.id,call:1,match:1};
+ a.deepEqual(await h.command("lookup-source",ask),{id:2,hit:{field:"body",start:0,end:4,match:"a{2}"}});
+ const r=row.lookupProof.steps[0],s=r.scan;
+ const {digest}=require("./desktop_actions.cjs");
+ s.seal=digest(["search-v1",row.id,row.task,r.call,r.name,r.matches,r.seen,row.turns[0].text,s.from,s.until,s.items,s.stamp]);
+ a.equal(require("./lookup_proof.cjs").checked(row).lookupProof.invalidScan,true);
+ await a.rejects(h.command("lookup-source",ask),/available/);
+});
