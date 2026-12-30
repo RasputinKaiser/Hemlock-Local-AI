@@ -1,6 +1,7 @@
 // Versioned interactive fork. Original frozen study uses agent_pool.cjs.
 "use strict";
 const {randomUUID}=require("node:crypto");
+const {rejectReply}=require("./reject_reply.cjs");
 const {readJSON,exact}=require("./desktop_actions.cjs");
 const {ACTIONS,APPS,grants,permitted}=require("./lab_workspace.cjs");
 const {AGENTS}=require("./agent_panel.cjs");
@@ -185,10 +186,10 @@ class AgentPool{
    }
  }
  async delegate(t,children){
-   need(t.depth===0&&!t.children.length&&t.permissions.includes("delegate"),"Delegation denied");
-   need(Array.isArray(children)&&children.length>0&&children.length<=this.limits.children,"At most two subagents");
+   if(t.depth!==0||t.children.length||!t.permissions.includes("delegate"))rejectReply(t,"delegate");
+   if(!Array.isArray(children)||!children.length||children.length>this.limits.children)rejectReply(t,"assignment");
    const specs=children.map(c=>{
-     need((exact(c,"agent","task")||exact(c,"agent","task","permissions"))&&this.allowedChildren.includes(c.agent)&&text(c.task),"Invalid assignment");
+     if(!(exact(c,"agent","task")||exact(c,"agent","task","permissions"))||!this.allowedChildren.includes(c.agent)||!text(c.task))rejectReply(t,"assignment");
      const scope=t.permissions.filter(p=>p!=="delegate"&&p!=="prepareExperiment");
      const permissions=c.permissions??scope;
      if(workshop.has(t))need(workshop.phase(permissions)===workshop.phase(t.permissions),"Workshop grant must match the parent");
@@ -202,7 +203,13 @@ class AgentPool{
    return {children:jobs.map(({id,agent,phase,output,error})=>({id,agent,phase,output,error:error||null}))};
  }
  async command(t,a){
-   need(exact(a,"command","input")&&typeof a.command==="string"&&permitted(a.command,t.permissions,t),"Command or permission denied");
+   if(!exact(a,"command","input")||typeof a.command!=="string")rejectReply(t,"shape");
+   if(!permitted(a.command,t.permissions,t)){
+     const k=a.command;
+     const known=Object.hasOwn(ACTIONS,k)||Object.hasOwn(workshop.actions,k)||drafts.commands.has(k)||
+       k===stories.keep||incidents.isCommand(k)||clinic.ids.includes(k);
+     rejectReply(t,known?"scope":"unknownTool");
+   }
    // All state changes including app placement use a single serial commit point.
    // Cancelled jobs never start a queued write. A synchronous completed write is retained.
    for(;;){
@@ -234,12 +241,13 @@ class AgentPool{
      while(t.turns.length<this.limits.turns){
        const reply=await this.inferOne(t);
        await this.resumePoint(t);
-       if(t.mode==="chat"&&reply.text.trim()){
-         t.output=reply.text;
-         this.event(t,reply.finish==="stop"?"complete":"failed",reply.finish==="stop"?"Reply received":"Token limit reached");
+       if(t.mode==="chat"&&reply.text.trim())t.output=reply.text;
+       if(reply.finish!=="stop")rejectReply(t,reply.finish==="length"?"limit":"interrupted");
+       if(t.mode==="chat"){
+         if(!reply.text.trim())rejectReply(t,"empty");
+         this.event(t,"complete","Reply received");
          return;
        }
-       need(reply.finish==="stop","Incomplete reply ("+reply.finish+")");
        if(incidents.has(t)){await incidents.finish(this,t,reply);return;}
        if(stories.has(t)){await stories.finishTurn(this,t,reply);return;}
        if(drafts.has(t)){
@@ -248,7 +256,11 @@ class AgentPool{
          continue;
        }
        let proposal;
-       try{proposal=readJSON(reply.text);}catch{throw Error("The reply was not a single JSON action");}
+       if(!reply.text.trim())rejectReply(t,"empty");
+       try{proposal=readJSON(reply.text);}catch(error){
+         rejectReply(t,error.message==="Duplicate key"?"duplicate":
+           ["Input too deep","Input too long"].includes(error.message)?"complexity":"syntax");
+       }
        if(proposal?.command==="model.vector"||workshop.has(t)){
          // JSON.parse can round 1.0000000000000001 to 1 or underflow 1e-500 to zero.
          const literals=reply.text.replace(/"(?:[^"\\]|\\.)*"/g,"");
@@ -265,7 +277,7 @@ class AgentPool{
        t.messages.push({role:"assistant",content:reply.text},{role:"user",content:"Hemlock tool result\n"+(this.clinicHost?JSON.stringify(observed):bounded(observed))});
        this.event(t,"observed",branch?"Subagents joined":proposal.command+" · "+observed.code);
      }
-     throw Error("Turn limit reached");
+     rejectReply(t,"turns");
    }catch(e){
      if(!terminal(t)){
        t.error=e.message.slice(0,240);

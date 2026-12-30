@@ -1,0 +1,28 @@
+.window-chat .window-body{container:app / size}
+.page.chat-page{display:flex;flex-direction:column;height:100%;min-width:0;padding:17px 19px 16px}
+.chat-nav,.chat-author,.chat-actions,.chat-memory{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
+.chat-nav,.chat-memory{justify-content:space-between}
+.chat-nav{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.chat-nav .model-picks{margin-bottom:0}
+.chat-page .conversation{flex:1;min-height:9rem;overflow:auto;scroll-padding:12px;overscroll-behavior:contain;padding:4px 10px 0 3px}
+.chat-page .conversation article{padding-block:6px 15px;overflow-wrap:anywhere;max-width:52rem;margin-inline:auto}
+.chat-page .conversation article+article{border-top:1px solid var(--line)}
+.chat-page .conversation article>pre{font:14px/1.62 "DM Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.chat-page .empty{padding:18px 12px}
+.chat-page .empty h2{margin-top:0}
+.chat-page .empty p{margin-bottom:0}
+.chat-page .bubble{margin-block:4px 12px}
+.chat-memory{font-size:13px;margin-bottom:6px}
+.chat-memory label{display:flex;align-items:center;min-height:32px;cursor:pointer}
+.chat-memory input{flex:none}
+.chat-actions button{min-height:34px}
+.chat-page .composer{padding:10px 13px;max-width:52rem;width:100%;margin:8px auto 0}
+.chat-page .composer .section-line{margin-top:0}
+.chat-page .composer textarea{min-height:60px;height:64px;max-height:32vh}
+@container app (max-height:465px) or (max-width:449px){
+ .page.chat-page{height:auto;min-height:100%;padding:14px}
+ .chat-page .conversation{flex:1 0 auto;overflow:visible;padding-inline:0;min-height:auto}
+ .chat-page .composer{padding:9px}
+ .chat-page .chat-memory label{min-height:40px}
+ .chat-nav .actions{flex-wrap:wrap}
+}

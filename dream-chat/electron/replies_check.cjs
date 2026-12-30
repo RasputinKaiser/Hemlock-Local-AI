@@ -1,0 +1,66 @@
+'use strict';
+// Disposable local chats. Input events navigate the real windows. A scripted
+// provider supplies every reply, including intentional failures.
+const a=require('node:assert/strict');
+module.exports=async({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state,win,setting,poll})=>{
+ const calls=[],reviews=[];
+ state.confirm=async(title,text)=>{reviews.push(text);return true};
+ state.provider=async(agent,msgs)=>{
+   calls.push({agent,msgs});
+   const n=calls.length;
+   const answer=n<3?['A signal from the','length']:n===3?['At dusk.','stop']:['{"result":"Signal"}','stop'];
+   return {text:answer[0],finish:answer[1],outputTokens:7,promptTokens:32,elapsedMs:2};
+ };
+ const box='.chat-page textarea',choice='.chat-memory input';
+ const submit=async(n,text)=>{
+   await tabTo(elem(box),'message');
+   await insert(text);await key('Enter','control');
+   await poll(()=>state.archive.length===n,'one archived call');
+   await wait('document.querySelectorAll(".conversation article").length==='+n+'&&!'+elem(box)+'.value','finished chat');
+ };
+ await open('Chat','chat');
+ await tabTo(elem(box),'new draft');await insert('Only for Liquid.');
+ await activate('.chat-page .model-picks button','Maple');
+ await wait('!'+elem(box)+'.value','separate Maple draft');
+ await activate('.chat-page .model-picks button','Liquid');
+ await wait(elem(box)+'.value==="Only for Liquid."','draft restored');
+ await tabTo(elem(box),'edit restored draft');await key('A','control');
+ await submit(1,'When did the ferry leave?');
+ a.equal(calls[0].msgs.at(-1).content,'When did the ferry leave?');
+ await wait(elem('.conversation .reply-failure')+'?.innerText.includes("Reply cut short")','cutoff cause');
+ a.equal(await js(elem(choice)+'.checked'),false);
+ ok('isolated drafts and labelled cutoff');
+ await activate('.conversation button','Revise question');
+ await wait(focus+'.matches(".chat-page textarea")','revise focuses editor');
+ a.equal(await js(focus+'.value'),'When did the ferry leave?');
+ a.equal(calls.length,1);
+ await submit(2,'What time?');
+ a.deepEqual(calls[1].msgs.slice(1),[{role:'user',content:'What time?'}]);
+ a.match(reviews[1],/Fresh context/);
+ ok('revising retains no partial reply and sends only after review');
+ await tabTo(elem(choice),'include the fragment');await key('Space');
+ await wait(elem(choice)+'.checked','fragment selected');
+ await submit(3,'Complete it.');
+ a.match(reviews[2],/incomplete reply/);
+ a.deepEqual(calls[2].msgs.slice(1).map(m=>m.content),['What time?','A signal from the','Complete it.']);
+ ok('explicit partial context is bound to one reply');
+ const id=state.pool.start({agent:'maple',task:'Check a sample',permissions:[]});
+ await poll(()=>state.archive.some(r=>r.id===id),'failed task saved');
+ const facts=state.action({command:'threads.result',input:{id}},{agent:'qwen4',permissions:['readThreads']});
+ a.deepEqual(facts.value.failure,{code:'shape',call:1});a.doesNotMatch(JSON.stringify(facts),/Signal|Check a sample/);
+ await activate('.chat-page button','History');
+ await wait(elem('.history-search'),'history');
+ await tabTo(elem('[aria-label="Filter by outcome"]'),'issue filter');
+ await key('Home');await key('Down');await key('Down');await key('Enter');
+ await wait('document.querySelectorAll(".thread-row").length===1&&'+elem('.thread-state')+'?.innerText==="Unexpected reply format"','format filter');
+ await activate('.thread-row>summary');
+ await wait(elem('.task-detail .reply-failure')+'?.innerText.includes("one object")','format reason');
+ ok('failure by call without exposing model output to another agent');
+ win.setContentSize(940,810);await setting('scale',200);
+ await activate('.task-detail details summary','Raw replies');
+ await wait(elem('.task-detail')+'?.innerText.includes("Signal")','original wrong field retained');
+ a.ok(await js('[".task-detail",".reply-failure",".history-search"].every(s=>{const x=document.querySelector(s);return x.scrollWidth<=x.clientWidth+1})'));
+ a.equal(calls.length,4);a.equal(reviews.length,3);a.ok(state.archive.every(r=>r.fixture&&!r.effects.length));
+ ok('readable failure and original bytes at double scale');
+ return {authorizations:reviews.length,requests:calls.length};
+};

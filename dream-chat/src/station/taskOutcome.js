@@ -1,5 +1,6 @@
 // Shared renderer and host summary. Export typed observations only. Never
 // propagate arbitrary strings, names, prompts, arguments or private text.
+import {replyFailure} from "./replyFailures.js";
 const stages=["none","partial","complete"];
 const version=n=>Number.isSafeInteger(n)&&n>=1;
 const ended=["complete","cancelled","failed"];
@@ -64,7 +65,9 @@ export function taskOutcome(t){
  if(session==="unconfirmed")flags.push("unconfirmed");
  const reading=group(t.reading,file),quotes=reading?checkedQuotes(t,file):null;
  if(quotes&&quotes.matched<quotes.checked)flags.push("quoteMismatch");
- return {schema:1,phase,session,...(reading?{reading,quotes}:{}),fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
+ const failure=replyFailure(t);
+ const chatContext=t.mode==="chat"&&["fresh","previous","partial"].includes(t.chatContext)?t.chatContext:null;
+ return {schema:1,phase,session,...(chatContext?{chatContext}:{}),...(failure?{failure}:{}),...(reading?{reading,quotes}:{}),fixture:t.fixture===true,changes,file,flags,timing:t.fixture?null:timings(t.turns)};
 }
 
 // An agent can follow a completed task ID from threads.list. Return only
@@ -84,7 +87,7 @@ export function reviewFacts(archive,member){
    agents.add(t.agent);names.add(t.reading.name);positions.add(g.index);ids.add(t.id);
    if(g.mode==="models"&&g.version!==first.version)return null;
    entries.push({id:t.id,index:g.index,version:g.version,agent:t.agent,phase:r.phase,session:r.session,
-     fixture:r.fixture,quotes:r.quotes,coverage:r.file.source.inPrompt,calls:r.timing?.calls??null});
+     fixture:r.fixture,...(r.failure?{failure:r.failure}:{}),quotes:r.quotes,coverage:r.file.source.inPrompt,calls:r.timing?.calls??null});
  }
  if(first.mode==="models"?names.size!==1||agents.size!==rows.length:agents.size!==1||names.size!==rows.length)return null;
  return {schema:1,id:first.id,mode:first.mode,total:first.total,missing:first.total-entries.length,

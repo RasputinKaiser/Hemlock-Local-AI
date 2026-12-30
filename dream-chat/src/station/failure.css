@@ -1,0 +1,18 @@
+.reply-failure{
+ color:#723510;
+ background:#fff0dc;
+ border-radius:8px;
+ font-size:14px;
+ line-height:1.5;
+ padding:12px 14px;
+ margin-block:12px;
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+.reply-failure>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px}
+.reply-failure>div span{margin-left:auto;font-size:13px}
+.reply-failure p,.read-response .reply-failure p{font:inherit;color:inherit;margin:5px 0 0}
+.reply-failure summary{font-weight:600;min-height:32px;padding-block:7px}
+.reply-failure details{margin-top:8px;border-top:1px solid #d4b590;border-bottom:0}
+.reply-failure pre{font-size:13px;color:inherit;background:transparent;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;padding:0}
+@media(forced-colors:active){.reply-failure{border:1px solid CanvasText}}

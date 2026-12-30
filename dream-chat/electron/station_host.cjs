@@ -11,6 +11,7 @@ const labDesk=require("./experiment.cjs");
 const {terminal}=require("./agent_pool.cjs");
 const fileTools=require("./file_tools.cjs");
 const reviewSet=require("./review_set.cjs");
+const chatContext=require("./chat_context.cjs");
 const quotes=require("./review_quotes.cjs");
 const {stamp,verifyApproval}=require("./lab_review.cjs");
 const {DeskPool,rules}=require("./desk_pool.cjs");
@@ -29,8 +30,8 @@ const {EXPERIMENTS,DEFAULTS}=require("./physics_sandbox.cjs");
 const need=(x,why)=>{if(!x)throw Error(why);};
 const safeText=(s,n)=>typeof s==="string"&&s.trim().length>0&&s.length<=n;
 const stage=(s)=>({phase:s.stage,agent:s.agent||null,case:s.case||null,index:s.index??null});
-const cleanT=t=>({id:t.id,thread:t.thread,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
-  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,children:t.children,cooperation:t.cooperation});
+const cleanT=t=>({id:t.id,thread:t.thread,chatContext:t.chatContext,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
+  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,reading:t.reading,turns:t.turns,log:t.log,effects:t.effects,error:t.error,failure:t.failure,children:t.children,cooperation:t.cooperation});
 const keepActive=t=>!terminal(t);
 const EXAMPLES={T8:"draft=G9 approved=H4",B6:"capacity=49 occupied=18",A4:"code=L6"};
 
@@ -478,6 +479,7 @@ class Station{
        ". Share original task text · "+(cooperation.shareRequest?"yes":"no")+".":"";
      this.approving=true;
      try{
+       const context=chatContext.plan(this,x);
        const scopes=x.mode==="agent"?x.permissions.join(", ")||"summary only":"conversation only";
        const ok=await this.confirm("Start "+MODELS[x.agent].name+" locally?",
          "Uses guarded local GPU time. The host may load one model at a time. Access for this task and its children · "+scopes+
@@ -495,11 +497,10 @@ class Station{
          (reviewTrial?"\nShare Model Lab trial "+reviewTrial+" read-only with this task and authorized children. They can read edits, observations and sample prose.":"")+
          (x.permissions.includes("editWeights")?"\nModel Lab permits up to 12 saved FP16 trial edits on disposable copies. Original models are unaffected.":"")+
          (x.permissions.includes("selectWeights")?"\nSelecting or rolling back a branch requires another approval.":"")+
-         (studyProfile?"\n"+profileSettings.text:"")+"\n\n"+(cooperation.shareRequest?x.task:x.task.slice(0,200)));
+         (studyProfile?"\n"+profileSettings.text:"")+chatContext.explain(context)+"\n\n"+(cooperation.shareRequest||context?x.task:x.task.slice(0,200)));
        if(!ok||!this.enabled||(privateReview&&ok!==true))return null;
-       const prev=x.continueId?this.archive.find(t=>t.mode==="chat"&&t.id===x.continueId&&t.agent===x.agent):null;
-       if(x.continueId)need(x.mode==="chat"&&prev&&prev.thread===this.chat.thread&&this.archive.filter(t=>t.thread===prev.thread).at(-1)?.id===prev.id,"Conversation changed. Review the latest turn.");
-       const history=prev&&prev.output?[{role:"user",content:prev.task},{role:"assistant",content:prev.output}]:[];
+       chatContext.verify(this,x,context);
+       const history=context?.history||[];
        if(reviewExercise!==undefined)need(validExercise(),"Exercise changed during approval. Check the latest revision.");
        if(reviewTrial!==undefined)need(validReview(),"Model Lab changed during approval. Review the current trial first.");
        if(fileBinding){
@@ -513,7 +514,8 @@ class Station{
        if(reviewTrial)(this.labScopes??=new Map()).set(id,reviewTrial);
        if(reviewExercise)(this.vectorScopes??=new Map()).set(id,reviewExercise);
        if(x.mode==="chat"){
-         const thread=prev?.thread||id;
+         const thread=context.thread||id;
+         this.pool.jobs.get(id).chatContext=context.choice;
          this.pool.jobs.get(id).thread=thread;this.chat={agent:x.agent,thread};
        }
        this.record("You","task.started",MODELS[x.agent].name);this.touch();return id;

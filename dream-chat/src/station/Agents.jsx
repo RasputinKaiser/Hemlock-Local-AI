@@ -1,6 +1,8 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {Evidence,Cost,History} from "./TaskEvidence.jsx";
 import {taskOutcome} from "./taskOutcome.js";
+import {FailureNote} from "./FailureNote.jsx";
+import {ChatWindow} from "./ChatWindow.jsx";
 import {ModelIcon,models,clock,duration} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {Availability} from "./Availability.jsx";
@@ -174,7 +176,7 @@ function Branch({t,jobs,req,open,child=false}){
   {!active&&<Evidence r={result}/>}
   {t.output&&<pre className="answer" dir="auto">{t.output}</pre>}
   <Effects items={t.effects} open={open}/>
-  {(active||t.error)&&<small className={t.error?"fail":""}>{t.error||info}</small>}
+  {active?<small>{info}</small>:<FailureNote r={result} t={t}/>}
   {t.children.map(id=>jobs.find(x=>x.id===id)).filter(Boolean).map(c=><Branch key={c.id} t={c} jobs={jobs} req={req} open={open} child/>)}
   {result.reading&&<button className="as-link" onClick={()=>open("threads",{reviews:result.reading.id})}>Compare this review set</button>}
   {!active&&<Cost r={result}/>}
@@ -300,40 +302,8 @@ export function Agents({s,req,open,jump,consumed}){
  </div>;
 }
 
-export function Chat({s,req,open}){
- const {agent,thread}=s.chat;
- const choose=id=>req("chat",{agent:id});
- const [body,setBody]=useState(""),[busy,setBusy]=useState(false);
- const end=useRef(null);
- const saved=s.archive.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread);
- const liveRows=s.agentPool.filter(t=>t.mode==="chat"&&t.agent===agent&&t.thread===thread&&live(t));
- const prev=saved.at(-1);
- useEffect(()=>{end.current?.scrollIntoView({block:"nearest"});},[prev?.id,liveRows.length]);
- async function send(e){
-   e.preventDefault();if(!body.trim())return;
-   setBusy(true);const id=await req("start",{mode:"chat",agent,task:body,permissions:[],continueId:prev?.id});setBusy(false);
-   if(id)setBody(current=>current===body?"":current);
- }
- return <div className="page chat-page">
-  <h1 className="launcher-read">Chat with {models[agent]}</h1>
-  <ModelChoice {...{s,agent,setAgent:choose}}/>
-  <div className="section-line"><small>{prev?.output?"One previous exchange included":"Fresh context"} · no tools</small>
-   <div className="actions"><button className="as-link" onClick={()=>open("threads")}>History</button>
-     <button onClick={()=>choose(agent)} disabled={!thread}>New chat</button></div>
-  </div>
-  <div className="conversation" role="log" tabIndex={0} aria-label="Conversation" aria-relevant="additions">
-   {!saved.length&&!liveRows.length&&<div className="empty"><h2>Chat with {models[agent]}</h2><p>Your next request starts an approved local GPU session. Messages stay in this profile.</p></div>}
-   {[...saved,...liveRows].map(t=><article key={t.id}><div className="bubble">{t.task}</div>
-    <strong>{models[agent]}</strong> · {t.phase}<pre>{t.output||t.error||"Waiting for reply…"}</pre>
-    {t.output&&<button className="as-link" onClick={()=>req("tool",{command:"notebook.add",input:{title:t.task.slice(0,80),body:t.output}})}>Save to Notebook</button>}
-    {live(t)&&<button onClick={()=>req("control",{id:t.id,action:"cancel"})}>Cancel</button>}
-   </article>)}
-   <div ref={end}/>
-  </div>
-  <form className="composer" onSubmit={send}><textarea maxLength={1200} rows={3} value={body} aria-label="Message" aria-keyshortcuts="Control+Enter" placeholder="Ask a local model…" onChange={e=>setBody(e.target.value)}
-    onKeyDown={e=>{if(e.ctrlKey&&e.key==="Enter"&&!e.altKey&&!e.shiftKey&&!e.nativeEvent.isComposing&&!busy&&!liveRows.length&&s.mode!=="panel")send(e);}}/>
-   <div className="section-line"><small>Ctrl + Enter to send</small><button className="primary" disabled={busy||!body.trim()||!!liveRows.length||s.mode==="panel"}>Send <Icon name="send" size={16}/></button></div></form>
- </div>;
+export function Chat(props){
+ return <ChatWindow {...props} ModelChoice={ModelChoice} live={live}/>;
 }
 export function Threads(props){
  return <History {...props} Effects={Effects}/>;

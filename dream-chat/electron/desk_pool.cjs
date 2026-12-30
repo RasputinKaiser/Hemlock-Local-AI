@@ -3,6 +3,7 @@
 // user request with explicit permission. Frozen studies bypass this layer.
 const {ReviewPool,mutable}=require("./lab_review.cjs");
 const {terminal}=require("./lab_agent_pool.cjs");
+const {rejectReply}=require("./reject_reply.cjs");
 const {childBrief}=require("./child_brief.cjs");
 const profile=require("./response_profile.cjs");
 const {exact,digest}=require("./desktop_actions.cjs");
@@ -114,7 +115,7 @@ class DeskPool extends ReviewPool{
    if(Array.isArray(children)&&t.depth===0){
      if(c.sameModel&&children.some(child=>child?.agent!==t.agent))throw Error("This task is limited to the parent's model");
      if(c.readOnly)children=children.map(child=>{
-       if(!(exact(child,"agent","task")||exact(child,"agent","task","permissions")))throw Error("Invalid assignment");
+       if(!(exact(child,"agent","task")||exact(child,"agent","task","permissions")))rejectReply(t,"assignment");
        if(Object.hasOwn(child,"permissions")&&(!Array.isArray(child.permissions)||child.permissions.some(p=>noWrites.includes(p))))throw Error("Read-only child cannot request edits");
        return {...child,permissions:child.permissions||t.permissions.filter(p=>p!=="delegate"&&!noWrites.includes(p))};
      });
@@ -122,12 +123,9 @@ class DeskPool extends ReviewPool{
    return super.delegate(t,children);
  }
  async command(t,a){
-   if(exact(a,"final")){
-      if(typeof a.final!=="string")throw Error("The model's final answer needs quoted text. The host did not convert it.");
-      throw Error("The model's final text was empty or too long.");
-   }
+   if(exact(a,"final"))rejectReply(t,typeof a.final!=="string"?"finalType":"finalText");
    const readOnly=!!(t.parent&&this.jobs.get(t.root)?.cooperation?.readOnly);
-   if(readOnly&&(mutable.has(a?.command)||require("./lab_workspace.cjs").writes.has(a?.command)))throw Error("Child edits are disabled for this task");
+   if(readOnly&&(mutable.has(a?.command)||require("./lab_workspace.cjs").writes.has(a?.command)))rejectReply(t,"childWrite");
    const root=this.jobs.get(t.root);
    const note=a?.command==="notebook.add"&&exact(a,"command","input")&&t.permissions.includes("writeNotes")?digest(a):null;
    const prior=note&&this.writtenNotes.get(root)?.get(note);

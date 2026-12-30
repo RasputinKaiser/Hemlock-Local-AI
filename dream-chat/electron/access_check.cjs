@@ -113,8 +113,9 @@ async function main(){
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
    return;
  }
- if(process.argv.includes('--reviews')){
-   const facts=await require('./reviews_check.cjs')({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,poll,name,original});
+ if(process.argv.includes('--reviews')||process.argv.includes('--replies')){
+   const check=process.argv.includes('--reviews')?require('./reviews_check.cjs'):require('./replies_check.cjs');
+   const facts=await check({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,poll,name,original});
    assert.deepEqual(errors,[]);assert.equal(approvals,0);assert.ok(!state.backend&&!messages.length);
    await state.shutdown();win.destroy();
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',...facts,keyChords,tabEvents}));
