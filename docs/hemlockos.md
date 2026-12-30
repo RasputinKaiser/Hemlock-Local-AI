@@ -29,6 +29,15 @@ In **Model Lab → Letter workshop**, compare two drafts. Check **Decisions** ag
 
 Press **Ctrl + K** to open an app. Press **F1** for keyboard shortcuts and open **Settings** to adjust content size up to 200%, use higher contrast or reduce window motion.
 
+## Read a long reply or draft
+
+Choose **Reader** at the top of a note, in the Files editor or alongside a reply in Chat, Agents or Threads. Threads can also show the original request. A long prompt stays folded above the reply. The view uses the exact plain text from the source when opened, with no commands, model calls or new file versions. If an open source changes, reopen it to see the latest text.
+
+- **Ctrl+F** searches the displayed body literally. **F3** or **Enter** moves forward, and **Shift+F3** or **Shift+Enter** moves back. **Match case** is optional. Search accepts a single line up to 240 UTF-16 units and skips partial characters such as one half of a joined emoji.
+- **Ctrl+G** jumps to a line starting at 1 or to a character using a zero-based UTF-16 offset. Offsets refer to the exact source, including the carriage return and newline on Windows. Use the `start` from a matching search or agent passage only for the same text, field and revision. A position inside an emoji or a line-ending pair is declined.
+- **Type** changes the face, text size, line spacing and column width. **Ctrl + plus**, **Ctrl + minus** and **Ctrl+0** change or reset Reader size on top of the desktop scale. These choices last for the open desktop session. **Ctrl+A** in the reading area selects just the body.
+- **Select in Files** returns the active match or location to the editor without saving. **Esc** closes the current controls, then closes Reader and restores keyboard focus. An unsaved draft stays in the editor.
+
 ## Find a saved passage
 
 Use **Ctrl+Shift+F** to search the latest saved versions of files and notes. Check the highlighted preview and press **Enter**. Files selects the matching text. Notebook highlights the match in the original note. An unsaved editor draft still gets a confirmation before you switch. Earlier revisions stay in file history.
@@ -485,6 +494,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer, a reply without a lookup and navigation back from a question set. |
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and compares nonconsecutive calls from the archive by keyboard at 200% scale. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, search and keyboard navigation to the original note or reply, and refusal of a changed source at 200%. |
+| `npm.cmd run smoke:reader` | Follows a saved hit through Reader, selects the matching file range and tests focus, a dirty draft and 200% high contrast. |
 | `npm.cmd run smoke:passages` | Checks ranked term search, source selection, updated collections, keyboard cycling and 200% reflow against the agent reader. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |

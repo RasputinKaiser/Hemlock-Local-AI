@@ -1,3 +1,4 @@
+import {ReplyReader} from "./Reader.jsx";
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {ReadEvidence,CycleNotice,onlyEmptySearches} from "./ReadEvidence.jsx";
 import {Evidence,Cost,History} from "./TaskEvidence.jsx";
@@ -168,7 +169,8 @@ function Effects({items,open}){
 function Branch({t,jobs,req,open,child=false}){
  const active=live(t),result=taskOutcome(t);
  const guided=!!result.lookup?.guide;
- const reply=t.output&&<pre className="answer" dir="auto">{t.output}</pre>;
+ const reply=t.output&&<>{!active&&<ReplyReader task={t} who={models[t.agent]} kind={child?"Subagent":"Agent"}/>}
+   <pre className="answer" dir="auto">{t.output}</pre></>;
  const info=[...t.log].reverse().find(l=>l.detail)?.detail;
  const identity=(child?"subagent ":t.mode==="chat"?"chat ":"task ")+models[t.agent]+" "+t.id.slice(0,7);
  return <article tabIndex={-1} data-job={t.id} aria-label={identity} className={"branch"+(child?" child":"")}>

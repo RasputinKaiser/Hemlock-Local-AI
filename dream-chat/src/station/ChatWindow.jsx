@@ -1,3 +1,4 @@
+import {ReplyReader} from "./Reader.jsx";
 import React,{useEffect,useState,useRef,useLayoutEffect,useSyncExternalStore} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {models} from "./Kit.jsx";
@@ -102,7 +103,8 @@ export function ChatWindow({s,req,open,ModelChoice,live,chatDrafts:store,jump,co
      return <article key={t.id}>
       <div className="bubble" dir="auto"><span className="launcher-read">You </span>{t.task}</div>
       <div className="chat-author"><strong>{models[agent]}</strong>
-       <small>{t.phase}{r.chatContext?" · "+context[r.chatContext]:""}</small></div>
+       <small>{t.phase}{r.chatContext?" · "+context[r.chatContext]:""}</small>
+       {t.output&&!live(t)&&<ReplyReader task={t} who={models[agent]} kind="Chat"/>}</div>
       {t.output?<pre dir="auto">{t.output}</pre>:live(t)?<p>Waiting for reply…</p>:null}
       {!live(t)&&<FailureNote {...{t,r}} compact/>}
       {!live(t)&&(t.output||t.turns?.length>0)&&<ReplyCheck {...{t,req,open}}/>}

@@ -3,6 +3,7 @@ import React from "react";
 // A single 24px optical grid. Distinct app silhouettes; action glyphs describe
 // their operation rather than borrowing an unrelated app or window icon.
 const paths = {
+  book: <path d="M12 6.2c-3-2.1-6-2.4-10-1v14c4-1.4 7-1.1 10 1 3-2.1 6-2.4 10-1v-14c-4-1.4-7-1.1-10 1Zm0 0v14"/>,
   command: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="m7 9 3 3-3 3m6 0h4" /></>,
   center: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M10 9v12m4-7h3m-3 3h3" /><circle cx="6.5" cy="6" r=".6" fill="currentColor" stroke="none" /></>,
   chat: <><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z" /><path d="M7 9h10M7 13h6" /></>,

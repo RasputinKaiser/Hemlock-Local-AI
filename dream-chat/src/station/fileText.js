@@ -1,3 +1,5 @@
+import {literalPattern} from "./searchText.js";
+
 // One contiguous change, preserving the longest shared prefix and suffix.
 // UTF-16 positions support text selection. Don't split clusters such as 👩🏽‍🔬.
 const segments = new Intl.Segmenter("en", {granularity:"grapheme"});
@@ -43,8 +45,7 @@ export function copyName(name, documents) {
 // literal matches matter when deciding whether an edit has just one target.
 export function findSpans(text, query, matchCase = true) {
   if (!query || typeof query !== "string" || !query.isWellFormed()) return [];
-  const escaped = query.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
-  const regex = matchCase ? null : new RegExp(escaped, "giu");
+  const regex = matchCase ? null : new RegExp(literalPattern(query), "giu");
   const hits = [];
   let offset = 0;
   while (offset < text.length) {
