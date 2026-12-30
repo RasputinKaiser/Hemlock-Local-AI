@@ -130,3 +130,55 @@ test("the desktop summary is per scan, and static punctuation stays literal",()=
  a.deepEqual(a1.map(t=>t.items),[1,1]);a.deepEqual(a2.map(t=>t.items),[0,0]);
  a.deepEqual(f.occurrences(row,first).map(m=>m.start),[11,16,0]);
 });
+
+test("an agent can distinguish a standalone name from similar recent notes",()=>{
+ const q={...request,query:"Deerfield",records:[
+   note(52,"Deerfieldby delivery 52. Bring a glove."),
+   note(51,"Deerfieldby delivery 51. Bring a glove."),
+   note(15,"Deerfieldby is not Deerfield. Bring a clamp.") ]};
+ const o=find(q),r=find({...q,wholeWords:true});
+ a.equal(o.matchingItems,3);a.equal(o.results[0].source.id,52);
+ a.deepEqual(r.results.map(h=>[h.source.id,h.start,h.match]),[[15,19,"Deerfield"]]);
+ a.equal(r.wholeWords,true);a.notEqual(r.stamp,o.stamp);
+ a.deepEqual(find({...q,wholeWords:false}),o);
+ for(const value of [1,"true",[],{},null])a.equal(find({...q,wholeWords:value}).code,"BAD_WHOLE_WORDS");
+});
+test("word edges respect Unicode, numbers, connectors, combining marks and literal punctuation",()=>{
+ const seek=(query,body)=>find({...request,query,wholeWords:true,records:[note(1,body,"")]}).results;
+ for(const part of ["ç","e","ü","Θ","中","あ","೫","9","_","\u0308","\u200C","\u200D","𐐀"]){
+   a.equal(seek("A",part+"A A"+part).length,0,part);
+ }
+ for(const term of ["é","𐐀","Ꭰ","bus","{2}","[x]","C++","New Town","👩‍🌾"]){
+   const t="🎼"+term+" / "+term+"!";
+   a.deepEqual(seek(term,t).map(h=>[h.match,h.start,h.end]),[[term,2,2+term.length],[term,t.length-term.length-1,t.length-1]]);
+ }
+ a.deepEqual(seek("K","xKey K / k").map(h=>h.match),["K","k"]);
+ a.deepEqual(seek("east","North-East, East’s, eastern.").map(h=>h.match),["East","East"]);
+});
+test("word membership, required terms and occurrence lists follow the same rule",()=>{
+ const r=find({...request,query:"bay ticket",mode:"terms",required:["bay"],wholeWords:true,records:[
+   note(3,"Bayleaf Bayleaf","Ticket"),note(4,"Bayleaf Bay","Tickets Bay"),note(5,"ticket","BAY")]});
+ a.deepEqual(r.termItems.map(t=>t.items),[2,2]);
+ a.equal(r.matchingItems,2);
+ a.deepEqual(r.results.map(v=>[v.source.id,v.field,v.start,v.termsMatched]),[[5,"title",0,2],[4,"body",8,1],[4,"title",8,1]]);
+});
+test("never resume a page under a different word boundary policy",()=>{
+ const q={...request,query:"cat",records:[note(7,"cat catfish ".repeat(30))]};
+ const all=find(q),words=find({...q,wholeWords:true});
+ for(const [v,cursor] of [[true,all.next],[false,words.next]]){
+   a(cursor);
+   a.equal(find({...q,wholeWords:v,cursor}).code,"RESTART_SEARCH");
+ }
+ const second=find({...q,wholeWords:true,cursor:words.next});
+ a.equal(second.results.length,10);
+ a.deepEqual(second.results.map(h=>h.start),Array.from({length:10},(_,i)=>(20+i)*12));
+});
+test("the desktop cache does not carry over a partial-word miss or mix modes",()=>{
+ const make=require("../src/station/passageFinder.js").localFinder();
+ const row=note(1,"boatbuilding ⛵ boat");const fields=["body"];
+ for(const [query,whole,at] of [["boa",true,-1],["boat",true,15],["boat",false,0],["boat",true,15],
+   ["boatbuilding",true,0],["boatbuild",false,0],["boatbuild",true,-1],["boatbuilding",true,0]]){
+   const s=make(query,"phrase",[],whole);
+   a.equal(s.find(row,fields)?.first.start??-1,at,query);
+ }
+});

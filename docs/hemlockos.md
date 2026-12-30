@@ -48,7 +48,11 @@ Use **Ctrl+Shift+T** or choose **Threads** in Search to find a request or a visi
 
 Search follows the app size setting. **Ctrl++**, **Ctrl+−** and **Ctrl+0** work while it is open. A compact menu replaces the row of scope buttons at small sizes. Search uses literal matching and ignores case. Check the visible spelling in the source.
 
-**Phrase** keeps spaces and punctuation together. Press **Alt+W** or choose **Any term** to search for up to eight distinct space-separated terms in any order. An item with two of three terms ranks above one with a single term. The number shown is coverage of the query across that item. Terms match inside longer words. An approximate result does not establish an exact phrase.
+**Phrase** keeps spaces and punctuation together. Press **Alt+W** or choose **Any term** to search for up to eight distinct space-separated terms in any order. An item with two of three terms ranks above one with a single term. The number shown is coverage of the query across that item. Terms match inside longer words by default.
+
+Choose **Whole words** or press **Alt+B** when a short name also appears inside a longer name. Searching for `Deerfield` this way skips `Deerfieldby`. In phrase mode the two outside edges must be clear. In term mode the rule applies to each term, including counts and requirements. Turn it off to search for part of a name or code. The option resets when you close Search or switch to Apps or Shortcuts.
+
+The edge check treats letters, combining marks, numbers, connector punctuation such as underscores, and joiners as part of a word. Spaces, apostrophes and hyphens count as boundaries. In text without spaces, try ordinary search. Check the passage before relying on a name. Several different people can share it.
 
 When a common phrase crowds out a name, choose **Any term**. At narrow sizes, expand **Require terms**. Each term shows how many saved items contain it in the current scope. Select the name or press **Alt+1** through **Alt+8** to require the corresponding term. Select more terms to require all of them in the same item. A check mark shows each requirement. The counts still describe the full scope, including items the requirements hide. Toggle a term again to release it. Editing the search, changing the scope or switching modes clears the requirements.
 
@@ -63,6 +67,8 @@ From `dream-chat`, pass a single UTF-8 JSON object on stdin to `node scripts/fin
 ```
 
 The example returns two occurrences, covering two of the three terms. Set `mode` to `phrase` for literal search. Queries are limited to 240 UTF-16 units. Supply one scope with newest records first for ties. Keep each identity unique.
+
+To match whole words, add `"wholeWords":true` at the top level. It accepts a boolean in either mode. The response echoes `wholeWords` when enabled. Switching matching rules invalidates an old cursor. An empty whole-word search can still have substring matches. This command runs on supplied records only and does not change in-app agent sessions.
 
 Term search returns `termItems` in query order. Each entry has `term`, `items` and `required`. Repetitions in one item only count once. To focus the example, add `"required":["Rockport"]` at the top level. You get one occurrence and `termsMatched` stays at two. Counts remain unchanged. A list with several terms keeps only items containing them all, including across fields. Optional terms still contribute to rank. Requirements must be distinct terms from this query, ignoring case. Remove the list for phrase search. A missing or misspelled item might be excluded by a requirement, so keep the original query for comparison.
 
@@ -131,6 +137,8 @@ In **Plugins**, search for a command such as `files.replace`. Check the input ex
 | Task | Keys |
 | --- | --- |
 | Search saved files and notes by name or text | Ctrl + Shift + F |
+| Switch phrase or term matching in Search | Alt + W |
+| Toggle whole words in Search | Alt + B |
 | Search desktop actions | Ctrl + Shift + P |
 | Move among system bar, app and Dock | F6 or Shift + F6 |
 | Move among open windows | Ctrl + Tab or Ctrl + Shift + Tab |

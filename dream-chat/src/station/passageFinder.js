@@ -4,8 +4,11 @@ import {literalPattern} from "./searchText.js";
 
 export const TERM_LIMIT=8;
 
-export function finder(query,mode="phrase",required=[]){
- return compile(query,mode,required);
+// Word boundaries surround the complete literal. Treat marks, connector
+// punctuation and joiners as part of words. An ASCII \b misses many names.
+const wordChar=String.raw`[\p{L}\p{M}\p{N}\p{Pc}\u200C\u200D]`;
+export function finder(query,mode="phrase",required=[],wholeWords=false){
+ return compile(query,mode,required,wholeWords);
 }
 
 // One desktop search area only. Keep the last first-hit (or miss) per
@@ -19,28 +22,31 @@ export function localFinder(){
    let slots=fields.get(field);
    if(!slots){slots=[];fields.set(field,slots)}
    const old=slots[t.index];
-   if(old&&old.value===value){
+   if(old&&old.value===value&&old.wholeWords===t.wholeWords){
      if(old.term===t.term)return old.match;
      // A longer literal must include its well-formed prefix. Only a miss
      // carries over. A longer hit may start later in the same field.
-     if(!old.match&&t.term.startsWith(old.term))return null;
+     // With word edges "boa" can miss where "boat" succeeds.
+     if(!t.wholeWords&&!old.match&&t.term.startsWith(old.term))return null;
    }
    const match=t.first.exec(value);
-   slots[t.index]={term:t.term,value,match};
+   slots[t.index]={term:t.term,wholeWords:t.wholeWords,value,match};
    return match;
  }
- return (query,mode="phrase",required=[])=>compile(query,mode,required,read);
+ return (query,mode="phrase",required=[],wholeWords=false)=>compile(query,mode,required,wholeWords,read);
 }
 
-function compile(query,mode,required,read){
+function compile(query,mode,required,wholeWords,read){
+ if(typeof wholeWords!=="boolean")return null;
  if(typeof query!=="string"||!query.isWellFormed()||query.length>240||!query.trim()||
     !["phrase","terms"].includes(mode))return null;
  const terms=[];
  for(const piece of mode==="terms"?query.trim().split(/\s+/u):[query.trim()]){
    if(terms.some(({same})=>same.test(piece)))continue;
    if(terms.length===TERM_LIMIT)return null;
-   const source=literalPattern(piece);
-   terms.push({term:piece,index:terms.length,same:new RegExp("^(?:"+source+")$","iu"),first:new RegExp(source,"iu"),
+   const literal=literalPattern(piece);
+   const source=wholeWords?"(?<!"+wordChar+")"+literal+"(?!"+wordChar+")":literal;
+   terms.push({term:piece,index:terms.length,wholeWords,same:new RegExp("^(?:"+literal+")$","iu"),first:new RegExp(source,"iu"),
      all:new RegExp(source,"giu")});
  }
  if(!Array.isArray(required)||required.length>terms.length||mode!=="terms"&&required.length)return null;
