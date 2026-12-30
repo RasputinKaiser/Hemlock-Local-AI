@@ -171,7 +171,7 @@ Agents with **readThreads** can inspect the same counts in the optional `lookup`
 
 ## Ask Qwen about saved information
 
-With Qwen staged, select **Ask Qwen** in Notebook or Threads. In Agents you can also choose **Search notes** or **Search threads**. Each question has its own draft while Agents stays open. Switching sources leaves the other question and the custom task alone.
+With Qwen staged, select **Ask Qwen** in Notebook or Threads. In Agents you can also choose **Search notes** or **Search threads**. Questions about notes, questions about history and the custom task have separate drafts. Closing Agents keeps them until the desktop reloads or quits. Switching sources leaves the other questions and the custom task alone.
 
 1. Ask a specific question. For instance, “Which ferry operator is in my Harbor note? Give the name only.”
 2. Choose **Review and start** or press **Ctrl + Enter**. Review the full question and scope. Cancelling keeps the question. Starting clears only that source’s draft and its optional pause setting.
@@ -235,6 +235,10 @@ For an agent, `threads.result` and the matching entry in `threads.reviews` can i
 **Unsent messages** survives closing the Chat window. Open it from Chat, Command Center or **Ctrl + Shift + M**. Use Down or Up to choose a resumable draft, then press Enter. Escape leaves the list or cancels a discard. **Ctrl + L** focuses the message box while Chat is active. After you close and reopen Chat, check the context box again if you want to include an earlier reply with a recovered message.
 
 An expired conversation can leave a follow-up draft behind. Choose **Move to new chat** to keep just the text for the same model. If that model already has a new message in progress, finish or discard that message first. These drafts live in the current desktop session only. Quitting or reloading clears them. The workspace profile, search and agent tools do not receive unsent chat text.
+
+**Unsent tasks** in Command Center reopens the last edited task or lookup. In Agents, use **Ctrl + L** to focus the current editor. When Qwen lookup is available, **Alt + 1** focuses Custom task, **Alt + 2** Search notes and **Alt + 3** Search threads. The three task types show their own counts. Closing Agents keeps the chosen model and task text, including the order of a question set, and clears custom access choices. Choose permissions again or return to the source app for a specific file or study. Qwen lookups keep their read-only source and pause choice. Starting any task still requires review.
+
+Using an example or suggestion over an existing task, clearing a draft or removing a filled question asks first. Choose **Keep draft**, **Keep question** or press Escape to back out. A declined start keeps the draft. A confirmed start clears its own text only. Quitting or reloading clears all unsent tasks.
 
 File and note drafts stay in the local profile. When only draft text changes, the host checkpoints the drafts separately instead of rewriting every document, model report and task history. After an interrupted session, **Review drafts** opens **Command Center**. Choose the draft to continue. **Save file** or **Save note** is still required to add it to your saved work. Recovery does not grant an agent any access.
 
@@ -385,6 +389,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:agent-drafts` | Checks that custom task and question drafts stay separate through a close, a decline and an accepted task. Checks removal and restored permissions at 200% scale. |
 | `npm.cmd run smoke:unsent` | Restores chats by keyboard, checks confirmation cancellation, fresh context and draft isolation, and moves a draft out of expired history at 200% scale. |
 | `npm.cmd run smoke:replies` | Drives Chat and Threads by keyboard. Checks draft isolation, fresh and partial context, format errors and the original reply at 200% scale with a scripted provider. |
 | `npm.cmd run smoke:direct` | Checks the complete message preview, refusal, retained question, single-reader call and source lookup by keyboard at 200% with a scripted reviewer. |

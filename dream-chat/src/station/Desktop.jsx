@@ -55,7 +55,7 @@ function WorkspaceWidget({s,open}){
  </section>;
 }
 function Desktop(){
- const [chatDrafts]=useState(sessionDrafts);
+ const [chatDrafts]=useState(sessionDrafts),[agentDrafts]=useState(sessionDrafts);
  const [s,update]=useState(null),[fault,warn]=useState(""),[menu,setMenu]=useState(null),[launcher,toggle]=useState(false);
  const [jump,go]=useState(null),[dockStop,setDockStop]=useState("apps");
  const remembered=useRef(new Map()),requestFocus=useRef(false),returnTo=useRef(null);
@@ -191,7 +191,9 @@ function Desktop(){
        return;
      }
      if(!e.altKey&&k==="m"&&e.shiftKey){e.preventDefault();if(!e.repeat)open("chat",{unsent:true});return}
-     if(!e.altKey&&!e.shiftKey&&k==="l"&&s.focus==="chat"){e.preventDefault();if(!e.repeat)open("chat",{compose:true});return}
+     if(!e.altKey&&!e.shiftKey&&k==="l"&&(s.focus==="chat"||s.focus==="crew")){
+       e.preventDefault();if(!e.repeat)open(s.focus,{compose:true});return
+     }
      if(!e.altKey&&k==="h"&&e.shiftKey){e.preventDefault();open("center");return}
      if(!e.altKey&&k==="r"&&e.shiftKey){e.preventDefault();open("crew",{review:true});return}
      if(k==="tab"&&!e.altKey){
@@ -309,7 +311,8 @@ function Desktop(){
        onResize={(k,edge,dx,dy)=>arrange(k,"bounds",resizeWindow(w,edge,dx,dy,{width:canvas.current.clientWidth,height:canvas.current.clientHeight}).bounds)}>
        <WindowBoundary label={s.apps[id]} windowId={id}><React.Suspense fallback={<div role="status" className="page">Opening {s.apps[id]}…</div>}>
          <App s={s} req={req} open={open} id={id}
-           chatDrafts={id==="chat"||id==="center"?chatDrafts:undefined} jump={jump?.app===id&&s.focus===id?jump:null} consumed={consumed}/>
+           chatDrafts={id==="chat"||id==="center"?chatDrafts:undefined}
+           agentDrafts={id==="crew"||id==="center"?agentDrafts:undefined} jump={jump?.app===id&&s.focus===id?jump:null} consumed={consumed}/>
        </React.Suspense></WindowBoundary>
       </WindowFrame>
      </div>;
