@@ -30,7 +30,9 @@ const formulas={...vectors,...studio.forms,...boundary.forms,...edits.forms,
  "model.branch":{trial:"trial",id:"candidate"}, "model.rollback":{trial:"trial"}
 };
 const {taskOutcome,reviewFacts}=require("../src/station/taskOutcome.js");
-const extraTools={"threads.reviews":{id:"thread ID"},"threads.result":{id:"thread ID"},"desktop.pair":{first:"artifact",second:"crew"}};
+const {checkReply}=require("./reply_check.cjs");
+const threadTools=new Set(["threads.check","threads.reviews","threads.result"]);
+const extraTools={"threads.check":{id:"thread ID"},"threads.reviews":{id:"thread ID"},"threads.result":{id:"thread ID"},"desktop.pair":{first:"artifact",second:"crew"}};
 const ACTIONS={...core.ACTIONS,...Object.fromEntries(Object.entries({...extraTools,...formulas,...desk.tools,...files.forms}).map(([name,input])=>[name,JSON.stringify(input)]))};
 const rootOnly=new Set(["model.challenge","model.submitVector"]);
 const writes=new Set([...rootOnly,"model.vector","model.begin","model.propose","model.revise","model.test","model.branch","model.rollback"]);
@@ -39,7 +41,7 @@ const writes=new Set([...rootOnly,"model.vector","model.begin","model.propose","
 const grants=[...core.grants,"readHistory","prepareExperiment","readWeights","editWeights","selectWeights","readVectors","proposeVectors"];
 const studyGrant=Object.freeze(["readEditStudy"]);
 const selection=new Set(["model.branch","model.rollback"]);
-const permitted=(k,p,task=null)=>edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&((k==="threads.result"||k==="threads.reviews")?p.includes("readThreads"):k==="desktop.pair"?p.includes("apps"):Object.hasOwn(vectors,k)?
+const permitted=(k,p,task=null)=>edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&(threadTools.has(k)?p.includes("readThreads"):k==="desktop.pair"?p.includes("apps"):Object.hasOwn(vectors,k)?
  p.includes("readVectors")&&(!writes.has(k)||p.includes("proposeVectors"))&&!(task?.parent&&rootOnly.has(k)):
  Object.hasOwn(formulas,k)?p.includes("readWeights")&&(!writes.has(k)||p.includes("editWeights"))&&(!selection.has(k)||p.includes("selectWeights")):files.handles(k)?files.allowed(k,p,task):core.permitted(k,p));
 const bad=code=>({ok:false,code,value:null});
@@ -190,12 +192,13 @@ function interact(host,q,task){
     host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:cmd,result:{ok:r.ok,code:r.code}});
     return r;
  }
- if(k==="threads.result"||k==="threads.reviews"){
+ if(threadTools.has(k)){
    if(!permitted(k,permissions,task))r=bad("PERMISSION_DENIED");
    else if(!exact(q,"command","input")||!exact(v,"id")||typeof v.id!=="string"||!v.id||v.id.length>128)r=bad("INVALID_INPUT");
    else{
-     const row=host.archive.find(t=>t.id===v.id);
-     const facts=row&&(k==="threads.result"?taskOutcome(row):reviewFacts(host.archive,row));
+     const rows=host.archive.filter(t=>t.id===v.id),row=rows[0];
+     const facts=rows.length===1&&(k==="threads.check"?checkReply(host,row):
+       k==="threads.result"?taskOutcome(row):reviewFacts(host.archive,row));
      r=facts?good(facts):bad("THREAD_UNAVAILABLE");
    }
    host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:k,result:{ok:r.ok,code:r.code}});

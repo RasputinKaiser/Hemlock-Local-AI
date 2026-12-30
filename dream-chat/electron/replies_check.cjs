@@ -28,6 +28,9 @@ module.exports=async({open,insert,key,activate,js,tabTo,wait,elem,focus,ok,state
  await submit(1,'When did the ferry leave?');
  a.equal(calls[0].msgs.at(-1).content,'When did the ferry leave?');
  await wait(elem('.conversation .reply-failure')+'?.innerText.includes("Reply cut short")','cutoff cause');
+ await activate('.conversation .reply-check > summary');
+ await wait(elem('.conversation .reply-stats')+'?.innerText.includes("Incomplete reply")','check from chat');
+ a.equal(calls.length,1);
  a.equal(await js(elem(choice)+'.checked'),false);
  ok('isolated drafts and labelled cutoff');
  await activate('.conversation button','Revise question');

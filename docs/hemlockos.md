@@ -124,6 +124,19 @@ If a one-file edit task asks for both uppercase labels **EDIT** and **KEEP**, Th
 
 An agent with **readThreads** can use `threads.list` for recent IDs, then request `{"command":"threads.result","input":{"id":"…"}}` with an exact ID. The response includes the phase, session status, action count, file coverage, warning codes, scripted status and available timings. It omits names, paths, prompts and replies. A missing summary is unknown. This permission is separate from the one-file grant.
 
+## Inspect and reuse a reply
+
+In **Chat** or an expanded **Threads** result, open **Check the reply**. You can inspect the final visible text without asking a model again. A call can generate tokens yet return no visible answer. Open **Raw replies** in Threads to check a particular call. The displayed length counts UTF-16 units.
+
+- **Doubled answers** in Threads finds the same nonempty text on either side of one literal `</think>` after trimming outer whitespace. It excludes nested markers. It makes no claim about intent or hidden reasoning.
+- For a matching, stopped, single-call chat or direct read, **Preview one copy** shows the exact proposed text. **Open one copy in Files** starts an unsaved draft. **Open full answer in Files** keeps the marker too. Incomplete replies can be opened as fragments. Opening a draft can update local recovery data. Save explicitly with **Ctrl+S** to create a file. **Keep editing** protects an unfinished draft when another request arrives.
+- The sentence check groups normalized complete sentences. Within one sentence the phrase check looks for at least four consecutive copies totaling ten or more words, with periods up to 64 words. It ignores punctuation and case. The highlighted passage shows the strongest run and leaves the first occurrence unmarked. A result can be intentional. Analysis may be unavailable for texts exceeding 320 sentence rows.
+- In a review set, **Check source** and **Locate quote** show literal occurrences in the original verified version. Press **←** or **→** on the highlighted passage, or use **Previous** and **Next**. Overlapping matches count. The check covers up to eight balanced double-quoted passages. Check the speaker and meaning yourself.
+
+An agent with **readThreads** can send `{"command":"threads.check","input":{"id":"…"}}` using a task ID from `threads.list`. The result contains no user text. Inspect `visible`, `finish`, `generated` (last call), `marker`, `identical`, `singleCopy`, `repeats` and `quotes`. The first group lists up to eight one-based sentence numbers. Run offsets are zero-based, end-exclusive UTF-16 units. Quote counts follow reply order and require the original reviewed version. Null means unavailable. This command never opens, edits or saves a draft.
+
+Run `npm run smoke:answers` from `dream-chat` after `npm run build:os` to exercise the keyboard path on a disposable profile with a scripted reply.
+
 ## Diagnose a partial or failed reply
 
 In **Threads**, filter by **Reply format**, **Tool access** or **Incomplete replies**. Open a row to find the call number, check the raw response and look for earlier saved changes. The same explanation is available in a comparison under **Why this stopped**. Granting more access cannot fix a malformed reply.

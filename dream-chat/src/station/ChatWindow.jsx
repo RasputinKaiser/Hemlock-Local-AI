@@ -3,6 +3,7 @@ import {Icon} from "../components/Icons.jsx";
 import {models} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
 import {FailureNote} from "./FailureNote.jsx";
+import {ReplyCheck} from "./ReplyCheck.jsx";
 import "./chat.css";
 
 const context={fresh:"Fresh context",previous:"Previous exchange included",partial:"Previous fragment included"};
@@ -61,6 +62,7 @@ export function ChatWindow({s,req,open,ModelChoice,live}){
        <small>{t.phase}{r.chatContext?" · "+context[r.chatContext]:""}</small></div>
       {t.output?<pre dir="auto">{t.output}</pre>:live(t)?<p>Waiting for reply…</p>:null}
       {!live(t)&&<FailureNote {...{t,r}} compact/>}
+      {!live(t)&&(t.output||t.turns?.length>0)&&<ReplyCheck {...{t,req,open}}/>}
       <div className="chat-actions">
        {t.output&&<button className="as-link" onClick={()=>req("tool",{command:"notebook.add",input:{
         title:t.phase==="complete"?t.task.slice(0,80):"[Fragment] "+t.task.slice(0,68),body:t.output}})}>
