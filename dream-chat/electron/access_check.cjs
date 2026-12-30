@@ -105,6 +105,13 @@ async function main(){
  };
  const setting=async(name,value)=>{await state.command('setting',{name,value});await delay(130)};
  await wait(elem('.os-window.is-active'),'initial app');
+ if(process.argv.includes('--bench-search')){
+   const result=await require("./search_bench.cjs").measure({state,js,key,pause:delay,win,wait});
+   assert.equal(approvals,0);assert.equal(messages.length,0);assert.deepEqual(errors,[]);
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,profile:"disposable",agent:"none",inference:false,approvals,...result}));
+   return;
+ }
  if(pairs){
    await require('./pair_check.cjs').exercise({key,wait,poll,js,elem,focus,insert,tabTo,activate,ok,assertApp,state,win,setting});
    assert.deepEqual(errors,[]);assert.equal(approvals,0);
