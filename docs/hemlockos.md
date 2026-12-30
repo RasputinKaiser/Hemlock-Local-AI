@@ -369,6 +369,28 @@ An agent can check the same evidence from `dream-chat` without a model or a desk
 
 A reviewer still decides whether the passage stalls. The extra observations are kept out of the original model prompt and decision record. This command never starts inference, saves a draft, or grants permission to change a model.
 
+## Check edit strength
+
+Open **Model Lab → Check edit strength** or press Ctrl+F in Model Lab and type **strength**. Choose a trace, change the strength with the arrow keys or enter a precise number. **Which draft limits the edit?** shows the first risk as strength rises. **First changes** shows the earliest affected step at your selected strength. Those can be different steps.
+
+**Maple trace** uses one proposed rank-one change to the output weights and three recorded sequences. The public input contains 834 rounded threshold pairs. No prose, token IDs, model files or activations are required. For Passage A alone, a known rival overtakes the original at step 44 above 0.070292. Reaching steps 140–147 needs at least 0.818253. At strength 1 the first change would already be at step 21. **Worked example** is a fictional positive control. **Your data** accepts a pasted packet with Ctrl+Enter. Editing that packet clears the result. Closing the tool clears the input.
+
+From `dream-chat` in PowerShell, pass the same data to the local command. It reads standard input only and emits one JSON report. It has no file, model, network or trial access.
+
+```powershell
+Get-Content -Raw src/station/mapleWindow.json | node scripts/check-edit-window.cjs
+'{"schema":"hemlock.edit-window.v1","strength":0.5,"cases":[{"name":"Letter","length":2,"window":[1,2],"rows":[{"at":0,"known":[[0.8,1]],"rest":[2,1]},{"at":1,"known":[[0.3,1]],"rest":null}]},{"name":"Chorus","length":1,"window":null,"bounds":[[0,0.7,0.9]]}]}' | node scripts/check-edit-window.cjs
+```
+
+Use the same edit direction across all cases. The tool checks structure and arithmetic. It cannot authenticate your data. `strength` runs from 0 to 1. Include 1–12 uniquely named cases with at most 4,096 decisions combined and 256 KiB of UTF-8 JSON. Use a short plain name of at most 64 UTF-16 units. Include every step from zero through `length - 1`. With a `window` of `[start,end]`, the first change must occur at or after start and strictly before end. Earlier decisions must hold. A null window protects the entire sequence. At least one case needs a target.
+
+Each case takes one of two representations.
+
+- **rows** supplies an `at` index and 1–32 `known` pairs of original gap and relative gain. A rival's lead is `strength × gain − gap`. The gap is nonnegative and the gain may have either sign. Absolute inputs are limited to 1,000,000. Give `rest` as the smallest unseen gap and largest unseen gain. Only set it to null if **all** rivals are listed. A missing rival can disprove safety but cannot establish that the target changes. Computed thresholds use a 0.0001 score margin and outward rounding to six decimal places.
+- **bounds** supplies `[step, lower, upper]` for the first threshold at each decision. A change cannot occur below the lower bound. A known rival leads strictly above the upper bound. Use null for a bound beyond 1. Set a missing upper bound to null. A lower bound of 0 and upper bound of null leave the step unresolved.
+
+A valid report exits 0 even when the edit fails. A malformed packet exits 2 with a code and zero-based case or step if known. `range.kind` is **available** for an open interval whose midpoint works for all cases, **blocked** when even the most optimistic target conflicts with a known protection limit or is out of reach, and **uncertain** otherwise. Equalities stay conservative. The `inIsolation` field checks each target separately. A projected change at a step only counts as the first change when no earlier step could differ. No output predicts the rewritten prose or grants access to apply an edit. Run `npm.cmd run smoke:edit-window` after building to check GUI and agent parity.
+
 ## Compare recorded edits
 
 On the 16 fixed development inputs, the target edit raised the two-choice score from 9 to 14. With all tokens available, the recorded score rose from 2 to 3, and Maple still stopped immediately on 11 of the 16. None of the four target stories passed the study’s structural check. The **Qwen’s choice** run is a Maple edit suggested by Qwen. Its first tokens on those 16 inputs matched the original, while three of four longer drafts differed. These scores describe different tasks. A new writing judgment needs separate evidence.
@@ -505,6 +527,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run smoke:lookup` | Uses keyboard input in a disposable desktop to check source isolation, cancellation, a supported answer, a reply without a lookup and navigation back from a question set. |
 | `npm.cmd run smoke:cycles` | Pauses a repeating scripted search, navigates to its controls from Command Center, resumes and compares nonconsecutive calls from the archive by keyboard at 200% scale. |
 | `npm.cmd run smoke:reads` | Checks the read record, a reply without a tool call, search and keyboard navigation to the original note or reply, and refusal of a changed source at 200%. |
+| `npm.cmd run smoke:edit-window` | Exercise the pinned Maple projection, keyboard input, per-draft limits, agent JSON parity and 200% contrast view. |
 | `npm.cmd run smoke:reader` | Follows a saved hit through Reader, selects the matching file range and tests focus, a dirty draft and 200% high contrast. |
 | `npm.cmd run smoke:passages` | Checks ranked term search, source selection, updated collections, keyboard cycling and 200% reflow against the agent reader. |
 | `npm.cmd run smoke:search` | Opens saved matches in Files, Notebook and Threads, protects a dirty draft and exercises Search at 200% with only the keyboard. |

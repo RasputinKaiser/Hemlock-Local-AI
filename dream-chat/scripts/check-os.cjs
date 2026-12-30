@@ -23,6 +23,7 @@ function check() {
       Object.keys(ACTIONS).length !== 86 || !ACTIONS['notebook.search'] || !ACTIONS['threads.search'] || !ACTIONS['threads.passage'] || !ACTIONS['threads.check'] || !ACTIONS['threads.reviews'] || !ACTIONS['threads.result'] || ACTIONS['desktop.pair'] !== '{"first":"artifact","second":"crew"}' || !ACTIONS['files.preview'] || !ACTIONS['model.editEffects'] || !ACTIONS['model.editText'] ||
       !['search','locate','history','revision','compare','check','replace'].every(k => Object.hasOwn(ACTIONS, 'files.' + k))) throw Error('OS manifest changed. Review asset and app counts.');
   core.forEach(frozen.file);
+  exact(path.join(cwd, 'src/station/mapleWindow.json'), 'a4d8cfaeb156434fdde0a33f453fe110521e6f59f7bf7008fcdeb7a901443f21');
   exact(path.join(cwd, 'lab-fixtures/contrast-features.json'), '14aea3caae5413c57812f999de91239925b2b6c43531ab7b3e1d3af440410193');
   exact(path.join(host, 'model_lab.py'), 'ff0f988f84ec6511b8fe4b373114d7c39bbdaa1c2388b28fef8d514f53af3065');
   exact(path.join(host, 'lab_models.json'), '64b72cec5ce30d44198e21da44f12864cfeb7a8c931435aa962d94dceec475b7');

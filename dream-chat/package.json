@@ -21,6 +21,8 @@
     "smoke:access": "node scripts/smoke-access.cjs",
     "smoke:edits": "node scripts/smoke-access.cjs --edits",
     "plan:access": "node scripts/plan-access.cjs",
+    "check:edit-window": "node scripts/check-edit-window.cjs",
+    "smoke:edit-window": "node scripts/smoke-access.cjs --edit-window",
     "find:passages": "node scripts/find-passages.cjs",
     "compare:calls": "node scripts/compare-calls.cjs",
     "smoke:task-access": "node scripts/smoke-access.cjs --task-access",

@@ -9,6 +9,7 @@ import {Incident} from "./Incident.jsx";
 import {WritingReview} from "./WritingReview.jsx";
 import {EnvelopeReview} from "./EnvelopeReview.jsx";
 import {RepairClinic} from "./RepairClinic.jsx";
+import {EditWindow} from "./EditWindow.jsx";
 import {VectorPractice} from "./VectorPractice.jsx";
 
 const cut=x=>x==="base"?"Original":x?.slice(0,8);
@@ -119,6 +120,7 @@ export function ModelLab({s,req,open}){
  const columns=analysis?.rows||[];
  const origin=state?.candidates.find(c=>c.id===state.active);
  const trialAvailable=trial&&state&&analysis;
+ if(screen==="strength")return <EditWindow back={back}/>;
  if(screen==="compare")return <EditComparison {...{req,s,open,back}}/>;
  if(screen==="draft")return <Incident {...{s,req,back}}/>;
  if(screen==="choice")return <DraftReview {...{s,req,back}}/>;

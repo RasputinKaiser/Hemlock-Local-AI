@@ -120,8 +120,9 @@ async function main(){
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
    return;
  }
- if(process.argv.includes('--reader')||process.argv.includes('--passages')||process.argv.includes('--task-access')||process.argv.includes('--agent-drafts')||process.argv.includes('--unsent')||process.argv.includes('--focused')||process.argv.includes('--lookup')||process.argv.includes('--cycles')||process.argv.includes('--reads')||process.argv.includes('--search')||process.argv.includes('--answers')||process.argv.includes('--reviews')||process.argv.includes('--replies')||process.argv.includes('--direct')){
-   const check=process.argv.includes('--reader')?require('./reader_check.cjs'):
+ if(process.argv.includes('--edit-window')||process.argv.includes('--reader')||process.argv.includes('--passages')||process.argv.includes('--task-access')||process.argv.includes('--agent-drafts')||process.argv.includes('--unsent')||process.argv.includes('--focused')||process.argv.includes('--lookup')||process.argv.includes('--cycles')||process.argv.includes('--reads')||process.argv.includes('--search')||process.argv.includes('--answers')||process.argv.includes('--reviews')||process.argv.includes('--replies')||process.argv.includes('--direct')){
+   const check=process.argv.includes('--edit-window')?require('./edit_window_check.cjs'):
+     process.argv.includes('--reader')?require('./reader_check.cjs'):
      process.argv.includes('--passages')?require('./passage_finder_check.cjs'):
      process.argv.includes('--task-access')?require('./task_access_check.cjs'):
      process.argv.includes('--agent-drafts')?require('./agent_drafts_check.cjs'):
