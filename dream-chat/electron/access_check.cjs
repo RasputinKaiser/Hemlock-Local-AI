@@ -21,6 +21,7 @@ profileAt(profile);
 const checks=[],errors=[],messages=[];
 const name='ferry.md',original='The boat waited. The horn sounded. The horn sounded.\nOne lantern faced east.';
 const edited=original.replace('One lantern','A brass lantern');
+const pairs=process.argv.includes('--pairs');
 const changes=process.argv.includes('--changes');
 const steps=changes?require('./changes_check.cjs').script(name):[
  {command:'files.locate',input:{name,version:1,query:'One lantern'}},
@@ -35,7 +36,7 @@ function ok(label){checks.push(label);stage=label}
 async function main(){
  const h=createStation({show:false,profile,training:async()=>({runs:[]}),
    confirm:async(_,detail)=>{
-     assert.equal(edits||ledger,false);
+     assert.equal(edits||ledger||pairs,false);
      assert.match(detail,/Selected file · ferry\.md · v1/);assert.match(detail,/oneFile/);
      assert.doesNotMatch(detail,/readFiles|writeFiles/);
      assert.ok(++approvals<=(changes?2:1));
@@ -43,14 +44,14 @@ async function main(){
      return true;
    },
    provider:async(agent,m)=>{
-     assert.equal(edits||ledger,false);
+     assert.equal(edits||ledger||pairs,false);
      assert.equal(agent,'qwen4');assert.ok(steps.length);
      messages.push(structuredClone(m));
      return {text:JSON.stringify(steps.shift()),finish:'stop',outputTokens:20,promptTokens:60,elapsedMs:1};
    }});
  const {win,state}=h,w=win.webContents,js=source=>w.executeJavaScript(source);
  // The scripted provider replaces all inference. A clean install has no model files.
- if(!edits&&!ledger)state.catalog=state.catalog.map(m=>({...m,staged:true}));
+ if(!edits&&!ledger&&!pairs)state.catalog=state.catalog.map(m=>({...m,staged:true}));
  w.on('console-message',e=>{if(e.level==='error')errors.push(e.message.slice(0,140))});
  await h.ready;w.setBackgroundThrottling(false);win.setContentSize(1280,840);
  const poll=async(condition,label)=>{
@@ -103,6 +104,14 @@ async function main(){
  };
  const setting=async(name,value)=>{await state.command('setting',{name,value});await delay(130)};
  await wait(elem('.os-window.is-active'),'initial app');
+ if(pairs){
+   await require('./pair_check.cjs').exercise({key,wait,poll,js,elem,focus,insert,tabTo,activate,ok,assertApp,state,win,setting});
+   assert.deepEqual(errors,[]);assert.equal(approvals,0);
+   assert.ok(!state.backend&&!state.pool.snapshot().length&&!messages.length);
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
+   return;
+ }
  if(changes){
    await require('./changes_check.cjs').exercise({open,press,insert,activate,key,js,tabTo,wait,elem,focus,ok,state,win,w,setting,delay,
      name,original,steps,messages,poll});

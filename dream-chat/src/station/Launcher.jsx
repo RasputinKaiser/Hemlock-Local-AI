@@ -1,5 +1,6 @@
 import React,{useRef,useState} from "react";
 import {Icon} from "../components/Icons.jsx";
+import {appPairs,pairLabel} from "./appPairs.js";
 import {META,Glyph} from "./Kit.jsx";
 
 const modes={apps:"Apps",workspace:"Files & notes",actions:"Shortcuts"};
@@ -19,7 +20,12 @@ function results(s,mode,term){
  if(mode==="apps")return Object.entries(s.apps)
   .filter(([id,label])=>includes(label+" "+META[id][2]+" "+id,term))
   .map(([id,label])=>({id,label,key:id,meta:({closed:"",minimized:"Minimized"})[s.windows[id].state]??"Open"}));
- if(mode==="actions")return shortcuts.filter(([id,label,info])=>includes(label+" "+info+" "+s.apps[id],term))
+ if(mode==="actions")return [...shortcuts,
+   ["center","Open Command Center","Start work and choose an app pair"],
+   ...appPairs.map(([a,b,detail])=>[a,pairLabel(s,[a,b]),"Pair · "+detail,{pair:{action:"start",apps:[a,b]}}]),
+   ...s.pair?[["center","Switch paired apps",pairLabel(s,s.pair.apps),{pair:{action:"switch"}}],
+              ["center","Undo pair","Restore window sizes",{pair:{action:"undo"}}]]:[]
+ ].filter(([id,label,info])=>includes(label+" "+info+" "+s.apps[id],term))
   .map(([id,label,meta,jump])=>({id,label,key:label,meta,jump}));
  // Only explicit workspace search reads saved text. Unsaved drafts, chats,
  // past versions and private task histories are outside the search index.

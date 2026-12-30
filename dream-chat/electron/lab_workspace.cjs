@@ -29,7 +29,8 @@ const formulas={...vectors,...studio.forms,...boundary.forms,...edits.forms,
  "model.xray":{trial:"trial",id:"candidate"},"model.evidence":{trial:"trial",id:"candidate"}, "model.read":{trial:"trial",id:"candidate",case:"chalk"},
  "model.branch":{trial:"trial",id:"candidate"}, "model.rollback":{trial:"trial"}
 };
-const ACTIONS={...core.ACTIONS,...Object.fromEntries(Object.entries({...formulas,...desk.tools,...files.forms}).map(([name,input])=>[name,JSON.stringify(input)]))};
+const arrangements={"desktop.pair":{first:"artifact",second:"crew"}};
+const ACTIONS={...core.ACTIONS,...Object.fromEntries(Object.entries({...arrangements,...formulas,...desk.tools,...files.forms}).map(([name,input])=>[name,JSON.stringify(input)]))};
 const rootOnly=new Set(["model.challenge","model.submitVector"]);
 const writes=new Set([...rootOnly,"model.vector","model.begin","model.propose","model.revise","model.test","model.branch","model.rollback"]);
 // The dedicated recording scope is exclusive. It is an available task grant,
@@ -37,7 +38,7 @@ const writes=new Set([...rootOnly,"model.vector","model.begin","model.propose","
 const grants=[...core.grants,"readHistory","prepareExperiment","readWeights","editWeights","selectWeights","readVectors","proposeVectors"];
 const studyGrant=Object.freeze(["readEditStudy"]);
 const selection=new Set(["model.branch","model.rollback"]);
-const permitted=(k,p,task=null)=>edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&(Object.hasOwn(vectors,k)?
+const permitted=(k,p,task=null)=>edits.selected(p)||typeof k==="string"&&Object.hasOwn(edits.forms,k)?edits.allowed(k,p,task):files.mine(p)||files.has(task)?files.allowed(k,p,task):incidents.mine(p)||incidents.has(task)?incidents.has(task)&&k===incidents.commandFor(task):incidents.isCommand(k)?false:stories.mine(p)||stories.has(task)?stories.has(task)&&k===stories.keep:k===stories.keep?false:drafts.mine(p)||drafts.has(task)?drafts.has(task)&&drafts.commands.has(k):drafts.commands.has(k)?false:workshop.scope(p)||workshop.has(task)?workshop.allowed(k,workshop.phase(p)):Object.hasOwn(workshop.actions,k)?false:clinic.isScope(p)?clinic.permitted(k,p,task):Object.hasOwn(desk.tools,k)?desk.permits(k,p,task):Array.isArray(p)&&(k==="desktop.pair"?p.includes("apps"):Object.hasOwn(vectors,k)?
  p.includes("readVectors")&&(!writes.has(k)||p.includes("proposeVectors"))&&!(task?.parent&&rootOnly.has(k)):
  Object.hasOwn(formulas,k)?p.includes("readWeights")&&(!writes.has(k)||p.includes("editWeights"))&&(!selection.has(k)||p.includes("selectWeights")):files.handles(k)?files.allowed(k,p,task):core.permitted(k,p));
 const bad=code=>({ok:false,code,value:null});
@@ -145,6 +146,10 @@ function lab(host,q,task){
  }
  return task?good(compact(id,result)):r;
 }
+function validPair(v){
+ return exact(v,"first","second")&&v.first!==v.second&&
+   [v.first,v.second].every(id=>typeof id==="string"&&Object.hasOwn(APPS,id));
+}
 function interact(host,q,task){
  if(edits.selected(task?.permissions)||typeof q?.command==="string"&&Object.hasOwn(edits.forms,q.command)){
    const permittedStudy=!task||task.id&&edits.allowed(q?.command,task.permissions,task);
@@ -184,6 +189,15 @@ function interact(host,q,task){
     host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:cmd,result:{ok:r.ok,code:r.code}});
     return r;
  }
+ if(k==="desktop.pair"){
+   // Stage the request. Only Station may change the actual window layout.
+   if(!task||!permitted(k,permissions,task))r=bad("PERMISSION_DENIED");
+   else if(!exact(q,"command","input")||!validPair(v))r=bad("INVALID_INPUT");
+   else if(host.pair||host.restore)r=bad("LAYOUT_BUSY");
+   else r=good({apps:[v.first,v.second]});
+   host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:k,result:{ok:r.ok,code:r.code}});
+   return r;
+ }
  if(typeof k==="string"&&Object.hasOwn(desk.tools,k)){
    r=desk.recommend(host,q,task);
    host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:k,result:{ok:r.ok,code:r.code}});
@@ -211,8 +225,8 @@ function interact(host,q,task){
  }
  if(r.ok&&k==="desktop.list"){
    r.value.apps.push({id:"weights",name:APPS.weights,state:host.data.views.weights||"closed"});
-   r.value.actions.push(...Object.keys({...formulas,...desk.tools,...files.forms}).filter(k=>permitted(k,permissions,task)));
+   r.value.actions.push(...Object.keys({...arrangements,...formulas,...desk.tools,...files.forms}).filter(k=>permitted(k,permissions,task)));
  }
  return r;
 }
-module.exports={...core,APPS,ACTIONS,permitted,grants,studyGrant,interact,invoke,formulas,writes};
+module.exports={...core,APPS,ACTIONS,validPair,permitted,grants,studyGrant,interact,invoke,formulas,writes};

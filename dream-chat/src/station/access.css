@@ -25,14 +25,8 @@
 .launcher .search-box {margin-bottom:10px}
 .launcher .search-box input[type=search] {font-size:16px}
 .launcher .search-box button:hover {background:#e1ebde}
-.work-summary,.work-heading,.work-link,.draft-choice,.command-search {min-width:0}
-.work-summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:16px 0 20px;border-block:1px solid #cad9cd;margin-bottom:10px}
-.work-summary h2 {margin-block:5px}
-.work-heading {margin:20px 0 0}
-.work-heading h3 {margin:0}
-button.work-link {justify-content:flex-start;align-items:center;text-align:left;gap:12px;overflow-wrap:anywhere}
-button.work-link>div {flex:1;min-width:70px}
-button.work-link+.actions {margin-top:14px}
+.work-link,.draft-choice,.command-search {min-width:0}
+button.work-link {justify-content:flex-start;align-items:center;text-align:left;overflow-wrap:anywhere}
 .notebook article[data-highlight=true],.draft-choice {border-left:4px solid var(--forest);background:#f3f7ef}
 .draft-choice {padding:12px;margin:10px 0}
 .draft-choice .actions {margin-top:8px}
@@ -109,7 +103,7 @@ button.work-link+.actions {margin-top:14px}
  .file-panes .section-line,.rev-summary {gap:6px}
 }
 .section-label {font:700 15px/1.4 "DM Sans",Segoe UI,sans-serif;letter-spacing:normal;margin:15px 0 10px}
-:is(.section-line,.work-heading) .section-label {margin:0}
+.section-line .section-label {margin:0}
 .file-index {min-width:0}
 .window-body label:has(input[type=checkbox]) {min-height:32px;gap:7px;cursor:pointer}
 .window-body label:has(input[type=checkbox]:disabled) {cursor:default}

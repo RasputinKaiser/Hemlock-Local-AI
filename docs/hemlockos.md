@@ -29,6 +29,17 @@ In **Model Lab → Letter workshop**, compare two drafts. Check **Decisions** ag
 
 Press **Ctrl + K** to open an app. Press **F1** for keyboard shortcuts and open **Settings** to adjust content size up to 200%, use higher contrast or reduce window motion.
 
+## Pair two apps
+
+New profiles open **Command Center**. Existing profiles retain their saved windows. Press **Ctrl + Shift + H** from any app to see active requests, resume a draft or reopen a recent note or file.
+
+![All apps in the Windows desktop launcher](hemlockos/desktop.png)
+
+- Choose **Files + Agents**, **Notebook + Files** or **Model Lab + Experiments** under **Open together**. Search for a pair with **Ctrl + Shift + P**, or pick any two different apps under **Choose two other apps**.
+- Press **F8** to return to the other app and its last field. When space is tight, the windows stack. The system bar also offers switch and undo controls.
+- Press **Shift + F8** to restore the previous layout. Newly opened partners minimize so both drafts stay available. Closing either partner ends the pairing. Moving or resizing one by hand keeps switching available without automatic tiling. The window positions persist across sessions, while the pairing and its undo history last for this session.
+- Opening a pair starts no task and shares no files. With **Arrange windows** access, an agent can propose `desktop.pair` with two app IDs, for example `{"first":"artifact","second":"crew"}`. Review both apps before approving. An agent cannot replace an existing pair with this command. `desktop.inspect` on `center` reports the focused app, pair and layout mode without returning draft text.
+
 ## Edit and review a file
 
 1. In **Files**, press **Ctrl + N**, enter `ferry.md`, and press Tab. Write “The boat waited. The horn sounded. The horn sounded.” Press **Ctrl + S** to save v1.
@@ -233,6 +244,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
+| `npm.cmd run smoke:pairs` | Switches between two unsent drafts, tests 200% reflow, restores the original layout and opens preset and custom pairs by keyboard. No inference. |
 | `npm.cmd run smoke:changes` | Replays a scripted delete-both proposal, decline, count rule, refusal, correction and one approved save with verified readback. The host runs in a disposable desktop. |
 | `npm.cmd run smoke:edits` | Drives a complete comparison by keyboard, checks accessibility names and reflow, saves beside an existing file, then prepares an agent review without starting it. Append `-- --forward-only` to navigate within the study by Tab. |
 | `npm.cmd run smoke:ledger` | Optional Windows check for the pinned Python runtime and two prepared inputs. Creates a disposable trial in a temporary checkout, tests the target edit, checks actual row bytes against the displayed digest and inspects token competition. No inference. |

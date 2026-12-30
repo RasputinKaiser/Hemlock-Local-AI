@@ -1,7 +1,6 @@
 import React,{useState,useEffect,useRef,useLayoutEffect} from "react";
-import {Glyph,ModelIcon,models,clock,shortDate} from "./Kit.jsx";
+import {Glyph,clock,shortDate} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
-import {live} from "./Agents.jsx";
 import {CommandGuide} from "./CommandGuide.jsx";
 
 function SaveNote({req,title,body,onSaved}){
@@ -171,56 +170,17 @@ export function Journal({id,s,open,req}){
     <strong>{e.source}</strong><pre>{e.detail}</pre></details>)}
  </div>;
 }
-function WorkQueue({s,req,open}){
- const current=s.agentPool.filter(live);
- const pending=current.filter(t=>t.review);
- const drafts=s.drafts.filter(d=>d.id==="artifact"?d.value?.dirty:
-   ["notebook","memory","dream"].includes(d.id)&&(d.value?.title||d.value?.body));
- const files=s.documents.slice().sort((a,b)=>b.versions.at(-1).at-a.versions.at(-1).at).slice(0,4);
- return <>
-  <div className="work-summary">
-   <div><span className="eyebrow">Local workspace</span>
-     <h2>{pending.length?pending.length+(pending.length===1?" request needs":" requests need")+" review":
-          current.length?current.length+(current.length===1?" task in progress":" tasks in progress"):"Ready for a task"}</h2>
-     <small>{s.mode==="idle"?"No model running in this workspace.":"Local session · "+s.mode}</small></div>
-    <button className="primary" onClick={()=>open("crew",pending.length?{review:true}:undefined)}>{pending.length?"Review requests":"Open Agents"}</button>
-  </div>
-  {current.map(t=><button key={t.id} className="row full work-link" onClick={()=>open("crew",t.review?{review:true}:undefined)}>
-    <ModelIcon id={t.agent}/><div><strong>{models[t.agent]}{t.parent?" · subagent":""}</strong>
-    <small>{t.review?"Review "+t.review.action.command:t.phase}</small></div><Icon name="chevronRight" size={15}/></button>)}
-  {drafts.length>0&&<><h2 className="section-label">Resume a draft</h2>{drafts.map(d=>
-    <button key={d.id} className="row full work-link" onClick={()=>open(d.id,d.id==="artifact"?{resume:true}:{newNote:true})}>
-      <Glyph id={d.id} size={30}/><div><strong>{d.value.name||d.value.title||"Untitled"}</strong>
-      <small>{s.apps[d.id]} · unsaved</small></div><Icon name="chevronRight" size={15}/></button>)}</>}
-  <div className="page-head work-heading"><h2 className="section-label">Recent files</h2>
-   <button className="as-link" onClick={()=>open("artifact")}>All files <Icon name="chevronRight" size={14}/></button></div>
-  {files.map(d=><button className="row full work-link" key={d.name} onClick={()=>open("artifact",{name:d.name})}>
-     <Glyph id="artifact" size={30}/><div><strong>{d.name}</strong><small>v{d.versions.length} · {shortDate(d.versions.at(-1).at)} · {clock(d.versions.at(-1).at)}</small></div>
-     <Icon name="chevronRight" size={15}/></button>)}
-  {!files.length&&<p className="quiet">Files you save here will appear in this list.</p>}
-  <div className="actions flex"><button onClick={()=>open("artifact",{newFile:true})}>New file</button>
-    <button onClick={()=>open("notebook",{newNote:true})}>Write a note</button>
-    <button onClick={()=>open("plugins",{catalog:true})}>Agent commands</button></div>
-  <h2 className="section-label">Models on this PC</h2>
-  {s.catalog.map(m=><div className="row" key={m.id}><ModelIcon id={m.id}/><div><strong>{m.name}</strong>
-    <small>{m.flavor} · {m.backend}</small></div><span>{m.staged?"Staged":"Missing"}</span></div>)}
-  <div className="actions flex"><button onClick={()=>req("refresh")}>Refresh</button>
-    <button onClick={()=>open("activity")}>Activity</button><button onClick={()=>open("map")}>App Map</button></div>
- </>;
-}
-
-export function Control({s,open,req,id}){
+export function Control({s,open,id}){
  return <div className="page">
    <h1>{s.apps[id]}</h1>
-   {id==="center"?<WorkQueue {...{s,req,open}}/>:<>
     <p>One workspace, {Object.keys(s.apps).length} apps. Follow a connection to open an app.</p>
     {[["Direct an agent","crew","plugins","notebook","activity"],["Check a result","lab","receipts","training"],["Develop a draft","chat","threads","artifact"],["Study a model","weights","dream"],["Look up data","sips","memory","grove"],["Manage the desktop","center","settings"]].map(([label,...ids])=><section key={label} className="sheet"><h2 className="section-label">{label}</h2>
       <div className="actions flex">{ids.map(k=><button key={k} onClick={()=>open(k)}><Glyph id={k} size={24}/>{s.apps[k]}</button>)}</div></section>)}
-   </>}
  </div>;
 }
 
 const shortcuts=[
+ ["Open Command Center","Ctrl + Shift + H"],["Switch between paired apps","F8"],["Undo the active pair","Shift + F8"],
  ["Find apps and shortcuts","Ctrl + K"],["Search shortcuts","Ctrl + Shift + P"],["Review pending changes","Ctrl + Shift + R"],
  ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],["Search saved files and notes","Ctrl + Shift + F"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],

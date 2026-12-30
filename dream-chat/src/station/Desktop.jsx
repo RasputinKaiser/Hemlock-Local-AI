@@ -23,9 +23,12 @@ import "./station.css";
 import "./review.css";
 import {Launcher} from "./Launcher.jsx";
 import "./access.css";
+import {Home} from "./Home.jsx";
+import {pairStatus} from "./appPairs.js";
+import "./home.css";
 import {Experiments,experimentMessage} from "./ExperimentDesk.jsx";
 
-const COMPONENTS={weights:ModelLab,center:Control,map:Control,lab:TestLab,chat:Chat,crew:Agents,threads:Threads,notebook:Notebook,
+const COMPONENTS={weights:ModelLab,center:Home,map:Control,lab:TestLab,chat:Chat,crew:Agents,threads:Threads,notebook:Notebook,
   memory:Notebook,dream:Experiments,artifact:Files,sips:Library,grove:Grove,receipts:Journal,activity:Journal,
   settings:Settings,plugins:Plugins,training:Cedar};
 const PINNED=["crew","lab","weights","dream","chat","notebook","artifact","plugins","receipts","settings"];
@@ -78,19 +81,30 @@ function Desktop(){
    if(action==="open"||action==="focus")requestFocus.current=true;
    setMenu(null);toggle(false);return req("window",{app,action,bounds});
  },[req]);
+ const rememberField=useCallback(el=>{
+   const frame=el?.closest(".os-window");
+   if(frame&&el.closest(".window-body")&&!el.matches(".window-body"))remembered.current.set(frame.dataset.windowId,el);
+ },[]);
+ const pair=useCallback(input=>{
+   rememberField(document.activeElement);
+   requestFocus.current=true;
+   setMenu(null);toggle(false);go(null);return req("pair",input);
+ },[req,rememberField]);
  const open=useCallback((id,target)=>{
+   if(target?.pair)return pair(target.pair);
    go(target?{...target,app:id}:null);
    return arrange(id);
- },[arrange]);
+ },[arrange,pair]);
  const dismiss=useCallback(()=>{
    toggle(false);setMenu(null);
    returnTo.current=restore.current||opener.current;
    restore.current=null;
  },[]);
  const showApps=useCallback((e,mode="apps")=>{
+   rememberField(document.activeElement);
    restore.current=e?.currentTarget||document.activeElement;
    setMenu(null);toggle(mode);
- },[]);
+ },[rememberField]);
  function focusApp(id,remember=true){
    const body=canvas.current?.querySelector(".is-active .window-body");
    if(!body)return opener.current?.focus();
@@ -116,6 +130,7 @@ function Desktop(){
  },[s,menu,launcher]);
  function cycleRegion(back){
    const active=document.activeElement;
+   rememberField(active);
    const regions=[()=>opener.current.focus()];
    if(s.focus)regions.push(()=>focusApp(s.focus));
    regions.push(()=>(document.querySelector(".dock button[data-app='"+s.focus+"']")||document.querySelector(".dock button"))?.focus());
@@ -140,6 +155,7 @@ function Desktop(){
      if(e.key==="Escape"){if(menu||launcher)dismiss();return;}
      const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
      if(!launcher&&!menu&&!mod&&!e.altKey){
+       if(k==="f8"&&s.pair){e.preventDefault();if(!e.repeat)pair({action:e.shiftKey?"undo":"switch"});return}
        if(k==="f6"){e.preventDefault();cycleRegion(e.shiftKey);return}
        if(k==="f1"){e.preventDefault();open("settings",{keyboard:true});return}
      }
@@ -158,9 +174,10 @@ function Desktop(){
        else open(s.focus==="memory"||s.focus==="dream"?"notebook":s.focus,{newNote:true});
        return;
      }
+     if(!e.altKey&&k==="h"&&e.shiftKey){e.preventDefault();open("center");return}
      if(!e.altKey&&k==="r"&&e.shiftKey){e.preventDefault();open("crew",{review:true});return}
      if(k==="tab"&&!e.altKey){
-       e.preventDefault();requestFocus.current=true;
+       e.preventDefault();rememberField(document.activeElement);requestFocus.current=true;
        req("cycle",{backward:e.shiftKey});return;
      }
      if(!e.altKey){
@@ -176,7 +193,7 @@ function Desktop(){
    };
    window.addEventListener("keydown",key);
    return()=>window.removeEventListener("keydown",key);
- },[s,launcher,menu,arrange,req,showApps,dismiss]);
+ },[s,launcher,menu,arrange,req,showApps,dismiss,pair,open,rememberField]);
  function menuAt(id,el){
    restore.current=el;
    const rect=el.getBoundingClientRect();
@@ -232,10 +249,12 @@ function Desktop(){
  if(!s)return <div className="startup" role="status">{fault||"Opening HemlockOS…"}</div>;
  const running=s.agentPool.filter(live),pending=running.filter(t=>t.review).length;
  const dock=[...PINNED,...Object.keys(s.apps).filter(k=>!PINNED.includes(k)&&s.windows[k].state!=="closed")];
+ const partner=s.pair?.apps.find(id=>id!==s.focus);
  const blocked=!!(launcher||menu),dockTarget=dock.includes(dockStop)?dockStop:"apps";
  return <main className={"station "+s.settings.wallpaper+(s.settings.reduced?" still":"")+(s.settings.contrast?" high-contrast":"")}
    style={{"--reading-scale":s.settings.scale/100}}>
   <div className="launcher-read" role="status" aria-atomic="true">{s.apps[s.focus]||"Desktop"} · {s.settings.scale}%{pending?" · "+pending+" pending reviews":""}</div>
+  <div className="launcher-read" role="status" aria-atomic="true">{pairStatus(s)}</div>
   {!s.focus&&<h1 className="launcher-read">HemlockOS desktop</h1>}
   <Wallpaper/>
   <div className="top" role="group" inert={blocked} aria-label="System bar">
@@ -243,6 +262,12 @@ function Desktop(){
    <span className="divider"/><button className="focused-name" onClick={e=>s.focus?menuAt(s.focus,e.currentTarget):showApps(e)}>{s.apps[s.focus]||"Desktop"}</button>
    <button className="top-search" aria-label="Find apps, files and shortcuts" aria-keyshortcuts="Control+k Control+Shift+f" aria-haspopup="dialog" onClick={showApps}><Icon name="search" size={14}/><span>Search</span><kbd>Ctrl K</kbd></button>
    <span className="space"/>
+   {s.pair&&<div className="pair-controls" role="group" aria-label="Paired windows">
+     <button aria-label={"Switch to "+s.apps[partner]} aria-keyshortcuts="F8" title={pairStatus(s)} onClick={()=>pair({action:"switch"})}>
+       <Icon name="windows" size={16}/><span>{s.apps[partner]}</span><kbd>F8</kbd></button>
+     <button aria-label="Undo pair" aria-keyshortcuts="Shift+F8" title="Undo pair · Shift + F8" onClick={()=>pair({action:"undo"})}>
+       <Icon name="restore" size={16}/><span>Undo pair</span></button>
+   </div>}
    {s.fixture&&s.agentPool.length>0&&<span className="fixture-tag">Scripted control</span>}
    <button className={"status"+(pending?" needs-review":"")} onClick={()=>open("crew",pending?{review:true}:undefined)}><i className="lamp"/>{pending?"Review "+pending:running.length?running.length+(running.length===1?" task":" tasks"):s.mode==="idle"?"Local":s.mode}</button>
    <button className="show" aria-label={s.canRestore?"Restore windows":"Show desktop"} title="Show desktop · Ctrl + Alt + D" onClick={()=>req("desktop")}><Icon name={s.canRestore?"windows":"desktop"} size={16}/></button>
@@ -258,10 +283,7 @@ function Desktop(){
        <button onClick={()=>req("dismiss-recovery")} aria-label="Dismiss recovery message" title="Dismiss"><Icon name="close" size={14}/></button>
     </div>}
   </div>
-  <section ref={canvas} inert={blocked} onFocusCapture={e=>{
-     const frame=e.target.closest(".os-window");
-     if(frame&&e.target.closest(".window-body")&&!e.target.matches(".window-body"))remembered.current.set(frame.dataset.windowId,e.target);
-   }} className="canvas" aria-label="Desktop" onPointerDown={e=>{if(e.target===e.currentTarget)setMenu(null);}}>
+  <section ref={canvas} inert={blocked} onFocusCapture={e=>rememberField(e.target)} className="canvas" aria-label="Desktop" onPointerDown={e=>{if(e.target===e.currentTarget)setMenu(null);}}>
    <WorkspaceWidget s={s} open={open}/>
    <div className="shortcuts">{["artifact","notebook","lab"].map(id=><button key={id} onClick={()=>open(id)}><Glyph id={id} size={42}/>{s.apps[id]}</button>)}</div>
    {Object.entries(s.windows).map(([id,w])=>{

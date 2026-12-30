@@ -40,11 +40,16 @@ function CopyRule({file,source,setFile,disabled}){
 }
 function ChangeDetail({command,input,s}){
  const labels={"story.keep":"Keep one story · new text file","model.branch":"Activate trial branch","model.rollback":"Undo trial branch","notebook.add":"Add a note","files.write":"Save a file version","files.replace":"Replace one passage","memory.pin":"Pin a note",
-   "review.submit":"Queue a note for review","desktop.open":"Open an app","desktop.tile":"Tile an app","desktop.minimize":"Minimize an app","physics.run":"Run a simulation"};
+   "review.submit":"Queue a note for review","desktop.pair":"Open two apps together","desktop.open":"Open an app","desktop.tile":"Tile an app","desktop.minimize":"Minimize an app","physics.run":"Run a simulation"};
  let fields=[];
  if(command==="notebook.add")fields=[["Title",input?.title],["Body",input?.body]];
  else if(command==="files.replace")fields=[["Document",input?.name],["Version","Based on v"+input?.base],["Find once",input?.find],["Replace with",input?.replace===""?"[remove passage]":input?.replace]];
  else if(["files.write","story.keep"].includes(command))fields=[["Document",input?.name],["Version",input?.base===0?"New file":"Based on v"+input?.base],["Contents",input?.text]];
+ else if(command==="desktop.pair"){
+   fields=[["First app",s.apps[input.first]+" · "+s.windows[input.first].state],
+     ["Second app",s.apps[input.second]+" · "+s.windows[input.second].state],
+     ["Layout","Side by side when space permits. F8 switches apps. Shift + F8 undoes the pair."]];
+ }
  else if(command.startsWith("desktop.")){
    fields=[["App",s.apps[input?.app]],["Current state",s.windows[input?.app]?.state]];
    if(input?.side)fields.push(["Side",input.side]);
