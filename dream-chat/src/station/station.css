@@ -202,10 +202,7 @@ thead th{font-weight:600;color:var(--muted)}
 .permissions label{display:flex;align-items:center}
 .composer>.section-line{margin:12px 0 0}
 .composer>input,.composer>textarea{margin-bottom:8px}
-.chat-page{display:flex;flex-direction:column;height:100%;min-height:410px;padding-bottom:14px}
-.conversation{flex:1;min-height:130px;overflow:auto;margin-top:10px;padding:5px}
 .bubble{margin:9px 0 13px auto;padding:10px 14px;border-radius:14px 14px 4px 14px;width:fit-content;max-width:85%;background:#e0ebda;white-space:pre-wrap}
-.chat-page .composer{margin-bottom:0}
 .empty{padding:26px 18px;background:#eff3ea;border-radius:10px;text-align:center;margin:12px 0}
 .empty p{color:var(--muted);max-width:45ch;margin:10px auto}
 .themes,.calc,.input-grid{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 16px}

@@ -114,6 +114,20 @@ If a one-file edit task asks for both uppercase labels **EDIT** and **KEEP**, Th
 
 An agent with **readThreads** can use `threads.list` for recent IDs, then request `{"command":"threads.result","input":{"id":"…"}}` with an exact ID. The response includes the phase, session status, action count, file coverage, warning codes, scripted status and available timings. It omits names, paths, prompts and replies. A missing summary is unknown. This permission is separate from the one-file grant.
 
+## Diagnose a partial or failed reply
+
+In **Threads**, filter by **Reply format**, **Tool access** or **Incomplete replies**. Open a row to find the call number, check the raw response and look for earlier saved changes. The same explanation is available in a comparison under **Why this stopped**. Granting more access cannot fix a malformed reply.
+
+For an agent, `threads.result` and the matching entry in `threads.reviews` can include `"failure":{"code":"shape","call":2}`. The one-based call number belongs to that task. Omission means the host has no specific recorded reason to share. Older records stay unchanged.
+
+| Reason | What to inspect |
+| --- | --- |
+| `shape`, `finalType`, `finalText`, `syntax`, `duplicate`, `complexity` | One JSON object per turn. Use text for the final answer. Keep field names unique. |
+| `unknownTool`, `scope`, `childWrite`, `delegate`, `assignment` | Check the registered tools, parent and child roles, and the explicit grants. Never infer permission from a prior task. |
+| `empty`, `limit`, `interrupted`, `turns` | Check the finish condition and earlier effects. An incomplete report can follow a real write. |
+
+**Chat** keeps unsent text separate for each conversation while open. A completed exchange is included by default. Clear the checkbox to ask the next question with fresh context. An incomplete reply starts unchecked. **Revise question** puts the previous request in the empty message box with fresh context. Sending still requires confirmation. Threads shows which context was used. The agent summary exposes only the `chatContext` category of `fresh`, `previous` or `partial`.
+
 ## Recover a draft
 
 File and note drafts stay in the local profile. When only draft text changes, the host checkpoints the drafts separately instead of rewriting every document, model report and task history. After an interrupted session, **Review drafts** opens **Command Center**. Choose the draft to continue. **Save file** or **Save note** is still required to add it to your saved work. Recovery does not grant an agent any access.
@@ -265,6 +279,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run check:os` | Pinned public data and host inventory. Verifies prepared inputs if present. |
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
+| `npm.cmd run smoke:replies` | Drives Chat and Threads by keyboard. Checks draft isolation, fresh and partial context, format errors and the original reply at 200% scale with a scripted provider. |
 | `npm.cmd run smoke:reviews` | Tests both set modes, source lookup and quote focus, missing pages, keyboard reflow and agent-visible facts. Uses five scripted reviews in a disposable profile. |
 | `npm.cmd run smoke:results` | Checks a misleading EDIT reply and an honest KEEP, the typed agent summary, filters, literal replies and keyboard reset at 200% in a disposable profile. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |

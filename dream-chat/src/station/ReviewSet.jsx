@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from "react";
 import {models,ModelIcon,clock,shortDate} from "./Kit.jsx";
 import {taskOutcome} from "./taskOutcome.js";
+import {FailureNote} from "./FailureNote.jsx";
 import "./reviews.css";
 
 const ask="Use files.read to read the saved file. Is a repeated phrase intentional? Quote the passage and explain what you would keep or change. Point out any uncertainty.";
@@ -185,7 +186,7 @@ export function Comparison({id,sets,open,req,back,Record,Effects,s}){
          <div className="read-who"><ModelIcon id={t.agent}/><h2>{subject}</h2></div>
          <small>{state(t)} · {t.turns.length} {t.turns.length===1?"call":"calls"}{g.mode==="files"?" · v"+t.reading.version:""}</small>
          {t.output&&<p dir="auto">{t.output}</p>}
-         {t.error&&<p className="fail" dir="auto">{t.error}</p>}
+         <FailureNote {...{t,r}} compact/>
          {closed(t)&&!t.error&&!t.output&&<p>No reply recorded.</p>}
          {t.phase==="paused"&&<button onClick={()=>req("control",{id:t.id,action:"resume"})}>Resume {name}</button>}
          <div className="read-bottom">

@@ -26,8 +26,8 @@ function createLayout(size,restored=null){
  const windows={};let i=0;
  for(const id of Object.keys(APPS)){
    const wide=["weights","lab","crew","center","threads","training","artifact","dream"].includes(id);
-   const width=wide?Math.min(970,Math.max(760,size.width-385)):600;
-   const height=wide?Math.min(686,size.height-44):486;
+   const width=wide?Math.min(970,Math.max(760,size.width-385)):id==="chat"?680:600;
+   const height=wide?Math.min(686,size.height-44):id==="chat"?Math.min(680,Math.max(486,size.height-50)):486;
    const bounds={x:44+i%5*24,y:27+i%4*24,width,height};
    const state=WM.createWindowState(id,{canvas:size});
    const prev=restored?.[id];

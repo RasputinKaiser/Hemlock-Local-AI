@@ -84,11 +84,15 @@ test("File changes after a calculation invalidate approval even for a different 
 test("A separate model envelope or an out-of-scope child cannot authorize proposals",async t=>{
  const {p,h}=make(t,()=>({command:"decide",input:{ticket:"injected",allow:true}}));
  const id=p.start(task());await p.wait();
- assert.match(p.jobs.get(id).error,/permission/);assert.equal(p.pending.size,0);
+ assert.deepEqual(p.jobs.get(id).failure,{code:"unknownTool",call:1});
+ assert.match(p.jobs.get(id).error,/outside the desktop tool list/);
+ assert.equal(p.pending.size,0);
  assert.throws(()=>verifyApproval(h,p.jobs.get(id),note));
  const denied=new ReviewPool({infer:async()=>reply(note),execute:()=>assert.fail()});
  const x=denied.start({...task(),permissions:[]});await denied.wait();
- assert.equal(denied.pending.size,0);assert.match(denied.jobs.get(x).error,/permission/);
+ // The standalone legacy pool retains its original error. DeskPool scope is covered by reply_failures.test.cjs.
+ assert.equal(denied.pending.size,0);
+ assert.equal(denied.jobs.get(x).error,"Command or permission denied");
 });
 test("Unrelated window focus cannot invalidate a different target's approval",async t=>{
  const {h}=make(t),a={command:"desktop.minimize",input:{app:"notebook"}};
