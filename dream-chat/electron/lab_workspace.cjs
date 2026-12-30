@@ -32,6 +32,7 @@ const formulas={...vectors,...studio.forms,...boundary.forms,...edits.forms,
 const {taskOutcome,reviewFacts}=require("../src/station/taskOutcome.js");
 const search=require("./saved_search.cjs");
 const {checkReply}=require("./reply_check.cjs");
+const {checked:checkedLookup}=require("./lookup_proof.cjs");
 const threadTools=new Set(["threads.check","threads.reviews","threads.result"]);
 const extraTools={...search.forms,"threads.check":{id:"thread ID"},"threads.reviews":{id:"thread ID"},"threads.result":{id:"thread ID"},"desktop.pair":{first:"artifact",second:"crew"}};
 const ACTIONS={...core.ACTIONS,...Object.fromEntries(Object.entries({...extraTools,...formulas,...desk.tools,...files.forms}).map(([name,input])=>[name,JSON.stringify(input)]))};
@@ -204,7 +205,7 @@ function interact(host,q,task){
    else{
      const rows=host.archive.filter(t=>t.id===v.id),row=rows[0];
      const facts=rows.length===1&&(k==="threads.check"?checkReply(host,row):
-       k==="threads.result"?taskOutcome(row):reviewFacts(host.archive,row));
+       k==="threads.result"?taskOutcome(checkedLookup(row)):reviewFacts(host.archive,row));
      r=facts?good(facts):bad("THREAD_UNAVAILABLE");
    }
    host.data.events.push({seq:(host.data.events.at(-1)?.seq||0)+1,command:k,result:{ok:r.ok,code:r.code}});

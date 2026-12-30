@@ -39,7 +39,7 @@ test("actual tool messages count and recheck the same note without projecting co
  const row=await run([find,read,done]),r=project(row.id);
  a.equal(r.ok,true);a.deepEqual(r.value,taskOutcome(row));
  const {lookup:p}=r.value;
- a.deepEqual(p.reads,[{name:find.command,call:1,status:"returned",matches:1,seen:true},
+ a.deepEqual(p.reads,[{name:find.command,call:1,status:"returned",matches:1,coverage:"all",seen:true},
    {name:read.command,call:2,status:"returned",units:raw.length-3,seen:true,field:"body",hasSource:true}]);
  a.equal(p.bodies,1);a.equal(p.delivered,1);a.equal(p.notes,true);a.equal(p.threads,false);
  a.doesNotMatch(JSON.stringify([r,row.lookupProof,h.events]),/railing|Quiet|warm/);
@@ -194,4 +194,125 @@ test("literal result ID is distinguished from an answer and a partial coincidenc
  }
  const row=await run([read,done]);row.lookupProof.steps[0].replyIsId=true;
  a(!taskOutcome(row).lookup);
+});
+
+const search=(query,offset=0,command="notebook.search")=>({command,input:{query,offset}});
+const scan=(h,t,call=1)=>h.command("lookup-source",{id:t.id,call,kind:"search"});
+test("a full search with no hits is different from a refusal or unobserved result",async t=>{
+ const {run,h,project}=make(t);
+ const row=await run([search("Tupelo"),{final:"MISSING"}]);
+ const result=project(row.id).value;
+ a.deepEqual(result.lookup.reads,[{call:1,name:"notebook.search",status:"returned",seen:true,matches:0,coverage:"all"}]);
+ a.doesNotMatch(JSON.stringify([row.lookupProof,result]),/Tupelo|Quiet|railing/);
+ a.doesNotMatch(JSON.stringify(result),/offset|query|stamp|[a-f0-9]{64}/);
+ a.deepEqual(await scan(h,row),{field:"search",term:"Tupelo",from:0,until:1,items:1,appended:0});
+ const skipped=await run([{final:"MISSING"}]);a(taskOutcome(skipped).flags.includes("noLookup"));
+ await a.rejects(scan(h,skipped));
+ const interrupted=await run([search("Tupelo"),Error("offline")]);
+ const read=taskOutcome(interrupted).lookup.reads[0];
+ a.equal(read.coverage,"all");a.equal(read.seen,false);
+ h.data.notes=[];
+ const blank=await run([search("Tupelo"),done]);
+ a.equal(taskOutcome(blank).lookup.reads[0].coverage,"empty");
+ a.equal((await scan(h,blank)).items,0);
+});
+test("a suffix with no hits cannot be a full search, even if it reaches the end",async t=>{
+ const {h,run}=make(t);
+ h.data.notes=Array.from({length:8},(_,i)=>({id:i+1,title:"log",body:i>2?"Tupelo":"Fir"}));
+ const row=await run([search("Tupelo"),search("Tupelo",5),done]);
+ a.deepEqual(taskOutcome(row).lookup.reads.map(v=>[v.matches,v.coverage]),[[5,"partial"],[0,"partial"]]);
+ a.deepEqual(await scan(h,row,2),{field:"search",term:"Tupelo",from:5,until:8,items:8,appended:0});
+ const jump=await run([search("Tupelo"),search("Tupelo",7),done]);
+ a.equal(taskOutcome(jump).lookup.reads[1].coverage,"partial");
+ const failed=await run([search("Tupelo",5),done]);
+ a.equal(taskOutcome(failed).lookup.reads[0].coverage,undefined);
+ await a.rejects(scan(h,failed));
+});
+test("the approved original items can be distinguished from appended tasks or source loss",async t=>{
+ const {h,run}=make(t);
+ const row=await run([search("Not there",0,"threads.search"),done],["readThreads"]);
+ a.deepEqual(await scan(h,row),{field:"search",term:"Not there",from:0,until:1,items:1,appended:1});
+ const first=h.archive[0];h.archive[0]={...first,task:"Changed in place"};
+ await a.rejects(scan(h,row));h.archive[0]=first;
+ await a.rejects(h.command("lookup-source",{id:row.id,call:1,kind:"search",query:"Other"}));
+ await a.rejects(h.command("lookup-source",{id:row.id,call:1,kind:"find"}));
+ h.archive.shift();await a.rejects(scan(h,row));
+});
+test("a valid-looking legacy result and a synthetic host cannot mint a range",async t=>{
+ const {h,run}=make(t);
+ const row=await run([find,done]);
+ a.equal(taskOutcome(row).lookup.reads[0].coverage,"all");
+ delete row.lookupProof.steps[0].scan;
+ a.equal(taskOutcome(row).lookup.reads[0].coverage,undefined);await a.rejects(scan(h,row));
+ const impl=h.action.bind(h);
+ h.action=(...args)=>structuredClone(impl(...args));
+ const copy=await run([find,done]);
+ a.equal(taskOutcome(copy).lookup.reads[0].coverage,undefined);
+ await a.rejects(scan(h,copy));
+});
+
+const jump=(h,t,match,call=1,more={})=>h.command("lookup-source",{id:t.id,call,kind:"search",match,...more});
+test("an observed result opens by its original rank and Unicode span only while the source still matches",async t=>{
+ const {h,run}=make(t),prefix="İ🛶 ";
+ h.data.notes=Array.from({length:6},(_,i)=>({id:i+1,title:"log",body:prefix+"TuPeLo "+i}));
+ const row=await run([search("tupelo"),search("tupelo",5),done]);
+ const hit={field:"body",start:prefix.length,end:prefix.length+6,match:"TuPeLo"};
+ a.deepEqual(await jump(h,row,1),{id:6,hit});a.deepEqual(await jump(h,row,5),{id:2,hit});
+ a.deepEqual(await jump(h,row,1,2),{id:1,hit});await a.rejects(jump(h,row,2,2));
+ for(const rank of [0,-1,1.5,null,"1",6,true])await a.rejects(jump(h,row,rank));
+ await a.rejects(jump(h,row,1,1,{field:"title"}));
+ h.data.notes.push({id:7,title:"tupelo",body:"Other"});
+ a.equal((await scan(h,row)).appended,1);a.deepEqual(await jump(h,row,1),{id:6,hit});
+ h.data.notes[2].body+="?";await a.rejects(jump(h,row,1));
+ h.data.notes[2].body=h.data.notes[2].body.slice(0,-1);
+ h.data.notes[6].id=6;await a.rejects(jump(h,row,1));
+ h.data.notes.length=5;
+ const exact=await run([search("tupelo"),done]),r=taskOutcome(exact).lookup.reads[0];
+ a.equal(r.matches,5);a.equal(r.coverage,"all");a.deepEqual(await jump(h,exact,5),{id:1,hit});
+});
+test("a history match opens the original request or original answer, never the task that ran the search",async t=>{
+ const {h,run}=make(t);
+ const row=await run([search("boat",0,"threads.search"),search("oars",0,"threads.search"),done],["readThreads"]);
+ a.deepEqual(await jump(h,row,1),{id:"berth-5",hit:{field:"task",start:7,end:11,match:"boat"}});
+ const start=raw.indexOf("oars");
+ a.deepEqual(await jump(h,row,1,2),{id:"berth-5",hit:{field:"output",start,end:start+4,match:"oars"}});
+ h.archive[0]={...h.archive[0],id:"berth-6"};await a.rejects(jump(h,row,1,2));
+});
+test("changed query, checksum, range, ID and result count lose coverage and recheck",async t=>{
+ const {h,run,project}=make(t);
+ const row=await run([find,done]),copy=structuredClone(row),at=h.archive.indexOf(row);
+ for(const change of [
+   x=>x.turns[0].text=JSON.stringify(search("Quiet")),x=>x.task="Different.",
+   x=>x.id="replaced",x=>x.lookupProof.steps[0].matches=0,
+   x=>x.lookupProof.steps[0].seen=false,x=>x.lookupProof.steps[0].scan.stamp="a".repeat(64),
+   x=>x.lookupProof.steps[0].scan.until=0,x=>x.lookupProof.steps[0].scan.seal="a".repeat(64),
+   x=>x.lookupProof.steps[0].scan=null,x=>x.lookupProof.steps[0]=null]){
+   const z=structuredClone(copy);change(z);h.archive[at]=z;
+   const projection=project(z.id).value;
+   a(projection.flags.includes("lookupUnknown"));a(!projection.lookup);
+   await a.rejects(scan(h,z));await a.rejects(jump(h,z,1));
+ }
+ h.archive[at]=copy;
+ a.equal(project(row.id).value.lookup.reads[0].coverage,"all");
+ a.equal((await jump(h,copy,1)).id,1);
+});
+
+test("an actual save and reopen checks the old search before rendering coverage",async t=>{
+ const {h,run}=make(t),row=await run([find,done]);
+ h.save();
+ for(const altered of [false,true]){
+   const profile=fs.mkdtempSync(path.join(os.tmpdir(),"Hemlock-reopen-"));
+   const payload=JSON.parse(fs.readFileSync(h.file,"utf8"));
+   if(altered)payload.archive.find(r=>r.id===row.id).turns[0].text=JSON.stringify(search("other"));
+   fs.writeFileSync(path.join(profile,"workspace.json"),JSON.stringify(payload));
+   const reopened=new Station({profile,training:async()=>({runs:[]}),provider:()=>{throw Error("no inference")}});
+   try{
+     const r=taskOutcome(reopened.snapshot().archive.find(r=>r.id===row.id));
+     if(altered){
+       a(r.flags.includes("lookupUnknown"));a(!r.lookup);await a.rejects(scan(reopened,row));
+     }else{
+       a.equal(r.lookup.reads[0].coverage,"all");a.equal((await scan(reopened,row)).term,"railing");
+     }
+   }finally{await reopened.shutdown();fs.rmSync(profile,{recursive:true,maxRetries:5})}
+ }
 });

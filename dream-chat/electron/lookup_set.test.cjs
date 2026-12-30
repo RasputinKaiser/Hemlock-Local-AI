@@ -167,3 +167,26 @@ test("shared timing needs exact coverage and one common released session",async 
  delete sample[0].turns[0].loadMs;
  a.equal(questionStats(sample).loadMs,null);
 });
+
+test("rechecking both searches uses the exact approved group, even when another note now matches",async t=>{
+ const {h,scripts,results}=setup(t);
+ scripts[1]=[()=>{
+   h.data.notes.push({id:2,title:"New",body:"Alder and Lantern."});
+   return find;
+ },done("Yes")];
+ scripts[2]=[act("notebook.search",{query:"Lantern"}),done("No")];
+ await h.command("lookup-set",group);
+ const [x,y]=await results();
+ const args={kind:"search",call:1};
+ for(const [i,row] of [x,y].entries()){
+   const proof=taskOutcome(row).lookup;
+   a.equal(proof.reads[0].coverage,"all");a.equal(proof.reads[0].matches,1-i);
+   a.deepEqual(await h.command("lookup-source",{id:row.id,...args}),
+     {field:"search",term:i?"Lantern":"Alder",items:1,from:0,until:1,appended:1});
+   a.throws(()=>view(h,h.pool.jobs.get(row.id)),/unavailable/);
+ }
+ a.equal((await h.command("lookup-source",{id:x.id,...args,match:1})).id,1);
+ await a.rejects(h.command("lookup-source",{id:y.id,...args,match:1}));
+ x.lookupProof.set.items=2;
+ a(!taskOutcome(x).lookup);await a.rejects(h.command("lookup-source",{id:x.id,...args}));
+});
