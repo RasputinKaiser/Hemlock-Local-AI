@@ -172,6 +172,7 @@ work/
 /scripts/cedar-training-desk/local-*/
 /scripts/cedar-training-desk/*.sqlite*
 *.gguf
+*.hemlock-rows
 *.safetensors
 *.f16
 *.pt

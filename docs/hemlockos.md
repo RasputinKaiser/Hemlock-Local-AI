@@ -135,6 +135,41 @@ In **Model Lab**, choose **Check ledger for row trials**. With a verified local 
 
 A repeated sentence can disappear while the story loses an important fact or ends too early. For that reason the lab distinguishes forecast, observed continuation, ordinary-writing controls and failure to produce a valid edit. The current results do not support automatic deployment.
 
+### Carry an edit between local experiments
+
+Run these commands from `dream-chat`. The offline **lab:rows** tool needs Python 3.11 or newer and the original Maple export. A row archive contains model weights. Keep it private along with the original, forecast and evidence. The archive alone cannot restore a model. No command below deletes a copy, updates a trial, deploys a model or starts inference.
+
+To stage a two-row Model Lab candidate, find the trial ID, candidate ID and `candidateSha256` in the result of `model.test` (or the candidate entry from `model.inspect`). Use a new destination for every archive. Replace the example paths and IDs with your own.
+
+```powershell
+$model = 'D:\Models\maple-preview-TQ2_0-head-F16.gguf'
+$trial = '<trial ID>'
+$id = '<candidate ID>'
+$candidate = '<candidateSha256>'
+$pack = 'D:\Experiments\local.hemlock-rows'
+$rows = "..\local-model-lab\trials\$trial\$id.f16"
+$staged = npm.cmd run --silent lab:rows -- stage --model $model --rows $rows --candidate $candidate --output $pack | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$staged.ok) { throw 'Staging failed' }
+$staged | ConvertTo-Json -Depth 4
+```
+
+Record `archiveSha256` separately with the experiment. **Stage** checks the candidate binding for tokens 576 and 2932, then streams the proposed model through SHA-256 without writing a full copy. A one-row revision still binds both rows. **Verify** independently recomputes the full output digest from the parent and archive. **Restore** writes a new full model and reads it back before publishing the new filename. Plan for another 6,349,082,144 bytes plus your usual free-space margin.
+
+```powershell
+$expected = $staged.archiveSha256
+npm.cmd run --silent lab:rows -- verify --model $model --pack $pack --expect $expected
+if ($LASTEXITCODE -ne 0) { throw 'Do not restore' }
+npm.cmd run --silent lab:rows -- restore --model $model --pack $pack --expect $expected --output 'D:\Experiments\candidate.gguf'
+```
+
+If you have an existing full edited copy and its matching edit receipt, use **capture** instead of stage. The tool compares every byte of that copy to the reconstructed stream. A single undeclared change fails, even with a matching full-copy hash in the receipt.
+
+```powershell
+npm.cmd run --silent lab:rows -- capture --model $model --child 'D:\Experiments\edited.gguf' --edit 'D:\Experiments\edit.json' --output 'D:\Experiments\captured.hemlock-rows'
+```
+
+The capture receipt must contain `parentSha256`, `childSha256` and a `rows` array of one to 64 unique output rows. Each row needs `tokenId`, `byteStart`, `length`, `beforeSha256` and `afterSha256`. The tool verifies `candidateSha256` when present. It records changed values, maximum absolute change and L2 distance for each row. These are weight differences. A byte match says nothing about writing quality or whether the model has run. An archive's origin is a local provenance label. Preserve the original capture receipt and the independently recorded archive digest.
+
 ## Local runtime boundaries
 
 The catalog in [lab_models.json](../dream-chat/electron/lab_models.json) describes Maple Preview TQ2_0 with FP16 output, Liquid 3 Q8_0 and Qwen4 EXL3. The app checks for its local model and runtime directories alongside this checkout. The Windows guard checks a specific Python 3.14 executable and DLL. A compatible package also needs the matching local guard at `workstation/Get-CedarWorkstation.ps1`, required templates, approved runtimes, disk and GPU headroom. None of those private assets are fetched at launch.
@@ -158,6 +193,7 @@ Run these checks in `dream-chat`.
 | `npm.cmd run verify:os` | Offline tests in a disposable source copy, followed by the Windows build. |
 | `npm.cmd run check:runtime` | Compares the desktop tools and selected indirect package versions with this checkout's lockfile. The check reads version metadata only. The running desktop also checks its Electron version. |
 | `npm.cmd run smoke:recovery` | Types into an empty desktop, exits before normal shutdown, recovers in a second Electron process, simulates local save errors, retries by keyboard and tests a failed exit. |
+| `npm.cmd run test:rows` | Exercises the private row archive format on tiny synthetic files, including byte recovery, undeclared changes and conflicts at the output path. |
 | `npm.cmd run bench:drafts` | Compares 30 draft updates in empty and 64-file profiles after two warm-ups. Checks writes, disk flushes, restart recovery and serialized update size. Timings include the host timer and a structured clone. This does not measure visible typing latency. |
 | `npm.cmd run smoke:access` | Exercises keyboard navigation in a fresh hidden Electron profile, including selecting a duplicate, comparing a proposed edit, approving, reading back, recovering v1, saving notes, finding commands and checking a narrow window at 200%. A scripted agent supplies the tool calls. No model runs. |
 | `npm.cmd run smoke:access -- --forward-only` | Exercises the same tasks with forward Tab navigation to app controls in place of several shortcuts. Both routes use keyboard shortcuts for desktop navigation, saving and finding. The Tab counts measure this fixture only. |
