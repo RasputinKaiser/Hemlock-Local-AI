@@ -7,6 +7,7 @@ import {ReviewForm} from "./ReviewSet.jsx";
 import {RevisionDesk} from "./Revision.jsx";
 import {copyName} from "./fileText.js";
 import {replyDraft} from "./replyText.js";
+import {checkedHit} from "./searchText.js";
 import {FindBar,Repetition,revealText} from "./Passages.jsx";
 const validName=name=>/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,55}\.(md|txt|csv|json)$/i.test(name)&&!name.includes("..");
 const empty=()=>({name:"",text:"",base:0,dirty:false});
@@ -51,7 +52,16 @@ export function Files({s,req,open,jump,consumed}){
  },[intent,entry.text,s.focus]);
  const choose=doc=>({name:doc.name,base:doc.versions.length,text:doc.versions.at(-1).text,dirty:false});
  const update=next=>{edit(next);say("");void req("draft",{id:"artifact",value:next});};
- const load=next=>{find(null);view("write");ask(null);update(next);focusRef(next.name?text:fileName)};
+ const load=({hit,...next})=>{
+   if(hit){
+     const d=s.documents.find(item=>item.name===next.name);
+     if(d?.versions.length!==next.base||!checkedHit({name:d.name,text:d.versions.at(-1).text},hit)){
+       ask(null);say("The matching version has changed. Search again.");focusRef(text);return;
+     }
+   }
+   find(null);view("write");ask(null);update(next);
+   focusRef(next.name?text:fileName,hit?.field==="text"?hit:null);
+ };
  function change(next){if(saving)return;if(entry.dirty){ask(next);focusRef(prompt)}else load(next);}
  useEffect(()=>{
    if(!jump||saving)return;
@@ -63,7 +73,10 @@ export function Files({s,req,open,jump,consumed}){
      else say("That reply is no longer available for a new draft.");
    }
    else if(jump.resume){view("write");ask(null);focusRef(entry.name?text:fileName)}
-   else if(d){filter("");change(choose(d))}
+   else if(jump.hit&&(!d||d.versions.length!==jump.version)){
+     say("The matching version has changed. Search again.");
+   }
+   else if(d){filter("");change({...choose(d),hit:jump.hit})}
    else if(jump.newFile)change(empty());
    else say("That file is no longer available.");
  },[jump,saving]);

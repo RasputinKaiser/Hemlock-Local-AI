@@ -41,7 +41,7 @@ test('guide enumerates exactly the interactive command vocabulary, valid minimal
 test('a sample prepares only the displayed access and never runs a command',()=>{
  const host={data:{disabled:[]}};
  const prepare=command=>suggest(host,{source:'commands',command});
- assert.equal(guide().filter(x=>x.example).length,9);
+ assert.equal(guide().filter(x=>x.example).length,11);
  for(const e of guide()){
    if(!e.example){assert.throws(()=>prepare(e.name));continue}
    const next=prepare(e.name);

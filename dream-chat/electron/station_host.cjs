@@ -230,7 +230,7 @@ class Station{
    }
    const event=s.events.at(-1);
    event.result={ok:result.ok,code:result.code};
-   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result","threads.reviews","threads.check"].includes(request.command);
+   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result","threads.reviews","threads.check","threads.search","threads.passage","notebook.search"].includes(request.command);
    this.record(task?.agent||"You",event.command,result.ok?
      (privateRead?"Read completed":request.command==="notebook.add"?result.value.title:canonical(result.value)):result.code,result.code);
    if(s.events.length>100)s.events=s.events.slice(-100);
@@ -489,6 +489,7 @@ class Station{
          ". Workspace changes require separate review. No shell, training or external services are available."+children+
          (fileBinding?"\nSelected file · "+fileTools.describe(fileBinding):"")+
          (x.permissions.includes("readEditStudy")?"\nRecorded Maple studies only. No private files, changes, trials or delegation.":"")+
+         (x.permissions.includes("readThreads")?"\nRead threads includes full archived requests and visible replies from up to 40 recent tasks and chats.":"")+
          (x.permissions.includes("readHistory")?"\nRead history includes older versions of every saved workspace file.":"")+
          (incidents.confirmation(privateReview)??(privateReview?"\nOne private writing review · "+privateReview.record.incidentSha256.slice(0,12)+" · "+privateReview.record.evidence.words+" words. This local model receives only the request, exact draft and recurrence observations. No edits, other files, delegation or execution.\nWriting request · "+privateReview.request.slice(0,240)+"\nDraft opening · "+privateReview.text.slice(0,240):""))+
          (storyRequest?"\nOne story task. May request a new copy of "+storyRequest.name+" only. No other file or model changes. You must approve the copy separately.":"")+

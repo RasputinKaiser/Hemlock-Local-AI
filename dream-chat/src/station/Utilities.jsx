@@ -2,6 +2,8 @@ import React,{useState,useEffect,useRef,useLayoutEffect} from "react";
 import {Glyph,clock,shortDate} from "./Kit.jsx";
 import {Icon} from "../components/Icons.jsx";
 import {CommandGuide} from "./CommandGuide.jsx";
+import {FoundText} from "./FoundText.jsx";
+import {checkedHit} from "./searchText.js";
 
 function SaveNote({req,title,body,onSaved}){
  const [ack,done]=useState(null),[busy,lock]=useState(false);
@@ -31,9 +33,9 @@ export function Notebook({s,req,open,id,jump,consumed}){
  function writeCopy(n){
    ask(null);name(n.title);write(n.body);showDraft();
  }
- const [requested,requestFocus]=useState(null);
- function locate(key){
-   search("");highlight(key);requestFocus({key});
+ const [requested,requestFocus]=useState(null),[hit,match]=useState(null);
+ function locate(key,span=null){
+   search("");highlight(key);match(span);requestFocus({key});
  }
  useLayoutEffect(()=>{
    if(!requested||s.focus!==id)return;
@@ -48,13 +50,17 @@ export function Notebook({s,req,open,id,jump,consumed}){
    const article=Array.from(list.current?.querySelectorAll("[data-note]")||[])
     .find(node=>node.dataset.note===String(requested.key));
    requestFocus(null);
-   if(article){article.focus({preventScroll:true});article.scrollIntoView({block:"nearest"})}
+   if(article){article.focus({preventScroll:true});(article.querySelector("mark")||article).scrollIntoView({block:"nearest"})}
    else say("Saved in Notebook. Pin the note or add it to review to see it here.");
  },[requested,s.notes,s.focus,id,draft,replace]);
  useEffect(()=>{
    if(!jump)return;
    consumed(jump);
-   if(jump.note)locate(jump.note);
+   if(jump.note){
+     const row=s.notes.find(n=>n.id===jump.note);
+     if(!row||jump.hit&&!checkedHit(row,jump.hit))say("This note changed. Search again.");
+     else locate(jump.note,jump.hit);
+   }
    else if(jump.newNote)showDraft();
  },[jump]);
  const filter=id==="memory"?s.pinned:id==="dream"?s.reviewed:null;
@@ -81,8 +87,8 @@ export function Notebook({s,req,open,id,jump,consumed}){
    <input type="search" placeholder="Search notes…" aria-label="Search notes" value={query} onChange={e=>{search(e.target.value);highlight(null);say("")}}/>
    <p className="quiet">{info[id]}</p>
    {notes.map(n=><article className="sheet" data-note={n.id} data-highlight={target===n.id} tabIndex={-1} aria-label={n.title} key={n.id}>
-     <div className="section-line"><strong>{n.title}</strong><small>№ {n.id}</small></div>
-     <pre dir="auto">{n.body}</pre>
+     <div className="section-line"><strong><FoundText row={n} hit={target===n.id?hit:null} field="title"/></strong><small>№ {n.id}</small></div>
+     <pre dir="auto"><FoundText row={n} hit={target===n.id?hit:null} field="body"/></pre>
      <div className="actions flex">
       {target===n.id&&!draft&&!title&&!body&&<button className="as-link" onClick={showDraft}>Write another</button>}
       <button aria-pressed={s.pinned.includes(n.id)} onClick={()=>req("pin",{id:n.id})}>{s.pinned.includes(n.id)?"Unpin":"Pin to Memory"}</button>
@@ -182,7 +188,7 @@ export function Control({s,open,id}){
 const shortcuts=[
  ["Open Command Center","Ctrl + Shift + H"],["Switch between paired apps","F8"],["Undo the active pair","Shift + F8"],
  ["Find apps and shortcuts","Ctrl + K"],["Search shortcuts","Ctrl + Shift + P"],["Review pending changes","Ctrl + Shift + R"],
- ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],["Search saved files and notes","Ctrl + Shift + F"],
+ ["New file or note in the current app","Ctrl + N"],["Files views from Editor to Agent review","Alt + 1 through 4"],["Search saved files and notes","Ctrl + Shift + F"],["Search archived tasks and replies","Ctrl + Shift + T"],
  ["Cycle app, Dock and system bar","F6"],["Cycle regions in reverse","Shift + F6"],
  ["Request a run from the task or chat box","Ctrl + Enter"],["Next open window","Ctrl + Tab"],["Previous open window","Ctrl + Shift + Tab"],
  ["Find a tool on the Model Lab home screen","Ctrl + F"],["Compare edits views","Alt + 1 through 4"],["Back from Compare edits","Alt + ←"],

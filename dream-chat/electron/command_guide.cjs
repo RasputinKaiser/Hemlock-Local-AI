@@ -15,6 +15,8 @@ function* grantsOfSize(n,start=0,picked=[]){
  for(let i=start;i<=grants.length-n;i++)yield* grantsOfSize(n-1,i+1,picked.concat(grants[i]));
 }
 const samples={
+ 'notebook.search':'Look for the phrase "next step" with notebook.search. Use notebook.read on the newest match. Report the note number and quote the step. Say if it is missing.',
+ 'threads.search':'Use threads.search to find "next step" in saved replies. Use threads.passage on a matching output before quoting the next step. Identify an incomplete or missing reply.',
  'model.editEffects':'Compare recorded Maple runs with model.editEffects using left base, right target and view overview. Check view stories. Report how first-token scores differ from whole drafts. Leave all trials alone.',
  'desktop.list':'List open workspace apps with desktop.list. Summarize which are minimized. Leave the layout unchanged.',
  'plugins.list':'Use plugins.list to identify enabled and disabled local plugins and report what is available.',

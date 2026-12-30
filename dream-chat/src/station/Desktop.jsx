@@ -167,6 +167,12 @@ function Desktop(){
      if(k==="f"&&e.shiftKey&&!e.altKey){
        e.preventDefault();if(launcher)toggle("workspace");else showApps(menu?{currentTarget:restore.current}:undefined,"workspace");return;
      }
+     if(k==="t"&&e.shiftKey&&!e.altKey){
+       e.preventDefault();if(launcher)toggle("threads");else showApps(menu?{currentTarget:restore.current}:undefined,"threads");return;
+     }
+     if(!e.altKey&&["+","=","-","0"].includes(k)){
+       e.preventDefault();req("scale",{step:k==="0"?0:k==="-"?-1:1});return;
+     }
      if(launcher||menu)return;
      if(!e.altKey&&!e.shiftKey&&k==="n"&&["artifact","notebook","memory","dream"].includes(s.focus)){
        e.preventDefault();
@@ -180,13 +186,7 @@ function Desktop(){
        e.preventDefault();rememberField(document.activeElement);requestFocus.current=true;
        req("cycle",{backward:e.shiftKey});return;
      }
-     if(!e.altKey){
-       if(["+","=","-","0"].includes(k)){
-         e.preventDefault();
-         req("scale",{step:k==="0"?0:k==="-"?-1:1});
-       }
-       return;
-     }
+     if(!e.altKey)return;
      if(k==="d"){e.preventDefault();req("desktop");return;}
      const op={arrowleft:"left",arrowright:"right",arrowup:"maximize",arrowdown:"restore",m:"minimize",w:"close"}[k];
      if(op&&s.focus){e.preventDefault();if(op==="maximize"&&s.windows[s.focus].state==="maximized")return;arrange(s.focus,op);}
