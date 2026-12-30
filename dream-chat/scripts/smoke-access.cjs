@@ -82,7 +82,9 @@ try{
  }else if(flags[0]==='--passages'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.authorizations!==0||row.requests!==0||
-      row.checks?.length!==6||!row.checks.includes('term membership and UTF-16 offsets agree with agent search')||
+      row.checks?.length!==8||!row.checks.includes('required term counts cover the entire collection and open only selected occurrences')||
+      !row.checks.includes('combining missing and present terms can be undone and editing clears requirements')||
+      !row.checks.includes('term membership and UTF-16 offsets agree with agent search')||
       !row.checks.includes('200 percent reflow and next match by keyboard'))throw Error('Incomplete passage search');
  }else if(flags[0]==='--search'){
    const row=lines[0];

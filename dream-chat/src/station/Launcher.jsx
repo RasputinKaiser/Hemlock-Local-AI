@@ -1,4 +1,4 @@
-import React,{useRef,useState} from "react";
+import React,{useMemo,useRef,useState} from "react";
 import {Icon} from "../components/Icons.jsx";
 import {appPairs,pairLabel} from "./appPairs.js";
 import {META,Glyph,models,clock,shortDate} from "./Kit.jsx";
@@ -21,7 +21,7 @@ const shortcuts=[
  ["chat","Unsent messages","Resume a chat draft · Ctrl + Shift + M",{unsent:true}],
 ];
 const includes=(value,term)=>value.toLowerCase().includes(term);
-function results(s,mode,phrase,search){
+function results(s,mode,phrase,search,stats){
  const term=phrase.toLowerCase();
  if(mode==="apps")return Object.entries(s.apps)
   .filter(([id,label])=>includes(label+" "+META[id][2]+" "+id,term))
@@ -38,7 +38,7 @@ function results(s,mode,phrase,search){
  const entries=[];
  function add(record,fields,item){
    if(!phrase){entries.push(item);return;}
-   const info=search?.find(record,fields);
+   const info=search?.find(record,fields,stats);
    if(info)entries.push({...item,row:record,record:info});
  }
  if(mode==="threads"){
@@ -70,14 +70,20 @@ function withPreview(item,hit,terms){
 export function Launcher({s,open,dismiss,initial}){
  const [mode,setMode]=useState(initial),[query,setQuery]=useState(""),[focus,setFocus]=useState(null);
  const [kind,setKind]=useState("phrase"),[position,setPosition]=useState(0);
+ const [required,setRequired]=useState([]),[expanded,setExpanded]=useState(false);
  const grid=useRef(null),field=useRef(null);
  const label=mode==="threads"?"Search saved tasks and replies":prompts[mode];
  const saved=mode==="workspace"||mode==="threads",terms=kind==="terms";
- const search=saved?finder(query,kind):null;
- const raw=results(s,mode,query.trim(),search);
+ const {search,stats,raw}=useMemo(()=>{
+   const search=saved?finder(query,kind,required):null;
+   const stats=terms?search?.summary():null;
+   return {search,stats,raw:results(s,mode,query.trim(),search,stats)};
+ },[s,mode,query,kind,required,saved,terms]);
+ const filters=stats?.length>1;
+ const count=raw.length+(raw.length===1?" result":" results");
  // Preserve the chosen item when a background job adds a newer match.
  const current=raw.length?Math.max(0,raw.findIndex(row=>row.key===focus)):-1,item=raw[current];
- const hits=item?.record?search.occurrences(item.row,item.record):[];
+ const hits=useMemo(()=>item?.record?search.occurrences(item.row,item.record):[],[item,search]);
  const at=Math.min(item?.key===focus?position:0,hits.length-1);
  const shown=raw.map((row,i)=>withPreview(row,i===current?hits[at]:row.record?.first,terms));
  const selected=shown[current];
@@ -92,14 +98,19 @@ export function Launcher({s,open,dismiss,initial}){
    setPosition((at+by+hits.length)%hits.length);
    grid.current?.children[current]?.scrollIntoView({block:"nearest"});
  }
- function method(k){
-   setKind(k);setPosition(0);setFocus(null);
+ function requirements(next){
+   setRequired(next);setPosition(0);setFocus(null);
    if(grid.current)grid.current.scrollTop=0;
+ }
+ function toggle(term){
+   requirements(required.includes(term)?required.filter(t=>t!==term):required.concat(term));
+ }
+ function method(k){
+   setKind(k);requirements([]);setExpanded(false);
    field.current?.focus();
  }
  function change(value){
-   setQuery(value);setFocus(null);setPosition(0);
-   if(grid.current)grid.current.scrollTop=0;
+   setQuery(value);requirements([]);setExpanded(false);
  }
  function clear(){change("");field.current?.focus()}
  function switchTo(key,focusField=true){
@@ -115,6 +126,12 @@ export function Launcher({s,open,dismiss,initial}){
    }
    if(saved&&e.key==="F3"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();move(e.shiftKey?-1:1);return}
    if(saved&&e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="w"){e.preventDefault();method(terms?"phrase":"terms");return}
+   if(filters&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^[1-8]$/.test(e.key)){
+     const slot=stats[Number(e.key)-1];
+     if(e.repeat){e.preventDefault();return}
+     if(slot){e.stopPropagation();e.preventDefault();toggle(slot.term)}
+     return;
+   }
    if(e.target.matches("select"))return;
    const typed=e.target===field.current;
    if(typed&&e.key==="Enter"&&selected){e.preventDefault();open(selected.id,selected.jump);return}
@@ -131,7 +148,7 @@ export function Launcher({s,open,dismiss,initial}){
    items[next].scrollIntoView({block:"nearest",inline:"nearest"});
  }
  const apps=mode==="apps",hasQuery=!!query.trim();
- const missing=saved&&hasQuery&&!search?"Use up to "+TERM_LIMIT+" different terms or switch to phrase search.":hasQuery?"No matches. Try a shorter search.":mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
+ const missing=required.length?"No items contain all the required terms.":saved&&hasQuery&&!search?"Use up to "+TERM_LIMIT+" different terms or switch to phrase search.":hasQuery?"No matches. Try a shorter search.":mode==="threads"?"Enter a phrase to search up to 40 saved requests and replies.":"No saved files or notes yet.";
  return <div className="shade" onPointerDown={dismiss}>
   <section className="launcher" role="dialog" aria-modal="true" aria-label="Desktop search" onPointerDown={e=>e.stopPropagation()} onKeyDown={keys}>
    <div className="search-box"><Icon name="search" size={19}/>
@@ -148,7 +165,7 @@ export function Launcher({s,open,dismiss,initial}){
     <select aria-label="Match text" value={kind} onChange={e=>method(e.target.value)} title="Change matching · Alt + W" aria-keyshortcuts="Alt+W">
       <option value="phrase">Phrase</option><option value="terms">Any term</option>
     </select>
-    <small className="find-scope">{terms?"Most terms first":"Exact text · Ignore case"}</small>
+    <small className="find-scope">{terms&&search?count+" · Most terms first":terms?"Most terms first":"Exact text · Ignore case"}</small>
     {hits.length>0&&<div role="group" aria-label="Matches in the selected result" className="find-count">
       <span>{place}</span>
       {hits.length>1&&<>
@@ -157,6 +174,24 @@ export function Launcher({s,open,dismiss,initial}){
       </>}
     </div>}
    </div>}
+   {filters&&<>
+   <button className="find-disclose" type="button" aria-expanded={expanded} aria-controls="find-term-list" onClick={()=>setExpanded(!expanded)}>
+     <span>Require terms{required.length?" ("+required.length+")":""}</span>
+     <span aria-hidden="true">{expanded?"−":"+"}</span>
+   </button>
+   <div role="group" aria-label="Require terms. Counts include all saved items in this search." id="find-term-list" className="find-terms" data-expanded={expanded}>
+    <span className="find-lead">Require</span>
+    <span className="find-instructions">Choose terms. Counts show items.</span>
+    {stats.map(({term,items,required:on},i)=>{
+      const label=items+(items===1?" item":" items"),key="Alt+"+(i+1);
+      return <button type="button" key={term} aria-pressed={on}
+        title={term+" · "+label+" · "+key} aria-label={term+", "+label} aria-keyshortcuts={key} onClick={()=>toggle(term)}>
+        <span aria-hidden="true" className="find-check">{on?"✓":i+1}</span>
+        <bdi>{term}</bdi><span className="find-total">{items}</span>
+      </button>;
+    })}
+    <button className="find-show" type="button" onClick={()=>{setExpanded(false);field.current?.focus()}}>Show {count}</button>
+   </div></>}
    {shown.length?<div className={apps?"app-grid":"launch-list"} ref={grid}>{shown.map(({id,label,key,jump,meta,line},i)=>
     <button key={key} data-picked={i===current} aria-current={i===current?"true":undefined} onFocus={()=>choose(i)} onClick={()=>open(id,jump)}>
      <Glyph id={id} size={apps?43:32}/><span dir="auto">{label}
@@ -168,10 +203,11 @@ export function Launcher({s,open,dismiss,initial}){
     </button>)}</div>
     :<div className="launcher-empty"><p>{missing}</p>
       {saved&&hasQuery&&!terms&&/\s/u.test(query.trim())&&finder(query,"terms")&&<button onClick={()=>method("terms")}>Match any term</button>}
+      {required.length>0&&<button onClick={()=>{requirements([]);field.current?.focus()}}>Clear requirements</button>}
       {hasQuery?<button onClick={clear}>Clear search</button>:mode!=="threads"&&<button onClick={()=>open("artifact",{newFile:true})}>New file</button>}</div>}
-   <span id="app-result" role="status" className="launcher-read" aria-atomic="true">{selected?
+   <span id="app-result" role="status" className="launcher-read" aria-atomic="true">{required.length?"Required terms "+required.join(", ")+". ":""}{selected?
       selected.label+" "+selected.meta+(place?" · "+partNames[selected.jump.hit.field]+" · "+place:"")+(selected.line?" · "+selected.line.before+selected.line.match+selected.line.after:"")+" · "+(current+1)+" of "+shown.length+". Use arrow keys. Press Enter to open.":missing}</span>
-   <footer className="launcher-hint">{saved&&hasQuery?"↑ ↓ Choose item · F3 Next match · Alt + W Change matching · Enter Open":mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
+   <footer className="launcher-hint">{filters?"Alt + 1–"+stats.length+" Require term · Counts show items · F3 Next match · Enter Open":saved&&hasQuery?"↑ ↓ Choose item · F3 Next match · Alt + W Change matching · Enter Open":mode==="workspace"?"Latest saved text · Ctrl + Shift + F":mode==="threads"?"Saved tasks and visible replies · Ctrl + Shift + T":"Arrow keys to choose · Enter to open"}</footer>
   </section>
  </div>;
 }

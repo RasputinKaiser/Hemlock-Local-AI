@@ -18,20 +18,24 @@ function valid(scope,x){
 }
 function find(x){
  const keys=["scope","mode","query","records"];
+ if(x&&Object.hasOwn(x,"required"))keys.push("required");
  if(!exact(x,...keys)&&!exact(x,...keys,"cursor"))return invalid("BAD_REQUEST");
  const {scope,mode,query,records,cursor}=x;
  if(typeof scope!=="string"||!Object.hasOwn(fields,scope)||!["phrase","terms"].includes(mode))return invalid("BAD_SCOPE_OR_MODE");
- const search=finder(query,mode);
- if(!search)return invalid("BAD_QUERY");
+ const selected=Object.hasOwn(x,"required");
+ if(selected&&(mode!=="terms"||!Array.isArray(x.required)))return invalid("BAD_REQUIRED");
+ const search=finder(query,mode,x.required);
+ if(!search)return invalid(selected&&finder(query,mode)?"BAD_REQUIRED":"BAD_QUERY");
+ const stats=mode==="terms"?search.summary():null;
  if(!Array.isArray(records)||records.length>(scope==="threads"?40:100)||
     !records.every(row=>valid(scope,row))||new Set(records.map(v=>v.id??v.name)).size!==records.length)
    return invalid("BAD_COLLECTION");
- const stamp=digest([schema,scope,mode,query,records]);
+ const stamp=digest([schema,scope,mode,query,records,...(x.required?.length?[x.required]:[])]);
  if(cursor!==undefined&&(!exact(cursor,"after","stamp")||!integer(cursor.after)||cursor.after%PAGE||cursor.stamp!==stamp))
    return invalid("RESTART_SEARCH");
  const groups=[];
  for(const row of records){
-   const record=search.find(row,fields[scope]);
+   const record=search.find(row,fields[scope],stats);
    if(record)groups.push({record,row});
  }
  groups.sort(orderResults);
@@ -51,7 +55,7 @@ function find(x){
  }
  if(cursor&&!results.length)return invalid("RESTART_SEARCH");
  return {schema,ok:true,scope,mode,stamp,units:"UTF-16",terms:search.total,items:records.length,
-   matchingItems:groups.length,after,results,next};
+   ...(stats?{termItems:stats}:{}),matchingItems:groups.length,after,results,next};
 }
 module.exports={find};
 if(require.main===module){

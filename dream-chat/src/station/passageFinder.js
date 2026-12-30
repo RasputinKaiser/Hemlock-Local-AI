@@ -4,7 +4,7 @@ import {literalPattern} from "./searchText.js";
 
 export const TERM_LIMIT=8;
 
-export function finder(query,mode="phrase"){
+export function finder(query,mode="phrase",required=[]){
  if(typeof query!=="string"||!query.isWellFormed()||query.length>240||!query.trim()||
     !["phrase","terms"].includes(mode))return null;
  const terms=[];
@@ -12,10 +12,22 @@ export function finder(query,mode="phrase"){
    if(terms.some(({same})=>same.test(piece)))continue;
    if(terms.length===TERM_LIMIT)return null;
    const source=literalPattern(piece);
-   terms.push({same:new RegExp("^(?:"+source+")$","iu"),first:new RegExp(source,"iu"),
+   terms.push({term:piece,index:terms.length,same:new RegExp("^(?:"+source+")$","iu"),first:new RegExp(source,"iu"),
      all:new RegExp(source,"giu")});
  }
- function find(row,fields){
+ if(!Array.isArray(required)||required.length>terms.length||mode!=="terms"&&required.length)return null;
+ const need=new Set();
+ for(const name of required){
+   if(typeof name!=="string"||name.length>240)return null;
+   const t=terms.find(t=>t.same.test(name));
+   if(!t||need.has(t))return null;
+   need.add(t);
+ }
+ // One fresh tally per traversal. Count each item at most once per term,
+ // before the intersection, even when a word occurs in both saved fields.
+ const summary=()=>terms.map(t=>({term:t.term,items:0,required:need.has(t)}));
+ const visible=t=>!need.size||need.has(t);
+ function find(row,fields,stats){
    const covered=new Set(),locations=[];
    for(const field of fields){
      const value=row[field];
@@ -25,13 +37,16 @@ export function finder(query,mode="phrase"){
        const m=t.first.exec(value);
        if(!m)continue;
        covered.add(t);
+       if(!visible(t))continue;
        width++;
        if(!first||m.index<first.start||m.index===first.start&&m[0].length>first.match.length)
          first={field,start:m.index,end:m.index+m[0].length,match:m[0]};
      }
      if(first)locations.push({width,first});
    }
+   if(stats)for(const t of covered)stats[t.index].items++;
    if(!locations.length)return null;
+   for(const t of need)if(!covered.has(t))return null;
    // Prefer the field that contains more distinct terms. Ties preserve
    // the app's usual order, for example the reply before the request.
    locations.sort((a,b)=>b.width-a.width);
@@ -42,6 +57,7 @@ export function finder(query,mode="phrase"){
    for(const field of record.fields){
      const offsets=new Map();
      for(const t of terms){
+       if(!visible(t))continue;
        for(const m of row[field].matchAll(t.all)){
          const old=offsets.get(m.index);
          if(!old||old.match.length<m[0].length)
@@ -52,7 +68,7 @@ export function finder(query,mode="phrase"){
    }
    return found;
  }
- return {find,occurrences,total:terms.length};
+ return {find,occurrences,summary,total:terms.length};
 }
 
 export const orderResults=(a,b)=>(b.record?.count||0)-(a.record?.count||0)||(b.at||0)-(a.at||0);

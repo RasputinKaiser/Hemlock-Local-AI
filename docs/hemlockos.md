@@ -39,7 +39,9 @@ Search follows the app size setting. **Ctrl++**, **Ctrl+−** and **Ctrl+0** wor
 
 **Phrase** keeps spaces and punctuation together. Press **Alt+W** or choose **Any term** to search for up to eight distinct space-separated terms in any order. An item with two of three terms ranks above one with a single term. The number shown is coverage of the query across that item. Terms match inside longer words. An approximate result does not establish an exact phrase.
 
-Use **↑** and **↓** to choose a result. **F3** and **Shift+F3** cycle forward and back within that item, including its title or the original request. The arrow buttons next to the match count do the same. **Enter** on the search field or result opens the selected occurrence. A new search starts in Phrase mode. Searches for text like `a{2}` treat the braces literally. The desk declines to recheck older brace searches that may have used a different match.
+When a common phrase crowds out a name, choose **Any term**. At narrow sizes, expand **Require terms**. Each term shows how many saved items contain it in the current scope. Select the name or press **Alt+1** through **Alt+8** to require the corresponding term. Select more terms to require all of them in the same item. A check mark shows each requirement. The counts still describe the full scope, including items the requirements hide. Toggle a term again to release it. Editing the search, changing the scope or switching modes clears the requirements.
+
+Use **↑** and **↓** to choose a result. **F3** and **Shift+F3** cycle forward and back within that item, including its title or the original request. When terms are required, only their occurrences are shown. The arrow buttons next to the match count do the same as F3 and Shift+F3. **Enter** on the search field or result opens the selected occurrence. A new search starts in Phrase mode. Searches for text like `a{2}` treat the braces literally. The desk declines to recheck older brace searches that may have used a different match.
 
 ### Find passages from a supplied collection
 
@@ -51,13 +53,15 @@ From `dream-chat`, pass a single UTF-8 JSON object on stdin to `node scripts/fin
 
 The example returns two occurrences, covering two of the three terms. Set `mode` to `phrase` for literal search. Queries are limited to 240 UTF-16 units. Supply one scope with newest records first for ties. Keep each identity unique.
 
+Term search returns `termItems` in query order. Each entry has `term`, `items` and `required`. Repetitions in one item only count once. To focus the example, add `"required":["Rockport"]` at the top level. You get one occurrence and `termsMatched` stays at two. Counts remain unchanged. A list with several terms keeps only items containing them all, including across fields. Optional terms still contribute to rank. Requirements must be distinct terms from this query, ignoring case. Remove the list for phrase search. A missing or misspelled item might be excluded by a requirement, so keep the original query for comparison.
+
 | Scope | Required fields per record | Maximum records |
 | --- | --- | --- |
 | `notes` | Positive integer `id`, `title`, `body` | 100 |
 | `threads` | String `id`, `task`, `output` (text or null) | 40 |
 | `files` | `name`, positive integer `version`, `text` | 100 |
 
-A successful result has schema `hemlock.find.v1` and up to 20 occurrences. Each has a source, field, zero-based UTF-16 `start`, exclusive `end`, original `match` and a short preview. Use the original field for verification. Positions coincide only once, keeping the longest match at a shared start. The field with more distinct terms comes first. Send the same request with `cursor` set to the previous `next` object to continue until `next` is null. A changed request requires starting over. Use only approved, shareable inputs and treat the output as untrusted text. This local check cannot establish anything about records omitted by the caller.
+A successful result has schema `hemlock.find.v1` and up to 20 occurrences. Each has a source, field, zero-based UTF-16 `start`, exclusive `end`, original `match` and a short preview. Use the original field for verification. Positions coincide only once, keeping the longest match at a shared start. The field with more distinct visible terms comes first. Send the same request with `cursor` set to the previous `next` object to continue until `next` is null. A changed request requires starting over. Use only approved, shareable inputs and treat the output as untrusted text. This local check cannot establish anything about records omitted by the caller.
 
 The whole request is limited to 256 KiB. Invalid inputs, duplicates or cursor failures return a JSON error and exit 2. No results is a valid outcome and exits 0.
 
