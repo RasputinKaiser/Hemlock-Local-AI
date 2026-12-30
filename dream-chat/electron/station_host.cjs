@@ -28,7 +28,7 @@ const need=(x,why)=>{if(!x)throw Error(why);};
 const safeText=(s,n)=>typeof s==="string"&&s.trim().length>0&&s.length<=n;
 const stage=(s)=>({phase:s.stage,agent:s.agent||null,case:s.case||null,index:s.index??null});
 const cleanT=t=>({id:t.id,thread:t.thread,parent:t.parent,agent:t.agent,task:t.task,mode:t.mode,output:t.output,phase:t.phase,
-  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,turns:t.turns,log:t.log,effects:t.effects,error:t.error,children:t.children,cooperation:t.cooperation});
+  ended:t.ended,sessions:t.sessions,studyProfile:t.studyProfile,fileProof:t.fileProof,fixture:t.fixture,turns:t.turns,log:t.log,effects:t.effects,error:t.error,children:t.children,cooperation:t.cooperation});
 const keepActive=t=>!terminal(t);
 const EXAMPLES={T8:"draft=G9 approved=H4",B6:"capacity=49 occupied=18",A4:"code=L6"};
 
@@ -225,7 +225,7 @@ class Station{
    }
    const event=s.events.at(-1);
    event.result={ok:result.ok,code:result.code};
-   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read"].includes(request.command);
+   const privateRead=(fileTools.handles(request.command)&&request.command!=="files.replace")||String(request.command).startsWith("model.")||["notebook.read","notebook.list","library.read","files.read","threads.read","threads.result"].includes(request.command);
    this.record(task?.agent||"You",event.command,result.ok?
      (privateRead?"Read completed":request.command==="notebook.add"?result.value.title:canonical(result.value)):result.code,result.code);
    if(s.events.length>100)s.events=s.events.slice(-100);
@@ -244,7 +244,10 @@ class Station{
      msgs=[{...msgs[0],content:msgs[0].content+note},...msgs.slice(1)];
    }
    incidents.validateDispatch(this,task);
-   if(this.provider)return this.provider(agent,msgs,limit,id);
+   if(this.provider){
+     if(task)task.fixture=true;
+     return this.provider(agent,msgs,limit,id);
+   }
    if(this.draining)need((await this.draining).ok,"Previous service release was not verified");
    const job=this.pool.jobs.get(id);
    need(job&&!terminal(job)&&!this.pool.blocked(job)&&this.enabled,"Agent unavailable");

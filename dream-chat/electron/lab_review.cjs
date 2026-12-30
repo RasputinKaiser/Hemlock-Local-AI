@@ -12,6 +12,7 @@ const incidents=require("./private_grants.cjs");
 const files=require("./file_tools.cjs");
 const mutable=new Set([stories.keep,"files.replace","model.branch","model.rollback","desktop.open","desktop.minimize","desktop.tile","desktop.pair","files.write","notebook.add","memory.pin","review.submit","physics.run"]);
 const purpose={
+ "threads.result":"Check task-local actions, selected-file pages, EDIT or KEEP label conflicts and call costs. Use an ID from threads.list. Missing evidence is unknown. No quality score.",
  "desktop.pair":"Ask to open two different apps together. Do not replace an active pair.",
  "desktop.inspect":"Inspect a window's current state.","desktop.tile":"Move the specified app only.",
  "notebook.add":"Append a new note with exact requested content.","library.read":"Look up a named record before using its data.",

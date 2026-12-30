@@ -1,5 +1,6 @@
 'use strict';
 // Interactive Windows tools only. They work on the versioned text store, never on OS paths.
+const proof=require('./file_proof.cjs');
 const {exact,digest}=require('./desktop_actions.cjs');
 const {allowedName,documentRequest}=require('./workspace_actions.cjs');
 const {changedSpan,replacement,findSpans}=require('../src/station/fileText.js');
@@ -73,7 +74,7 @@ function bind(h,x){
 }
 function attach(t,b){
   need(b&&Object.hasOwn(scopes,b.kind)&&!t.parent&&mine(t.permissions)&&t.permissions.length===1,'No saved file selected.');
-  selected.set(t,{...b});
+  selected.set(t,{...b});proof.begin(t,b);
 }
 function context(t){
   const f=selected.get(t);
@@ -89,6 +90,7 @@ function advanced(h,t){
   if(!has(t))return;
   const f=selected.get(t),d=findDoc(h,f);
   f.hash=signature(d);f.version=d.versions.length;f.edited=true;
+  proof.saved(t,f.version);
 }
 function search(h,v){
   if(!(exact(v,'query')||exact(v,'query','offset'))||typeof v.query!=='string'||!v.query.trim()||
@@ -237,6 +239,7 @@ function route(h,q,t){
   if(k==='files.read'||k==='files.revision'){
     const r=page(d,v,k==='files.revision');
     if(t&&k==='files.read'&&r.ok){
+      proof.returned(t,r);
       const pages=observed.get(t)||[];
       const hash=signature(d);
       pages.push({hash,from:r.value.offset,end:r.value.offset+r.value.text.length});

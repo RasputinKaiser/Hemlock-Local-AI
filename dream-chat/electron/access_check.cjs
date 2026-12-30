@@ -23,7 +23,8 @@ const name='ferry.md',original='The boat waited. The horn sounded. The horn soun
 const edited=original.replace('One lantern','A brass lantern');
 const pairs=process.argv.includes('--pairs');
 const changes=process.argv.includes('--changes');
-const steps=changes?require('./changes_check.cjs').script(name):[
+const results=process.argv.includes('--results');
+const steps=results?require('./result_check.cjs').script(name):changes?require('./changes_check.cjs').script(name):[
  {command:'files.locate',input:{name,version:1,query:'One lantern'}},
  {command:'files.read',input:{name,version:1}},
  {command:'files.replace',input:{name,base:1,find:'One lantern',replace:'A brass lantern'}},
@@ -110,6 +111,16 @@ async function main(){
    assert.ok(!state.backend&&!state.pool.snapshot().length&&!messages.length);
    await state.shutdown();win.destroy();
    console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'none',approvals,keyChords,tabEvents}));
+   return;
+ }
+ if(results){
+   await require('./result_check.cjs').exercise({open,insert,activate,key,js,tabTo,wait,elem,focus,ok,state,win,setting,delay,
+     name,original,steps,messages,poll});
+   assert.deepEqual(errors,[]);assert.equal(approvals,0);
+   assert.ok(!state.backend);
+   const versions=state.documents[0].versions.length;
+   await state.shutdown();win.destroy();
+   console.log(JSON.stringify({ok:true,checks,profile:'disposable',inference:false,agent:'scripted',versions,approvals,keyChords,tabEvents}));
    return;
  }
  if(changes){

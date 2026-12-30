@@ -139,6 +139,7 @@ test("one approved agent action opens both windows, exposes the real result, lea
  await s.command("decide",{ticket,allow:true});await s.pool.wait();
  assert.deepEqual(s.snapshot().pair,{apps:["artifact","notebook"],mode:"split"});
  assert.equal(calls.length,2);assert.match(calls[1].at(-1).content,/split/);
+ assert.deepEqual(s.pool.snapshot()[0].effects.map(e=>[e.command,e.target]),[["desktop.pair","Files + Notebook · split"]]);
  const view=s.action({command:"desktop.inspect",input:{app:"center"}},{agent:"liquid3",permissions:[]});
  assert.deepEqual(view.value.summary.pair,s.snapshot().pair);
  assert.equal(view.value.summary.focus,"artifact");assert.ok(!JSON.stringify(view).includes("before"));
