@@ -45,8 +45,9 @@ try{
      row.requests!==4||row.checks?.length!==5||!row.checks.includes('explicit partial context is bound to one reply'))throw Error('Incomplete reply workflow');
  }else if(flags[0]==='--lookup'){
    const row=lines[0];
-   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==2||
-     row.requests!==4||row.checks?.length!==7||!row.checks.includes('no lookup is visible in history'))throw Error('Incomplete Qwen lookup check');
+   if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==3||
+     row.requests!==6||row.checks?.length!==10||!row.checks.includes('no lookup is visible in history')||
+     !row.checks.includes('return to the same expanded thread at 200 percent'))throw Error('Incomplete Qwen lookup check');
  }else if(flags[0]==='--cycles'){
    const row=lines[0];
    if(lines.length!==1||!row.ok||row.inference!==false||row.agent!=='scripted'||row.profile!=='disposable'||row.authorizations!==1||

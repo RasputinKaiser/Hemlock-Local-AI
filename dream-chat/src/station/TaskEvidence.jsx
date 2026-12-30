@@ -9,6 +9,7 @@ import {checkedHit} from "./searchText.js";
 import {ReplyCheck} from "./ReplyCheck.jsx";
 import {repeatedAnswer} from "./replyText.js";
 import {Comparison,ReviewList,groups} from "./ReviewSet.jsx";
+import {SavedQuestions} from "./QuestionSet.jsx";
 import {AskQwen} from "./QwenLookup.jsx";
 import {ReadEvidence} from "./ReadEvidence.jsx";
 import "./evidence.css";
@@ -81,7 +82,7 @@ export function Evidence({r}){
  </div>;
 }
 
-function Record({t,r,open,req,Effects,inSet=false,hit}){
+function Record({t,r,open,req,Effects,inSet=false,hit,questions}){
  const [expanded,set]=useState(false);
  const row=useRef(null),anchor=useRef(null),visited=useRef(null),question=useRef(null);
  useLayoutEffect(()=>{
@@ -99,7 +100,8 @@ function Record({t,r,open,req,Effects,inSet=false,hit}){
    <summary>
      <ModelIcon id={t.agent}/>
      <span className="thread-title"><strong dir="auto">{label.slice(0,90)}{label.length>90?"…":""}</strong>
-       <small>{who} · {t.parent?"Subagent":t.mode==="direct"?"Direct review":t.mode==="chat"?"Chat":"Task"} · {shortDate(t.ended)} · {clock(t.ended)}</small></span>
+       <small>{r.lookup?.set&&"Question "+r.lookup.set.index+" of "+r.lookup.set.total+" · "}{who} · {t.parent?"Subagent":t.mode==="direct"?"Direct review":t.mode==="chat"?"Chat":"Task"} · {shortDate(t.ended)} · {clock(t.ended)}</small>
+       {inSet&&r.lookup?.set&&t.output&&<span dir="auto" className="set-snippet">{t.output}</span>}</span>
      <span className={r.flags.length?"thread-state caution":"thread-state"}>{status}</span>
      <Icon name="chevronRight" size={15}/>
    </summary>
@@ -108,6 +110,7 @@ function Record({t,r,open,req,Effects,inSet=false,hit}){
      {r.chatContext&&<small>Chat input · {{fresh:"Fresh context",previous:"One previous exchange",partial:"Previous question and partial reply"}[r.chatContext]}</small>}
      <Evidence r={r}/>
      <ReadEvidence {...{t,r,req,open}}/>
+     {r.lookup?.set&&!inSet&&questions&&<button className="question-link" onClick={e=>questions(t.lookupProof.set.id,e.currentTarget)}>View question set</button>}
      {!!t.effects?.some(e=>e.file)&&!t.fileProof&&<p className="quiet">This older task has no prompt coverage record.</p>}
      <Effects items={t.effects} open={open}/>
      {r.reading&&!inSet&&<button className="as-link" onClick={()=>open("threads",{reviews:r.reading.id})}>Compare review set</button>}
@@ -145,15 +148,19 @@ const filters={
 };
 export function History({s,open,req,Effects,jump,consumed}){
  const [setsOnly,toggle]=useState(false),[id,chooseSet]=useState(null);
+ const [questions,setQuestions]=useState(null);
  const returnTo=useRef(null),restoreFocus=useRef(false);
  useEffect(()=>{
    if(jump?.reviews){
-     toggle(true);chooseSet(jump.reviews);consumed(jump);
+     setQuestions(null);toggle(true);chooseSet(jump.reviews);consumed(jump);
    }
  },[jump,consumed]);
  useLayoutEffect(()=>{
-   if(!id&&restoreFocus.current){returnTo.current?.focus();restoreFocus.current=false}
- },[id]);
+   if(!id&&!questions&&restoreFocus.current){
+     const target=returnTo.current?.isConnected?returnTo.current:search.current;
+     target?.focus();restoreFocus.current=false;
+   }
+ },[id,questions]);
  const sets=groups(s);
  const back=()=>{restoreFocus.current=true;chooseSet(null);toggle(true)};
 
@@ -165,17 +172,20 @@ export function History({s,open,req,Effects,jump,consumed}){
    consumed(jump);
    const rows=s.archive.filter(t=>t.id===jump.record);
    const valid=rows.length===1&&jump.hit&&checkedHit(rows[0],jump.hit);
-   chooseSet(null);toggle(false);choose("all");select("all");
+   setQuestions(null);chooseSet(null);toggle(false);choose("all");select("all");
    setQuery(valid?jump.hit.match:"");mark(valid?jump:null);
    tell(valid?"":"This result is no longer in history. Search again.");
  },[jump,consumed,s.archive]);
+ const openQuestions=(key,button)=>{returnTo.current=button;setQuestions(key)};
  if(id)return <Comparison key={id} {...{id,sets,open,req,back,Record,Effects,s}}/>;
  const records=s.archive.map(t=>({t,r:taskOutcome(t)})).reverse();
  const term=query.toLowerCase().trim();
  const matched=records.filter(({t,r})=>(model==="all"||t.agent===model)&&filters[filter][1](t,r)&&
    [t.id,t.task,t.output,models[t.agent],t.error,r.failure?.code,reasonFor(r.failure?.code)?.title,...(t.effects||[]).map(e=>e.file)].some(v=>v?.toLowerCase().includes(term)));
  const filtered=filter!=="all"||term!==""||model!=="all";
- return <div className="page task-history">
+ return <>
+   {questions&&<SavedQuestions id={questions} back={()=>{restoreFocus.current=true;setQuestions(null)}} {...{Record,Effects,s,req,open}}/>}
+   <div className="page task-history" hidden={!!questions}>
    <div className="page-head"><h1>Threads</h1><div className="actions flex"><AskQwen s={s} open={open} source="readThreads"/><button onClick={()=>open("crew")}><Icon name="plus" size={15}/>New task</button></div></div>
    <div className="history-modes" role="group" aria-label="Thread view">
     <button aria-pressed={!setsOnly} onClick={()=>toggle(false)}>All threads</button>
@@ -194,8 +204,9 @@ export function History({s,open,req,Effects,jump,consumed}){
    </div>
    <p className="quiet" role="status">Showing {matched.length} of {records.length} · Up to 40 recent tasks and chats</p>
    {notice&&<p role="alert">{notice}</p>}
-   {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}} hit={place?.record===t.id?place.hit:null}/>)}
+   {matched.map(({t,r})=><Record key={t.id} {...{t,r,open,req,Effects}} questions={openQuestions} hit={place?.record===t.id?place.hit:null}/>)}
    {!matched.length&&(records.length?<p>No matching results. Try another filter or reset the search.</p>:<p>Finished tasks and chats appear here. Open Agents to follow active work.</p>)}
    </>}
- </div>;
+ </div>
+ </>;
 }

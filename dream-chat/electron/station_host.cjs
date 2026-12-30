@@ -13,6 +13,7 @@ const labDesk=require("./experiment.cjs");
 const {terminal}=require("./agent_pool.cjs");
 const fileTools=require("./file_tools.cjs");
 const reviewSet=require("./review_set.cjs");
+const lookupSet=require("./lookup_set.cjs");
 const direct=require("./direct_file.cjs");
 const chatContext=require("./chat_context.cjs");
 const quotes=require("./review_quotes.cjs");
@@ -130,7 +131,8 @@ class Station{
  captureResults(){
      for(const t of this.pool.snapshot()){
        if(terminal(t)&&!this.saved.has(t.id)){
-         if(t.reading)t.reading.quotes=quotes.summary(this,t);
+         lookupSet.release(t);
+       if(t.reading)t.reading.quotes=quotes.summary(this,t);
          this.saved.add(t.id);this.archive.push(cleanT(t));this.archive=this.archive.slice(-40);
          this.record(t.agent,"task."+t.phase,t.task,t.phase);
        }
@@ -203,7 +205,7 @@ class Station{
    const s=this.data;
    const previous={docs:this.documents.length,tail:this.documents.map(d=>d.versions.length),pinned:this.pinned.length,
      reviewed:this.reviewed.length,notes:s.notes.length,experiments:s.experiments.length};
-   const result=interact(this,request,task);
+   const result=interact(lookupSet.view(this,task),request,task);
    if(result.ok&&["files.write","files.replace",stories.keep,"notebook.add","physics.run","memory.pin","review.submit"].includes(request.command)){
      try{this.save();}
      catch{
@@ -331,6 +333,8 @@ class Station{
    // two paths accept it, and both validate exact fields and text bounds.
    const carryingText=op==="draft"||op==="tool"&&x?.command==="files.write";
    need(typeof op==="string"&&x&&typeof x==="object"&&JSON.stringify(x).length<(carryingText?76000:15000),"Bad workspace request");
+   if(op==="lookup-set")return lookupSet.start(this,x);
+   if(op==="stop-lookups")return lookupSet.stop(this,x);
    if(op==="review-set")return reviewSet.start(this,x);
    if(op==="review-source")return quotes.inspect(this,x);
    if(op==="lookup-source")return lookup.inspect(this,x);

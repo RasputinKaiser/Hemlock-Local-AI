@@ -28,14 +28,25 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
  const {unit,title,scope,hint}=sources[source],notes=source==="readNotes";
  const count=notes?s.notes.length:s.archive.length;
  const description=useId(),sending=useRef(false);
- const task=form.question,blocked=busy||full||!task.trim()||!count||s.mode==="panel"||!hasQwen(s);
+ const questions=form.questions;
+ const multiple=questions.length>1;
+ const duplicate=new Set(questions.map(q=>q.trim()).filter(Boolean)).size!==questions.filter(q=>q.trim()).length;
+ const active=multiple&&(s.mode!=="idle"||s.agentPool.some(t=>!["complete","failed","cancelled"].includes(t.phase)));
+ const blocked=busy||full||active||duplicate||questions.some(q=>!q.trim())||!count||s.mode==="panel"||!hasQwen(s);
+ const fields=useRef([]);
+ const set=(arr,index)=>{
+   setForm({...form,questions:arr});
+   if(index!==undefined)requestAnimationFrame(()=>fields.current[index]?.focus());
+ };
+ const remove=index=>set(questions.filter((_,i)=>index!==i),Math.min(index,questions.length-2));
  async function submit(e){
    e.preventDefault();
    if(blocked||sending.current)return;
    sending.current=true;
    setBusy(true);
    try{
-     const id=await req("start",{mode:"agent",task,agent:"qwen4",permissions:[source],lookupGuide:true,
+     const id=multiple?await req("lookup-set",{questions,source,pauseReads:form.watch}):
+       await req("start",{mode:"agent",task:questions[0],agent:"qwen4",permissions:[source],lookupGuide:true,
        studyProfile:true,...(form.watch?{pauseReads:true}:{})});
      if(id)sent(id,source,form);
      else input.current?.focus();
@@ -45,29 +56,42 @@ export function LookupComposer({source,form,setForm,input,busy,setBusy,s,req,ope
    <div className="section-line lookup-title"><div><ModelIcon id="qwen4"/><strong>Qwen · {title}</strong></div>
      <small>{count} {unit}{count===1?"":"s"} · Read only</small></div>
    <p id={description}>{scope} Workspace summaries are also available. No edits or subagents.</p>
-   <textarea ref={input} key={source} aria-label={"Question about "+title.toLowerCase()} aria-describedby={description}
-     aria-keyshortcuts="Control+Enter" readOnly={busy} rows={3} maxLength={1200} dir="auto" placeholder={hint}
-     value={task} onChange={e=>setForm({...form,question:e.target.value})} onKeyDown={e=>{
+   {multiple&&<p className="question-policy" role="status">These questions use the same saved {unit}s at approval. Each starts fresh. Their replies stay out of one another’s searches. Qwen can share one load.</p>}
+   {questions.map((value,i)=><div key={source+i} className="lookup-question">
+     {multiple&&<div className="section-line"><label htmlFor={description+"-"+i}>Question {i+1}</label>
+       <button type="button" className="as-link" onClick={()=>remove(i)} disabled={busy}
+         aria-label={"Remove question "+(i+1)}>Remove</button></div>}
+     <textarea ref={el=>{fields.current[i]=el;if(i===0)input.current=el}} id={description+"-"+i}
+       aria-label={"Question "+(multiple?(i+1)+" ":"")+"about "+title.toLowerCase()} aria-describedby={description}
+       aria-keyshortcuts="Control+Enter" readOnly={busy} rows={multiple?2:3} maxLength={1200} dir="auto" placeholder={hint}
+       value={value} onChange={e=>set(questions.map((v,j)=>j===i?e.target.value:v))} onKeyDown={e=>{
        if(e.key==="Enter"&&e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey&&!e.nativeEvent.isComposing){
          e.preventDefault();if(!blocked)e.currentTarget.form.requestSubmit();
        }
      }}/>
-   <div className="lookup-hint">
-     <small>Experimental · Qwen decides whether to search. Check the read record before relying on its reply.</small>
+   </div>)}
+   {duplicate&&<p role="alert">Use a different question in each box.</p>}
+   <div className="section-line question-add">
+     {questions.length<3?<button type="button" className="add-question" disabled={busy} onClick={()=>set([...questions,""],questions.length)}>
+       <Icon name="plus" size={14}/>Add question</button>:<small>Three questions selected</small>}
      <button type="button" className="as-link" aria-haspopup="dialog" onClick={()=>open(notes?"notebook":"threads",{findSaved:true})}>
        Find {notes?"a note":"a thread"} yourself</button>
+   </div>
+   <div className="lookup-hint">
+     <small>Experimental · Qwen decides whether to search. Check the read record before relying on its reply.</small>
    </div>
    <div className="response-option">
      <label><input type="checkbox" name="lookupPause" disabled={busy} checked={form.watch}
        onChange={e=>setForm({...form,watch:e.target.checked})}/>Pause on repeated reads</label>
-     <small>Pause once after the same read or pair of reads returns identical results three times.</small>
+     <small>Pause once {multiple?"per question ":""}after the same read or pair of reads returns identical results three times.</small>
    </div>
    {!count&&<p role="status">No saved {unit}s yet. {notes?"Save a note":"Finish a task or chat"} before asking Qwen.</p>}
-   {full&&<p role="status">Three tasks are active. Wait for one to finish before starting a lookup.</p>}
+   {active&&<p role="status">Wait for local tasks to finish before starting a question set.</p>}
+   {full&&!multiple&&<p role="status">Three tasks are active. Wait for one to finish before starting a lookup.</p>}
    <div className="section-line">
      <small>JSON study settings · 128 tokens per call · Local GPU</small>
      <button type="submit" className="primary start-lookup" disabled={blocked} aria-haspopup="dialog"
-       title="Review access · Ctrl + Enter from the question">{busy?"Waiting…":"Review and start"}<Icon name="send" size={15}/></button>
+       title="Review access · Ctrl + Enter from the question">{busy?"Waiting…":multiple?"Review "+questions.length+" questions":"Review and start"}<Icon name="send" size={15}/></button>
    </div>
  </form>;
 }
