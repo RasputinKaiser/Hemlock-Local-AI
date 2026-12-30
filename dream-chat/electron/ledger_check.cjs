@@ -1,0 +1,45 @@
+'use strict'
+// Local CPU smoke for the two prepared inputs. access_check refuses a real checkout.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const assert=require('node:assert/strict')
+
+module.exports=async function({open,press,activate,js,wait,elem,focus,ok,state,win,setting,delay}){
+  const current=selector=>wait(focus+'==='+elem(selector),'focus on '+selector)
+  await open('Model Lab','weights')
+  await press('Check row ledger')
+  await current('.ml-create')
+  assert.equal(await js(elem('.ml-info code')+'.textContent.length'),64)
+  await press('Start a new trial here')
+  await current('.ml-picker select')
+  await wait(elem('.ml-runline')+'.dataset.active==="base"','original is active')
+  assert.match(await js(elem('.ml-runline')+'.innerText'),/12 of 12/)
+  ok('pinned ledger and isolated row trial received keyboard focus')
+  await press('Write & test copy')
+  await wait(elem('.ml-runline')+'.dataset.view!=="base"','fixed-input preview')
+  await current('.ml-picker select')
+  assert.equal(await js(elem('.ml-runline')+'.dataset.active'),'base')
+  assert.match(await js(elem('.ml-native h2')+'.innerText'),/target/)
+  assert.deepEqual(await js('Array.from(document.querySelectorAll(".ml-compare strong"),x=>x.textContent.trim())'),
+    ['2 / 16','3 / 16','3 / 16'])
+  ok('default target preview and matching recorded first tokens')
+  await activate('.ml-row-record summary')
+  const [file,expected]=await js('Array.from(document.querySelectorAll(".ml-row-record input"),x=>x.readOnly&&x.value)')
+  assert.match(file,/^local-model-lab\/trials\/[a-f0-9]{24}\/[a-f0-9]{24}\.f16$/)
+  const rows=fs.readFileSync(path.resolve(__dirname,'../..',file))
+  assert.equal(rows.length,8192)
+  const h=crypto.createHash('sha256')
+  for(const [i,id] of [576,2932].entries()){
+    const raw=Buffer.alloc(4)
+    raw.writeUInt32LE(id)
+    h.update(raw).update(rows.subarray(i*4096,i*4096+4096))
+  }
+  assert.equal(expected,h.digest('hex'))
+  ok('candidate identity agrees with row bytes')
+  await press('Inspect token competition')
+  await wait('document.querySelectorAll(".ml-xray tbody tr").length===16','token competition')
+  await setting('contrast',true);await setting('scale',200)
+  win.setContentSize(400,620);await delay(265)
+  assert.ok(await js('(()=>{const e=document.querySelector(".is-active .window-body");return e.clientWidth>0&&e.clientWidth+1>=e.scrollWidth})()'))
+  assert.equal(state.pool.jobs.size,0)
+  ok('narrow token results with no model call')
+}

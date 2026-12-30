@@ -1,11 +1,13 @@
-import React,{useState,useRef} from "react";
+import React,{useState,useRef,useLayoutEffect} from "react";
 import {ModelIcon} from "./Kit.jsx";
 import "./model_lab.css";
-import {SelectionEntry,DraftReview} from "./DraftReview.jsx";
-import {Workshop,WorkshopEntry} from "./Workshop.jsx";
-import {Incident,IncidentEntry} from "./Incident.jsx";
+import {EditComparison} from "./EditComparison.jsx";
+import {LabShelf} from "./LabShelf.jsx";
+import {DraftReview} from "./DraftReview.jsx";
+import {Workshop} from "./Workshop.jsx";
+import {Incident} from "./Incident.jsx";
 import {WritingReview} from "./WritingReview.jsx";
-import {EnvelopeEntry,EnvelopeReview} from "./EnvelopeReview.jsx";
+import {EnvelopeReview} from "./EnvelopeReview.jsx";
 import {RepairClinic} from "./RepairClinic.jsx";
 import {VectorPractice} from "./VectorPractice.jsx";
 
@@ -18,18 +20,51 @@ function Outcomes({label,m}){
  <p>{m.eosCount} early ends · {m.advanceWins+m.retainWins}/16 restricted</p></section>;
 }
 export function ModelLab({s,req,open}){
- const [practice,setPractice]=useState(false);
- const [book,setBook]=useState(false),[choose,showChoice]=useState(false);
- const [envelope,setEnvelope]=useState(false);
- const [incident,showIncident]=useState(false);
- const [writing,setWriting]=useState(false);
- const [clinic,setClinic]=useState(false);
+ const [screen,show]=useState("home"),[query,search]=useState("");
+ const returnTo=useRef(null),home=useRef(null);
+ useLayoutEffect(()=>{
+    if(s.focus!=="weights"||screen!=="home")return;
+    const key=e=>{
+      if(e.defaultPrevented||e.isComposing||e.shiftKey||e.altKey||!(e.ctrlKey||e.metaKey)||
+        e.key.toLowerCase()!=="f"||document.querySelector(".shade,.menu-back")||!home.current?.closest(".is-active"))return;
+      const field=home.current.querySelector(".ml-filter input");
+      if(field){e.preventDefault();field.focus();field.select();}
+    };
+    window.addEventListener("keydown",key);
+    return()=>window.removeEventListener("keydown",key);
+ },[screen,s.focus]);
+ const go=name=>e=>{
+   const button=e.currentTarget,area=button.closest(".window-body");
+   returnTo.current={selector:"."+button.classList[0],position:area?.scrollTop||0};
+   show(name);
+ };
+ const back=()=>show("home");
+ useLayoutEffect(()=>{
+   const pane=home.current?.closest(".window-body");
+   if(!pane||!returnTo.current)return;
+   const {selector,position}=returnTo.current;
+   returnTo.current=null;
+   pane.scrollTop=position;
+   const target=home.current.querySelector(selector);
+   target?.focus({preventScroll:true});target?.scrollIntoView({block:"nearest"});
+ },[screen]);
  const [meta,setMeta]=useState(null),[trial,setTrial]=useState(""),[draft,setDraft]=useState(""),[state,setState]=useState(null);
  const [current,setCurrent]=useState("base"),[analysis,setAnalysis]=useState(null),[actual,setActual]=useState(null),[parent,setParent]=useState(null);
  const [widget,setWidget]=useState(false),[intent,setIntent]=useState("Advance the scene while keeping intentional refrains.");
  const [strategy,setStrategy]=useState("target"),[strength,setStrength]=useState(1),[caseId,setCaseId]=useState("m4-1-advance");
  const [prediction,setPrediction]=useState([6,6]),[texts,setTexts]=useState(null),[busy,setBusy]=useState(false);
- const chain=useRef(0);
+ const chain=useRef(0),destination=useRef(null);
+ useLayoutEffect(()=>{
+    if(busy||!destination.current)return;
+    const selector=destination.current;
+    destination.current=null;
+    if(s.focus!=="weights"||screen!=="home"||document.querySelector(".shade,.menu-back"))return;
+    const control=home.current?.querySelector(selector);
+    if(control){
+      control.focus({preventScroll:true});
+      control.scrollIntoView({block:"center",inline:"nearest"});
+    }
+ },[busy,s.focus,screen]);
  const [telemetry,setTelemetry]=useState(null);
  const [goal,setGoal]=useState("all"),[depth,setDepth]=useState(2);
  const [opportunity,setOpportunity]=useState(null),[divergence,setDivergence]=useState(null);
@@ -45,6 +80,7 @@ export function ModelLab({s,req,open}){
       typeof value.parentSha256==="string"&&/^[a-f0-9]{64}$/i.test(value.parentSha256);
     setInspection(valid?"ready":"unavailable");
     setMeta(valid?value:null);setWidget(valid);
+    destination.current=valid?".ml-info .ml-create":".ml-ledger button";
  });
  async function view(t,id){
     const stamp=++chain.current;
@@ -55,7 +91,9 @@ export function ModelLab({s,req,open}){
     const base=candidate==="base"?pilot:await call("evidence",{trial:t,id:"base"});
     if(!observed||!pilot||!base||stamp!==chain.current)return;
     setDivergence(null);setOpportunity(null);setTelemetry(null);setTrial(t);setState(detail);setCurrent(candidate);setAnalysis(observed);setActual(pilot);setParent(base);setTexts(null);
-    const first=observed.rows.find(x=>!x.correct)||observed.rows[0];setCaseId(first.id);
+    const first=observed.rows.find(x=>!x.fullCorrect)||observed.rows[0];
+    setCaseId(first.id);
+    destination.current=".ml-picker select";
  }
  async function run(fn){if(busy)return;setBusy(true);try{await fn();}finally{setBusy(false);}}
  const create=()=>run(async()=>{const t=await call("begin");if(t)await view(t.trial);});
@@ -81,50 +119,39 @@ export function ModelLab({s,req,open}){
  const columns=analysis?.rows||[];
  const origin=state?.candidates.find(c=>c.id===state.active);
  const trialAvailable=trial&&state&&analysis;
- if(incident)return <Incident s={s} req={req} back={()=>showIncident(false)}/>;
- if(choose)return <DraftReview s={s} req={req} back={()=>showChoice(false)}/>;
- if(book)return <Workshop req={req} back={()=>setBook(false)}/>;
- if(clinic)return <RepairClinic operatorReady={s.operatorReady} initial={clinic} req={req} back={()=>setClinic(false)}/>;
- if(envelope)return <EnvelopeReview req={req} back={()=>setEnvelope(false)}/>;
- if(writing)return <WritingReview req={req} back={()=>setWriting(false)}/>;
- if(practice)return <VectorPractice s={s} req={req} back={()=>setPractice(false)}/>;
- return <div className="page model-lab" aria-busy={busy}>
-   <div className="section-line"><span className="micro">Local experiments · Maple Preview</span>
-    <div className="actions"><button className="open-practice" disabled={busy} onClick={()=>setPractice(true)}>Vector practice</button>
-    <button className="as-link" onClick={()=>open("crew")}>Agents ↗</button></div></div>
-   <div className="page-head op-heading"><h1>Model Lab</h1><div className="actions">
-       {meta?<button disabled={busy} className="begin-trial" onClick={create}>New row trial</button>:
-         <button disabled={busy} className="begin-inspection" onClick={inspect}>{inspection==="loading"?"Checking…":"Check ledger for row trials"}</button>}
-       <button disabled={busy} className="primary open-experiment" onClick={()=>setClinic("request")}>Prepare blind request</button>
-     </div></div>
-   <IncidentEntry disabled={busy} onClick={()=>showIncident(true)}/>
-   <SelectionEntry disabled={busy} onClick={()=>showChoice(true)}/>
-   <WorkshopEntry disabled={busy} onClick={()=>setBook(true)}/>
-   <EnvelopeEntry disabled={busy} onClick={()=>setEnvelope(true)}/>
-   <small style={{display:"block",marginTop:16}}>{s.operatorReady?"The Windows operator asks for approval before Maple or Qwen can run.":"Explore the recorded studies or prepare a blind request here. Running it requires the separate Windows operator."}</small>
-   <section className="rc-tools" aria-label="Writing and repair">
-     <button className="open-inbox" onClick={()=>setClinic("inbox")} disabled={busy}>
-       <b>Review inbox</b><span>Check an exported report</span>
-     </button>
-     <button className="open-clinic" onClick={()=>setClinic("results")} disabled={busy}>
-       <b>Repair study</b><span>Pinned Qwen study and requests</span>
-     </button>
-     <button className="open-writing" onClick={()=>setWriting(true)} disabled={busy}>
-       <b>Compare writing</b><span>Check eight recorded passages</span>
-     </button>
-     <button className="open-inspector" onClick={()=>req("writing-inspector")} disabled={busy}>
-       <b>Writing inspector</b><span>Paste and compare your own text</span>
-     </button>
-   </section>
-   <div className="ml-meta"><ModelIcon id="maple"/><div><b>Maple · FP16 output head</b>
-    <p role="status">{meta?"Two editable rows · 2,048 values each · Original remains pinned":
+ if(screen==="compare")return <EditComparison {...{req,s,open,back}}/>;
+ if(screen==="draft")return <Incident {...{s,req,back}}/>;
+ if(screen==="choice")return <DraftReview {...{s,req,back}}/>;
+ if(screen==="book")return <Workshop {...{req,back}}/>;
+ if(["request","inbox","results"].includes(screen))return <RepairClinic operatorReady={s.operatorReady} initial={screen} req={req} back={back}/>;
+ if(screen==="envelope")return <EnvelopeReview {...{req,back}}/>;
+ if(screen==="writing")return <WritingReview {...{req,back}}/>;
+ if(screen==="practice")return <VectorPractice {...{s,req,back}}/>;
+ return <div className="page model-lab" aria-busy={busy} ref={home}>
+   <div className="section-line">
+    <span className="micro">Local experiments · Maple Preview</span>
+    <button className="as-link" onClick={()=>open("crew")}>Agents ↗</button>
+   </div>
+   <div className="page-head ml-home-head">
+    <h1>Model Lab</h1>
+    <div className="actions">
+     <button className="open-practice" disabled={busy} onClick={go("practice")}>Vector practice</button>
+     {meta?<button disabled={busy} className="begin-trial" onClick={create}>New row trial</button>:
+       <button disabled={busy} className="begin-inspection" onClick={inspect}>{inspection==="loading"?"Checking…":"Check row ledger"}</button>}
+     <button disabled={busy} className="open-experiment primary" onClick={go("request")}>Prepare blind request</button>
+    </div>
+   </div>
+   <LabShelf {...{go,busy,query,search}} operator={s.operatorReady} inspector={()=>req("writing-inspector")}/>
+   <div className="ml-meta ml-ledger"><ModelIcon id="maple"/><div><b>Maple · FP16 output head</b>
+    <p id="ml-ledger-status" role="status">{meta?"Two editable rows · 2,048 values each · Original remains pinned":
       inspection==="loading"?"Checking local model ledger…":inspection==="unavailable"?
       "Ledger unavailable. Check the local Python runtime and pinned package. Draft review still works.":
       "The optional ledger uses local Python. Draft review works without it."}</p></div>
-    <button className="as-link" disabled={busy} onClick={meta?()=>setWidget(!widget):inspect}>{meta?(widget?"Hide":"Inspect"):inspection==="unavailable"?"Retry":"Inspect ledger"}</button></div>
+    <button className="as-link" disabled={busy} aria-describedby="ml-ledger-status" aria-expanded={widget} onClick={meta?()=>setWidget(!widget):inspect}>{meta?(widget?"Hide":"Inspect"):inspection==="unavailable"?"Retry":"Inspect ledger"}</button></div>
    {widget&&meta&&<section className="ml-info"><b>{meta.weight} · {meta.shape.join(" × ")}</b>
     <p>{meta.preserved} are read-only. Liquid 3 and Qwen edits are unavailable here.</p>
-    <code>{meta.parentSha256}</code><p>Change up to two FP16 rows per branch. Evaluate fixed prefixes with the full vocabulary. A matching native run is needed to show observed outputs.</p></section>}
+    <code>{meta.parentSha256}</code><p id="ml-create-limit">Each trial has 12 edits. Compare up to two changed FP16 rows per branch using fixed inputs. A matching model run is needed to check actual writing.</p>
+    <button disabled={busy} className="ml-create" aria-describedby="ml-create-limit" onClick={create}>Start a new trial here</button></section>}
    {fresh&&fresh!==trial&&<button className="open-recent-model" disabled={busy} onClick={()=>run(()=>view(fresh))}>Open latest activity · {cut(fresh)}</button>}
    <details className="ml-load"><summary>Open a local agent trial</summary>
     <label>Trial ID<input type="text" value={draft} placeholder="24-character ID" onChange={e=>setDraft(e.target.value.trim())}/></label>
@@ -134,18 +161,24 @@ export function ModelLab({s,req,open}){
      <p>Check the next token against all 151,936 options. Then compare actual writing where the exact edit has been run.</p>
      <p>These are local trial copies. No training or deployment occurs here.</p></section>:<>
    <div className="section-line"><code title={trial}>{trial}</code><button className="as-link" disabled={busy} onClick={()=>run(()=>view(trial))}>Refresh</button></div>
-   <div className="ml-picker"><label>Review branch<select value={current} disabled={busy} onChange={e=>{const v=e.target.value;run(()=>view(trial,v));}}>
+   <div className="ml-picker"><label>Review branch<select aria-describedby="ml-active" value={current} disabled={busy} onChange={e=>{const v=e.target.value;run(()=>view(trial,v));}}>
      <option value="base">Original</option>{state.candidates.filter(x=>x.tested).map(c=><option key={c.id} value={c.id}>{option(c)}</option>)}</select></label>
      <button className="switch-branch" disabled={busy||current===state.active} onClick={use}>Set active</button>
      <button className="rollback" disabled={busy||!state.undoDepth} onClick={undo}>Undo</button>
    </div>
-   <div className="ml-runline" data-active={state.active} data-view={current}><b>Active · {cut(state.active)}</b><span>{state.budget} of 12 edits left</span></div>
+   <div className="ml-runline" id="ml-active" role="status" data-active={state.active} data-view={current}><b>Active · {cut(state.active)}</b><span>{state.budget} of 12 edits left</span></div>
    <div className="ml-compare"><Outcomes label="Original · native" m={parent?.nativeMetrics}/>
     <Outcomes label="Preview · fixed inputs" m={analysis.metrics}/>
     <Outcomes label="Matching native run" m={actual?.nativeMetrics}/></div>
    {candidate&&<p className="ml-purpose"><b>{candidate.intent||"No intent recorded"}</b>
      {candidate.prediction&&<> Expected {candidate.prediction.advanceWins}/8 advances and {candidate.prediction.retainWins}/8 refrains. </>}
      Preview gives {analysis.metrics.advanceWins}/8 and {analysis.metrics.retainWins}/8 in the restricted comparison.</p>}
+   {candidate?.tested&&<details className="ml-row-record">
+     <summary>Private archive details</summary>
+     <p>For the offline lab:rows tool, pair these identifiers with the original Maple model. Keep the row file private. This preview does not install an edit.</p>
+     <label>Trial row file, relative to the repository<input readOnly value={"local-model-lab/trials/"+trial+"/"+current+".f16"} onFocus={e=>e.target.select()}/></label>
+     <label>Candidate SHA-256<input readOnly value={candidate.candidateSha256} onFocus={e=>e.target.select()}/></label>
+   </details>}
    <p className="quiet">The restricted check compares two next tokens. A model can prefer the right one and still end its response.</p>
 
    <section className="ml-search">
@@ -183,7 +216,7 @@ export function ModelLab({s,req,open}){
    <section className="ml-xray"><button disabled={busy} onClick={()=>run(async()=>setTelemetry(await call("xray",{trial,id:current})))}>Inspect token competition</button>
      {telemetry&&<div><p><b>Fixed deficits {telemetry.blocked.length}</b> · Gains {telemetry.gained.length} · Regressions {telemetry.lost.length} vs parent</p>
        <p>Two choices can hide {telemetry.pairOnly.length} full-vocabulary misses. A fixed deficit means this edit cannot fix the case.</p>
-       <div className="ml-scroll"><table><thead><tr>{["Case","Expected","Preview","Native","Fixed deficit","Margin shift"].map(x=><th key={x}>{x}</th>)}</tr></thead>
+       <div className="ml-scroll" role="region" aria-label="Token competition" tabIndex={0}><table aria-label="Fixed inputs and competing tokens"><thead><tr>{["Case","Expected","Preview","Native","Fixed deficit","Margin shift"].map(x=><th key={x}>{x}</th>)}</tr></thead>
        <tbody>{telemetry.rows.map(x=><tr key={x[0]}>{[0,1,3,10,9,6].map(j=><td key={j}>{x[j]===151645?"Stop":x[j]??"—"}</td>)}</tr>)}</tbody></table></div>
      </div>}
    </section>
@@ -192,7 +225,7 @@ export function ModelLab({s,req,open}){
     {columns.map(x=><button disabled={busy} key={x.id} onClick={()=>{setCaseId(x.id);setStrategy("case");}}>
       <span><b>{x.id}</b> {x.repeat}</span><span>{x.fullCorrect?"Hit":x.first===151645?"Ended":"Miss"} · {x.margin.toFixed(2)} · {x.pairedCosine.toFixed(4)}</span></button>)}
    </details>
-   {actual?.measured?<section className="ml-native"><h3>Native writing · {actual.measuredArm}</h3><p>{actual.regime}{actual.measuredAt?' · '+actual.measuredAt.slice(0,19).replace('T',' ')+' UTC':''}</p>
+   {actual?.measured?<section className="ml-native"><h2>Native writing · {actual.measuredArm}</h2><p>{actual.regime}{actual.measuredAt?' · '+actual.measuredAt.slice(0,19).replace('T',' ')+' UTC':''}</p>
     <div className="actions">{actual.prose.map(x=><button key={x.id} disabled={busy} onClick={()=>run(()=>prose(x.id))}>{x.id} · {x.stop==="eos"?"stopped":"limit"}</button>)}</div>
     {divergence&&<div className="ml-divergence" aria-live="polite" data-kind={divergence.kind}>
       <b>{divergence.kind==="same"?"All "+divergence.sharedTokens+" generated tokens match":

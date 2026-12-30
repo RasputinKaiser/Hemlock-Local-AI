@@ -69,8 +69,14 @@ test("Every app is discoverable and the real workspace sees model window actions
  assert.equal(call(h,"desktop.open",{app:"chat"},[]).code,"PERMISSION_DENIED");
  assert.equal(call(h,"shell.exec",{},grants).code,"NOT_ALLOWED");
  const root={id:"lead",root:"lead"},child={id:"review",root:"lead",parent:"lead"};
- assert.ok(Object.keys(ACTIONS).every(k=>permitted(k,grants,root)));
- assert.deepEqual(Object.keys(ACTIONS).filter(k=>!permitted(k,grants)).sort(),["experiment.methods","experiment.propose"]);
+ const exclusive=["model.editEffects","model.editText"];
+ assert.deepEqual(Object.keys(ACTIONS).filter(k=>!permitted(k,grants,root)).sort(),exclusive);
+ assert.deepEqual(Object.keys(ACTIONS).filter(k=>!permitted(k,grants)).sort(),["experiment.methods","experiment.propose",...exclusive]);
+ for(const k of exclusive){
+   assert.equal(permitted(k,["readEditStudy"],root),true);
+   assert.equal(permitted(k,["readEditStudy"],child),false);
+   assert.equal(permitted(k,[...grants,"readEditStudy"],root),false);
+ }
  for(const k of ["experiment.methods","experiment.propose"])assert.equal(permitted(k,grants,child),false);
  assert.deepEqual(call(h,"plugins.list").value.map(p=>p.id),Object.keys(PLUGINS));
 });
@@ -118,4 +124,43 @@ test("No backend behind a scripted adapter, user denial leaves jobs untouched, n
  assert.equal(call(h,"training.status").code,"NO_SNAPSHOT");
  await h.command("training");
  assert.ok(call(h,"training.status").ok);
+});
+
+test("A comparison on the desktop opens a fresh recording-only station task",async t=>{
+ const queue=[
+   {command:"model.editEffects",input:{left:"base",right:"qwen-half",view:"overview"}},
+   {command:"model.editText",input:{arm:"qwen-half",case:"oar",offset:0}},
+   {final:"The recording has fourteen words."}
+ ];
+ const seen=[],confirmations=[];
+ const h=await isolated(t,{provider:async(agent,msgs)=>{
+   seen.push(structuredClone(msgs));
+   return {text:JSON.stringify(queue.shift()),outputTokens:24,promptTokens:108,finish:"stop"};
+ },confirm:async(_,detail)=>{confirmations.push(detail);return true}});
+ h.catalog=h.catalog.map(m=>({...m,staged:true}));
+ assert.ok(write(h,0,"Private canary 8293","private.md").ok);
+ await h.command("suggest",{source:"edit-study",left:"base",right:"qwen-half",case:"oar"});
+ const {task,permissions}=h.snapshot().suggestion;
+ const spec={mode:"agent",agent:"qwen4",task,permissions,studyProfile:false};
+ assert.match(task,/qwen-half/);
+ assert.deepEqual(permissions,["readEditStudy"]);
+ await assert.rejects(h.command("start",{...spec,permissions:[...permissions,"readFiles"]}));
+ await assert.rejects(h.command("start",{...spec,continueId:"another"}));
+ const id=await h.command("start",spec);
+ await h.pool.wait();
+ const job=h.pool.jobs.get(id);
+ assert.equal(job.phase,"complete");
+ assert.equal(job.children.length,0);
+ assert.deepEqual(job.sources.map(s=>s.ok),[true,true]);
+ assert.equal(job.effects.length,0);
+ assert.equal(queue.length,0);
+ assert.equal(confirmations.length,1);
+ assert.match(confirmations[0],/Recorded Maple studies only/);
+ assert.match(JSON.stringify(seen.at(-1)),/She let go/);
+ assert.doesNotMatch(JSON.stringify(seen),/Private canary|private\.md|files\.list|files\.read|model\.begin/);
+ assert.equal(h.action({command:"files.read",input:{name:"private.md",version:1}},job).code,"PERMISSION_DENIED");
+ assert.equal(h.action({command:"model.begin",input:{}},job).code,"PERMISSION_DENIED");
+ assert.equal(h.documents.length,1);
+ assert.equal(h.pool.jobs.size,1);
+ assert.equal(h.backend,null);
 });

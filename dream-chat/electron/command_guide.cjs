@@ -2,7 +2,7 @@
 // A guide to ordinary interactive tasks. Calculate access with the same
 // resolver as the live pool. This never creates a task, runs a tool or
 // binds a private grant. Tool-specific preconditions still apply.
-const {ACTIONS,PLUGIN_FOR,grants,permitted,writes}=require('./lab_workspace.cjs');
+const {ACTIONS,PLUGIN_FOR,grants,studyGrant,permitted,writes}=require('./lab_workspace.cjs');
 const {mutable,signature}=require('./lab_review.cjs');
 const {exact}=require('./desktop_actions.cjs');
 const root={id:'guide',root:'guide',parent:null};
@@ -15,6 +15,7 @@ function* grantsOfSize(n,start=0,picked=[]){
  for(let i=start;i<=grants.length-n;i++)yield* grantsOfSize(n-1,i+1,picked.concat(grants[i]));
 }
 const samples={
+ 'model.editEffects':'Compare recorded Maple runs with model.editEffects using left base, right target and view overview. Check view stories. Report how first-token scores differ from whole drafts. Leave all trials alone.',
  'desktop.list':'List open workspace apps with desktop.list. Summarize which are minimized. Leave the layout unchanged.',
  'plugins.list':'Use plugins.list to identify enabled and disabled local plugins and report what is available.',
  'lab.summary':'Read lab.summary and summarize the recorded tests and any missing evidence. Do not claim new measurements.',
@@ -27,7 +28,7 @@ const samples={
 let registry;
 function guide(){
  if(registry)return registry;
- const candidates=[0,1,2,3].flatMap(n=>[...grantsOfSize(n)]);
+ const candidates=[0,1,2,3].flatMap(n=>[...grantsOfSize(n)]).concat([studyGrant]);
  registry=Object.entries(ACTIONS).map(([name,shape])=>{
    const routes=[];
    for(const permissions of candidates){
